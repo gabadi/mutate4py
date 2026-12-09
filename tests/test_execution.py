@@ -419,8 +419,6 @@ def test_run_mutation_loop_aborts_before_applying_the_mutant_when_a_node_id_file
 
 @pytest.mark.unit
 def test_run_mutation_loop_dispatches_no_mutant_when_a_later_sites_node_id_file_is_missing(tmp_path):
-    """Every Site is planned before the first Mutant runs, as a parallel run plans them, so a later Site's
-    missing file aborts the run with the source untouched and no Mutant dispatched."""
     two_sites = "def f(a, b):\n    return a > b\n\n\ndef g(a, b):\n    return a + b\n"
     by_line = {2: Static(ALL), 6: Narrowed(frozenset({"tests/test_gone.py::t"}))}
 

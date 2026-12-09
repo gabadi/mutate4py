@@ -88,7 +88,6 @@ def _run_mutation_loop(
     )
     controls = ControlRuns()
     target = ControlTarget(ctx.path, clean_source, ctx.executor, ctx.abs_source_path)
-    # Every Site is planned before the first splice, so a disagreement aborts with the source untouched.
     plans = plan_sites(selected_sites, plan_inputs)
     for i, (site, plan) in enumerate(zip(selected_sites, plans, strict=True), 1):
         mutated = apply_mutant(clean_source, site)
