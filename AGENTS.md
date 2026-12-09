@@ -57,4 +57,4 @@ Navigation and universal invariants for all agents in this project.
 - See `.agents/references/` for deep-dive topics.
 - See `.agents/backlog.md` for pending enforcement-gate proposals.
 - Role files present: `hardender.md`, `coder.md`, `cleaner.md`, `QA.md`
-- `.agents/references/equivalent-mutants.md` — recognized equivalent mutant categories for this project (hardender: no tests needed for these)
+- `.agents/references/equivalent-mutants.md` — rewrite route for equivalent Survivors and the Site kinds this project's Mutants come from (hardender: rewrite the code)

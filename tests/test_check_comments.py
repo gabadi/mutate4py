@@ -83,9 +83,6 @@ def test_tool_pragmas_pass(tmp_path, capsys, source):
         "# type: ignore",
         "# type: ignore[attr-defined]",
         "# type: ignore[attr-defined, misc]",
-        "# type: list[str]",
-        "# type: int | None",
-        "# type: Callable[[int], str]",
         "# pragma: no cover",
         "# pragma: no branch",
     ],
@@ -108,6 +105,43 @@ def test_each_bare_tool_pragma_passes(tmp_path, capsys, comment):
     ],
 )
 def test_a_pragma_followed_by_prose_fails(tmp_path, capsys, comment):
+    code, out = _run(tmp_path, capsys, f"x = 1  {comment}\n")
+    assert code == 1
+    assert _findings(out) == ["src/mod.py:1: comment"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "comment",
+    [
+        "# pragma: keeps the contract",
+        "# pragma: keeps",
+        "# pragma: no",
+        "# pragma: no covers",
+        "# pragma: cover",
+        "# pragma: no cover no branch",
+        "# pragma: nocover",
+    ],
+)
+def test_a_pragma_other_than_no_cover_or_no_branch_fails(tmp_path, capsys, comment):
+    code, out = _run(tmp_path, capsys, f"x = 1  {comment}\n")
+    assert code == 1
+    assert _findings(out) == ["src/mod.py:1: comment"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "comment",
+    [
+        "# type: list[str]",
+        "# type: int | None",
+        "# type: Callable[[int], str]",
+        "# type: [see, below]",
+        "# type: see below",
+        "# type: ignore[]",
+    ],
+)
+def test_a_type_comment_other_than_ignore_fails(tmp_path, capsys, comment):
     code, out = _run(tmp_path, capsys, f"x = 1  {comment}\n")
     assert code == 1
     assert _findings(out) == ["src/mod.py:1: comment"]

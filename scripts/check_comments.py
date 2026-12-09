@@ -10,21 +10,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCAN_DIRS = ("src", "tests", "acceptance", "scripts")
 _NOQA = re.compile(r"#\s*noqa(?::\s*[A-Z]+[0-9]*(?:\s*,\s*[A-Z]+[0-9]*)*)?")
-_TYPE_IGNORE = re.compile(r"#\s*type:\s*ignore(?:\[[\w\s,-]*\])?")
-_TYPE = re.compile(r"#\s*type:\s*(.+)")
-_PRAGMA = re.compile(r"#\s*pragma:\s*[a-z]+(?:\s+[a-z]+)*")
-_TYPE_NODES = (
-    ast.Expression,
-    ast.Name,
-    ast.Attribute,
-    ast.Subscript,
-    ast.Tuple,
-    ast.List,
-    ast.Constant,
-    ast.BinOp,
-    ast.BitOr,
-    ast.Load,
-)
+_TYPE_IGNORE = re.compile(r"#\s*type:\s*ignore(?:\[[\w-]+(?:\s*,\s*[\w-]+)*\])?")
+_PRAGMA = re.compile(r"#\s*pragma:\s*no\s+(?:cover|branch)")
 _CODING = re.compile(r"#.*?coding[:=]")
 _DOCSTRING_OWNERS = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 PROMPT = (
@@ -48,20 +35,9 @@ PROMPT = (
 )
 
 
-def _is_type_expression(text: str) -> bool:
-    try:
-        tree = ast.parse(text, mode="eval")
-    except SyntaxError:
-        return False
-    return all(isinstance(node, _TYPE_NODES) for node in ast.walk(tree))
-
-
 def _is_bare_pragma(comment: str) -> bool:
     text = comment.rstrip()
-    if _NOQA.fullmatch(text) or _TYPE_IGNORE.fullmatch(text) or _PRAGMA.fullmatch(text):
-        return True
-    match = _TYPE.fullmatch(text)
-    return match is not None and _is_type_expression(match.group(1))
+    return bool(_NOQA.fullmatch(text) or _TYPE_IGNORE.fullmatch(text) or _PRAGMA.fullmatch(text))
 
 
 def _comment_findings(source: bytes) -> list[tuple[int, str]]:

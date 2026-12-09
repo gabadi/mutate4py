@@ -1,23 +1,26 @@
-# Equivalent Mutant Categories — mutate4py Project
+# Equivalent Survivors — mutate4py Project
 
-Recognized equivalent mutant patterns for this project. Surviving mutants in these categories do NOT need new tests — they are structurally equivalent for all valid inputs.
+An equivalent Survivor is a Mutant that no input can tell apart from the original code. This project handles it by rewriting the code. The source carries no `# mutate4py: equivalent` markers.
 
-Accept each one in source with `# mutate4py: equivalent <category name>` on the Site's line; an unmarked equivalent fails the run with exit 3.
+## Rewrite route
 
-## Categories (from hardender session da863ce7, 2026-06-26)
+1. Find the Site on the Survivor's line in the `just mutate` report.
+2. If a unit test can kill the Mutant, write that test.
+3. If not, rewrite the code so that the Site is removed or the Mutant can be killed.
+4. Run `just mutate <file>` and check that the Survivor is gone.
 
-1. **Falsy None vs False init** — replacing `None` with `False` (or vice versa) in initialization where the code only tests truthiness; both evaluate identically.
+## Site kinds
 
-2. **argparse `dest=None`** — `dest` in argparse derives from the flag name; `dest=None` vs `dest="<flag>"` produces the same attribute name at runtime.
+Discovery in `src/mutate4py/_discovery.py` makes Mutants only from these Sites:
 
-3. **Help-text mutations** — mutations inside `help="..."` strings for argparse arguments; help text has no behavioral effect.
+- the binary operators `+`, `-` and `*`;
+- comparison operators;
+- `and` and `or`;
+- unary operators;
+- the constants `True` and `False`, and the integers `0` and `1`.
 
-4. **Single-comma DA lines with different `maxsplit`** — `_parse_da_line` mutations on lines that have exactly one comma; split with `maxsplit=1` or without produces the same result.
+A `None` or a string literal is never a Site, so a Survivor never comes from one.
 
-5. **Compare between-text with single operator occurrence** — `_mutate_compare` mutations where the between-text region contains exactly one operator; replace-first and replace-all are equivalent.
+## Recorded patterns
 
-## Additional Categories (from hardender session 3b4f8734, 2026-06-28)
-
-6. **`_cmd.run_command` `capture_output` variants** — mutants 5, 10, 13 in `_cmd.py`; `capture_output=True/False` variants produce identical behavior for the project's test inputs.
-
-7. **`_copy_tree` `follow_symlinks=None/True`** — mutants 13, 14; the only distinction is for symlinks-to-directories, which crash with `IsADirectoryError` on both variants in the current call sites.
+No recurring pattern is recorded for the current code. When a pattern recurs, add it here with three facts: the Site kind, the function where it occurs, and the rewrite that removes the Site.

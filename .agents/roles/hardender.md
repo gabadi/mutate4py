@@ -19,7 +19,7 @@ just mutate <path>                      # e.g. just mutate src/mutate4py/_runner
 ```
 `just mutate` is `justfile`'s wrapper: it redirects the run to a temp log, then prints only the `Mutation Report` block (Killed/Survived/Uncovered counts + every Survivor's `line N desc` — still fully actionable) via `awk '/^Mutation Report$/,0'`. On a non-zero exit other than 3 it also tails the last 20 log lines, so an infra failure that happens before the summary prints is still visible.
 
-Exit 3 means unaccepted Survivors: kill them with a unit test (code mutation is unit-only, so a Mutant that only a system test kills stays a Survivor), or mark a recognized equivalent with `# mutate4py: equivalent <category>` on the Site's line (ADR 0026). A Survivor recorded on a function whose Unit hash and tests digest are unchanged is skipped by later runs and still exits 3. It is not retried, so it has to be killed or accepted rather than waited out.
+Exit 3 means that one or more Survivors are not accepted. If a unit test can kill the Mutant, write that test. Code mutation runs unit tests only, so a Mutant that only a system test kills stays a Survivor. If the Mutant cannot change behaviour for any input, it is equivalent. Rewrite the code so that the Site is removed or the Mutant can be killed. This project's source contains no `# mutate4py: equivalent` markers. For the rewrite patterns, see `.agents/references/equivalent-mutants.md`. Later runs skip a Survivor recorded on a function whose Unit hash and tests digest are unchanged. Such a Survivor still makes the run exit 3. Later runs do not retry it, so kill it or rewrite it.
 
 The loop: a scored run re-scores the changed functions only. A changed function is one whose Unit hash or Tests digest moved since its Manifest entry was written, one that is Unscored, or one that records Survivors but has no digest yet. Each run takes one Measurement first (the unit tests, once, under coverage) and narrows each Mutant to the tests that reached its line, so there is no setup step to run before `just mutate`. An unchanged function is skipped, its recorded Survivors included, and they still fail the run. There is no flag for a full re-score: `--mutate-all` is removed (spec #115). A run with no Manifest scores every function (an uncovered one gets an `uncovered` score), so a deliberate full re-score needs a file with no sidecar Manifest.
 
@@ -43,5 +43,5 @@ After modifying any acceptance step handler file (`*_steps.py`), regenerate the 
 ## gherkin-mutator --workers
 `runner_adapter.py` is concurrent (ThreadPoolExecutor, default 4 workers via `RUNNER_WORKERS` env var). Use `--workers 4` with gherkin-mutator. For all features in parallel, use `acceptance/run_gherkin_mutation.sh`.
 
-## Equivalent Mutant Categories (Python)
-See `.agents/references/equivalent-mutants.md` for recognized equivalent mutant patterns that do not need test coverage.
+## Equivalent Survivors (Python)
+Rewrite an equivalent Survivor so that its Site is removed or its Mutant can be killed. See `.agents/references/equivalent-mutants.md` for the rewrite route and the Site kinds.
