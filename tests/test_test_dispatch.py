@@ -153,6 +153,19 @@ def test_plan_static_line_rebases_its_importing_files_to_the_run_directory(tmp_p
 
 
 @pytest.mark.unit
+def test_plan_static_line_of_a_run_narrowed_to_a_node_id_runs_only_the_node_ids_it_collected(tmp_path):
+    """The run selected only test_gt of its Importing file, so the Mutant runs test_gt, not the file's other tests."""
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_calc.py").write_text(
+        "def test_gt():\n    assert True\n\n\ndef test_lt():\n    assert True\n"
+    )
+    source = _FakeSelectionSource("static", [GT], rootdir=str(tmp_path))
+    assert _plan(str(tmp_path), source, pytest_args=("-q", GT), positionals=(GT,)) == MutantPlan(
+        args=["-q", GT], timeout=6.0, selection="static"
+    )
+
+
+@pytest.mark.unit
 def test_plan_static_line_with_all_importing_tests_runs_the_full_args_as_the_full_set(project):
     """ALL (no test file can be shown to import the module) runs the full set, tallied on the full set."""
     assert _plan(project, _FakeSelectionSource("static", rootdir=project)) == MutantPlan(

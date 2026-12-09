@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "module_hash": "2712c2687615d46c565029a5a8434d2c425300232d7537aee15a033507fb6ee0",
-  "source_sha256": "ab0d99d1a1eee671ffb9c17eadca818133e0864c1b08f1110c320bea2f7423a0",
+  "module_hash": "0ce4e844728a6bccb4d87f6222049d2b88bc8d3c4f2c63520a2dac2917fa0a50",
+  "source_sha256": "8c0eb47859fc3396df78c0b2e4f3e1f42f1cf14d61771cf5c8efee5ae810fdb4",
   "functions": [
     {
       "id": "class/NoTestsCollectedError",
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f012262f56589c83c878ac061e57f0e02efa80088a549732699118d826d5cfe1"
+      "tests_digest": "65b65206ac0683d23bf901db662b53e0cdd248bd94048af778eec3a3c36b0054"
     },
     {
       "id": "class/TimeoutPolicy",
@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "74e86102f9d914eb35c507afb4bf1091e68241234d29f5d676905a382a211a29"
+      "tests_digest": "1e4dddbfc9aa83f728a2ff41849225cd5d4c9f33fa08ae6fdd0e2c6d5e7b6821"
     },
     {
       "id": "func/TimeoutPolicy.timeout_for",
@@ -76,7 +76,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "1be28f6592438a18212ef906e6f16317848d4b3d1686b8dde6e539baed3c7c6b"
+      "tests_digest": "6a18ea31583f47c6342626fadbcc8f51d242892e885fc22693349eb03d3dd4ff"
     },
     {
       "id": "class/MutantPlan",
@@ -91,7 +91,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "74e86102f9d914eb35c507afb4bf1091e68241234d29f5d676905a382a211a29"
+      "tests_digest": "1e4dddbfc9aa83f728a2ff41849225cd5d4c9f33fa08ae6fdd0e2c6d5e7b6821"
     },
     {
       "id": "class/PlanInputs",
@@ -106,7 +106,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "74e86102f9d914eb35c507afb4bf1091e68241234d29f5d676905a382a211a29"
+      "tests_digest": "1e4dddbfc9aa83f728a2ff41849225cd5d4c9f33fa08ae6fdd0e2c6d5e7b6821"
     },
     {
       "id": "class/ControlTarget",
@@ -121,7 +121,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "74e86102f9d914eb35c507afb4bf1091e68241234d29f5d676905a382a211a29"
+      "tests_digest": "1e4dddbfc9aa83f728a2ff41849225cd5d4c9f33fa08ae6fdd0e2c6d5e7b6821"
     },
     {
       "id": "func/_control_run",
@@ -136,7 +136,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "4a5cb47eeb37cbdd335af5a91b0a2f52c286459f909d2916f6826bafb87b4103"
+      "tests_digest": "866e4f59f8a82f85ffed66338e4a0e1a0cca7b777d62d7aeb769418f694c831d"
     },
     {
       "id": "func/_control_abort",
@@ -151,7 +151,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "4a5cb47eeb37cbdd335af5a91b0a2f52c286459f909d2916f6826bafb87b4103"
+      "tests_digest": "866e4f59f8a82f85ffed66338e4a0e1a0cca7b777d62d7aeb769418f694c831d"
     },
     {
       "id": "class/ControlRuns",
@@ -181,7 +181,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "6a1523e3d92e94835505f03fc48e9ef9cad04509b9c93fe37c99a859813d0006"
+      "tests_digest": "405c51bbbe0d22db78a7ad83f2d08ea43eff9046e8c4e8a5c4173e3c0b27ea12"
     },
     {
       "id": "func/_rebased_paths",
@@ -196,7 +196,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f012262f56589c83c878ac061e57f0e02efa80088a549732699118d826d5cfe1"
+      "tests_digest": "65b65206ac0683d23bf901db662b53e0cdd248bd94048af778eec3a3c36b0054"
     },
     {
       "id": "func/_subset_plan",
@@ -217,23 +217,23 @@
       "id": "func/_importing_plan",
       "name": "_importing_plan",
       "line": 248,
-      "end_line": 251,
-      "hash": "54a5294cd76234b51e22a67adff6fb2de66213f17ce596cf073d9fa5cc2cc9da",
+      "end_line": 258,
+      "hash": "8b7841ad5061064597883a9f76947ff9385a25dfbc72351773399b00dffc6c34",
       "score": {
-        "killed": 0,
+        "killed": 1,
         "survived": 0,
         "uncovered": 0
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
+      "tests_digest": "42e94d870c1b7d792c49a2ded710bcd714532260e9c486cbd3c9f8f90e2d47a9"
     },
     {
       "id": "func/plan_mutant",
       "name": "plan_mutant",
-      "line": 254,
-      "end_line": 292,
-      "hash": "d665b4e5dc66d3b2a4fe32f6e9a4803cedd4c9d84a609383a91908d60a81b9fd",
+      "line": 261,
+      "end_line": 300,
+      "hash": "a074d8acb7b457b26f805be6856102c7bf32fc9bf53a657c504ee368b82319c5",
       "score": {
         "killed": 6,
         "survived": 0,
@@ -241,13 +241,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "99db36b204c5e78fedf2689354db374b01c494907c016def1c6ccfe13e3323a5"
+      "tests_digest": "89018af72fa32fad3da56adf239dc690041dbaaf7fdfddc99ae280d1cd1271f8"
     },
     {
       "id": "func/confirm_plan",
       "name": "confirm_plan",
-      "line": 295,
-      "end_line": 303,
+      "line": 303,
+      "end_line": 311,
       "hash": "f8ac202262e292b3482f9dc0c0b8b453b90d551e427ffaa6711440dc5b582eca",
       "score": {
         "killed": 0,
@@ -261,8 +261,8 @@
     {
       "id": "class/SurvivorConfirmation",
       "name": "SurvivorConfirmation",
-      "line": 307,
-      "end_line": 309,
+      "line": 315,
+      "end_line": 317,
       "hash": "c281efcd1c1ca34a41df238d942a360bc533ab22df55f5365ed4d108fc0b80e2",
       "score": {
         "killed": 1,
@@ -271,13 +271,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "74e86102f9d914eb35c507afb4bf1091e68241234d29f5d676905a382a211a29"
+      "tests_digest": "1e4dddbfc9aa83f728a2ff41849225cd5d4c9f33fa08ae6fdd0e2c6d5e7b6821"
     },
     {
       "id": "class/ConfirmationResult",
       "name": "ConfirmationResult",
-      "line": 313,
-      "end_line": 316,
+      "line": 321,
+      "end_line": 324,
       "hash": "6399c0daf0ddedccabee252e8d8902ae26afd44b1bf41a501ba21a32f327217f",
       "score": {
         "killed": 1,
@@ -286,13 +286,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "74e86102f9d914eb35c507afb4bf1091e68241234d29f5d676905a382a211a29"
+      "tests_digest": "1e4dddbfc9aa83f728a2ff41849225cd5d4c9f33fa08ae6fdd0e2c6d5e7b6821"
     },
     {
       "id": "func/confirm_survivors",
       "name": "confirm_survivors",
-      "line": 319,
-      "end_line": 350,
+      "line": 327,
+      "end_line": 358,
       "hash": "76387527352be4f37b56ae3094884ebcb5b57253377abeb2edfdd7dcf7cc7b61",
       "score": {
         "killed": 6,
@@ -306,8 +306,8 @@
     {
       "id": "func/plan_sites",
       "name": "plan_sites",
-      "line": 353,
-      "end_line": 355,
+      "line": 361,
+      "end_line": 363,
       "hash": "8f8da030eab9cdd7f6d40ce61cdead4253acc94b90f4619702411c3bea3d6f36",
       "score": {
         "killed": 0,
@@ -318,6 +318,5 @@
       "accepted": [],
       "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
     }
-  ],
-  "tests_fingerprint": "040594acb55db67e1e78acfeb45e2d903524076733c8aaa73bdcfca55a6d9afe"
+  ]
 }

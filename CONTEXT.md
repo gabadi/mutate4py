@@ -194,8 +194,9 @@ Measurement's import records, walked backward from that module. The walk stops a
 first test file or conftest on each path, then climbs only through the test files and
 conftests that import it. A conftest stands for every test file under it. ALL, every
 collected test file, when a walk cannot name them (ADR 0029). A static Mutant runs its
-Importing test files and budgets its timeout on their node IDs; with ALL, or no node ID,
-it runs the full test set.
+Importing test files and budgets its timeout on their node IDs (a run that named a node ID
+runs the node IDs it collected in them instead); with ALL, or no node ID, it runs the full
+test set.
 
 **Full set**:
 The run's `--pytest-args` verbatim, with no narrowing. The report's "on the full set"

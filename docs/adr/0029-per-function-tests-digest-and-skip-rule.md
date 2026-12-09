@@ -15,7 +15,7 @@ A static Site is import-time code that no single test owns, so the Measurement c
 
 ## Static Mutants run their Importing tests (amends the decision above, #139)
 
-A static Mutant runs the test files that import its module, not the full test set. Its positional path is replaced by those files, and its timeout is budgeted on the node IDs the Measurement collected in them. A Survivor of such a Mutant is still confirmed on the full test set, so a kill that only the narrowed run gives is checked there.
+A static Mutant runs the test files that import its module, not the full test set. Its positional path is replaced by those files, and its timeout is budgeted on the node IDs the Measurement collected in them. A run that named a node ID as a positional selected only the node IDs it collected, so the Mutant runs those node IDs in place of the positional instead: a whole file would run the rest of it too. A Survivor of such a Mutant is still confirmed on the full test set, so a kill that only the narrowed run gives is checked there.
 
 - The Importing tests of a static Site are the test files above. When that set is ALL, or names no collected node ID (a test file that imports the module and collects no test), the Mutant runs the full `--pytest-args` verbatim.
 - An `uncovered` outcome planned for a Mutant also runs the full test set.

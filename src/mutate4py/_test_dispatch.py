@@ -246,7 +246,14 @@ def _subset_plan(targets: list[str], node_ids: list[str], inputs: PlanInputs, se
 
 
 def _importing_plan(node_ids: list[str], inputs: PlanInputs, where: str) -> MutantPlan:
-    """A static plan that runs the test files holding `node_ids`, the Importing tests."""
+    """A static plan that runs the Importing tests, the node ids the Measurement collected in their files.
+
+    The positionals are replaced by the Importing test files. A run that named a node id selected only
+    the node ids it collected, though, and a whole file would run the rest of it too: those node ids
+    replace the positionals instead.
+    """
+    if any("::" in token for token in inputs.positionals):
+        return _subset_plan(node_ids, node_ids, inputs, "static", where)
     importing_files = sorted({file_of_test(node_id) for node_id in node_ids})
     return _subset_plan(importing_files, node_ids, inputs, "static", where)
 
@@ -262,7 +269,8 @@ def plan_mutant(site: Site, inputs: PlanInputs) -> MutantPlan:
     "static" (import-time code that no single test owns) runs only its Importing
     tests: the test files that import the Site's module, which the source names by
     node id. The argv carries those files, rebased like node ids, in place of the
-    positionals, and the timeout is budgeted on the node ids. When no Importing test
+    positionals, and the timeout is budgeted on the node ids; a run that named a node
+    id carries those node ids instead, as a narrowed run does. When no Importing test
     is named (ALL), the static Mutant runs the full pytest_args as the run was asked
     to, and is marked `full_set`. "uncovered" (a line no test reached) also runs the
     full pytest_args, tallied as "static" and marked `full_set`.
