@@ -3,8 +3,8 @@
 The record is local state, not part of the committed Manifest. It lives at `<cwd>/.mutate4py/fingerprints.json`
 with one entry per target, keyed by the target's path relative to cwd. An entry holds the fingerprint and the
 SHA-256 of the Manifest written for that target, so a Manifest that changed since (a hand edit, a branch switch)
-proves nothing. A missing, unreadable or malformed record proves nothing either. Creating the folder also writes
-a `.gitignore` holding `*`, so the folder never shows in `git status`.
+proves nothing. A missing, unreadable or malformed record proves nothing either. The folder's self-ignoring
+`.gitignore` is ensured by `_state_folder` on every write, so the folder never shows in `git status`.
 """
 
 import hashlib
@@ -13,12 +13,11 @@ import os
 from collections.abc import Iterable
 
 from mutate4py._sidecar_io import read_json_sidecar, write_json_sidecar
+from mutate4py._state_folder import ensure_state_folder, state_folder
 
 __all__ = ["manifest_sha256", "proven_fingerprint", "record_fingerprints"]
 
-_FOLDER = ".mutate4py"
 _RECORD_NAME = "fingerprints.json"
-_GITIGNORE = "*\n"
 
 
 def manifest_sha256(manifest: dict) -> str:
@@ -32,7 +31,7 @@ def _target_key(cwd: str, target_path: str) -> str:
 
 
 def _record_path(cwd: str) -> str:
-    return os.path.join(cwd, _FOLDER, _RECORD_NAME)
+    return os.path.join(state_folder(cwd), _RECORD_NAME)
 
 
 def _targets(cwd: str) -> dict:
@@ -64,9 +63,5 @@ def record_fingerprints(cwd: str, fingerprint: str, written: Iterable[tuple[str,
             "fingerprint": fingerprint,
             "manifest_sha256": manifest_sha256(manifest),
         }
-    folder = os.path.join(cwd, _FOLDER)
-    if not os.path.isdir(folder):
-        os.makedirs(folder)
-        with open(os.path.join(folder, ".gitignore"), "w") as f:
-            f.write(_GITIGNORE)
+    ensure_state_folder(cwd)
     write_json_sidecar(_record_path(cwd), {"targets": targets})

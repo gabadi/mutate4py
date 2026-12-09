@@ -257,6 +257,26 @@ def test_prime_neutralises_plugins_on_its_own_collect_only_call(tmp_path, monkey
     assert set(neutralising_args(_NO_TACH, cwd=cwd)) <= set(captured_args[0])
 
 
+@pytest.mark.unit
+def test_prime_in_a_folder_holding_only_a_forkserver_scratch_dir_writes_the_self_ignoring_gitignore(
+    tmp_path, monkeypatch
+):
+    """A project whose `.mutate4py/forkserver/` came from an earlier run has no `.gitignore`; prime adds it (#136)."""
+    (tmp_path / ".mutate4py" / "forkserver").mkdir(parents=True)
+
+    def stop_before_collecting(_pytest, _args, _cwd, plugins=()):
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(mutate4py._forking_executor, "neutralising_args", lambda args, cwd: [])
+    monkeypatch.setattr(mutate4py._forking_executor, "_run_pytest_output_suppressed", stop_before_collecting)
+    executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(tmp_path / "calc.py"), prime_args=_NO_TACH)
+
+    with pytest.raises(RuntimeError, match="stop"):
+        executor.prime()
+
+    assert (tmp_path / ".mutate4py" / ".gitignore").read_text().strip() == "*"
+
+
 @pytest.mark.system
 def test_run_survives_when_tests_pass(tmp_path):
     cwd, target = _write_fixture_project(

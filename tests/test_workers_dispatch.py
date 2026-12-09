@@ -112,6 +112,35 @@ def test_run_parallel_refuses_a_target_in_a_sibling_directory_sharing_the_workin
         )
 
 
+@pytest.mark.unit
+def test_run_parallel_in_a_fresh_project_leaves_the_self_ignoring_state_folder(tmp_path, monkeypatch):
+    """Worker trees live under `.mutate4py/`, so a parallel run must write the self-ignoring `.gitignore` (#136)."""
+    import mutate4py._workers as workers_mod
+
+    monkeypatch.setattr(workers_mod, "_provision_worker", lambda root, required: None)
+    monkeypatch.setattr(workers_mod, "_link_import_root", lambda worker_root, package_dir: worker_root + "-import")
+
+    src = "def f(a, b):\n    return a > b\ndef g(a, b):\n    return a < b\n"
+    src_file = tmp_path / "calc.py"
+    src_file.write_text(src)
+
+    run_parallel(
+        ParallelRunRequest(
+            selected_sites=discover_sites(src),
+            clean_source=src,
+            source_path=str(src_file),
+            cwd=str(tmp_path),
+            pytest_args=[],
+            timeout_policy=_FIVE_SECOND_POLICY,
+            max_workers=2,
+            on_result=noop_on_result,
+            executor=FakeExecutor("killed"),
+        )
+    )
+
+    assert (tmp_path / ".mutate4py" / ".gitignore").read_text().strip() == "*"
+
+
 # ── run_parallel: narrowing composes with Worker dispatch (issue 04b) ────────
 
 

@@ -28,7 +28,7 @@ The fingerprint that gates a Measurement's skip lives in the Fingerprint record,
 - A run skips its Measurement only when the target's entry holds the fresh fingerprint and the hash of the Manifest on disk. A branch switch or a hand edit changes that hash, so it blocks the skip.
 - No proof blocks the skip: a missing, unreadable or malformed record, a missing or malformed entry, or a hash mismatch. A fresh clone and CI have no record, so their Measurement runs.
 - A scored run writes the record after its Manifest. A record left stale by an interrupted run fails the hash check, so the write order cannot make a skip wrong.
-- The record's folder gets a `.gitignore` containing `*` when the folder is first created, so the record never shows in `git status`.
+- The `.mutate4py/` folder gets a `.gitignore` containing `*`, so the record never shows in `git status`. Every path that creates or writes into the folder (the record, the fork server's scratch directory, the parallel Workers' trees) ensures it through one helper, `_state_folder`, so a folder an earlier run left without one still gets it (#136).
 - A stored Manifest that still holds `tests_fingerprint` or `tested_at` counts as changed, so the next reconcile drops those keys once.
 
 ## Considered Options

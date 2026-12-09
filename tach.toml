@@ -116,10 +116,16 @@ path = "mutate4py._sidecar_io"
 layer = "primitives"
 depends_on = []
 
+# The `.mutate4py/` folder and its self-ignoring `.gitignore` (#136). Every path that writes into the folder calls it.
+[[modules]]
+path = "mutate4py._state_folder"
+layer = "primitives"
+depends_on = []
+
 [[modules]]
 path = "mutate4py._fingerprint_record"
 layer = "primitives"
-depends_on = ["mutate4py._sidecar_io"]
+depends_on = ["mutate4py._sidecar_io", "mutate4py._state_folder"]
 
 [[modules]]
 path = "mutate4py._code_swap"

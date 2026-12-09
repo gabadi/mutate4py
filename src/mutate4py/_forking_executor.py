@@ -50,6 +50,7 @@ from mutate4py._bytecode_cache import invalidate_bytecode_cache
 from mutate4py._cmd import classify_exit_code
 from mutate4py._executor import ExecutorDescription, FileMode
 from mutate4py._plugin_neutralisation import neutralising_args
+from mutate4py._state_folder import ensure_state_folder
 from mutate4py._subprocess_executor import SubprocessExecutor
 from mutate4py._fork_child import SwapSource, child_mode, read_report, report_mode, reported_mode, swap_side
 
@@ -197,7 +198,7 @@ class ForkingExecutor:
         # empty dir outside the project tree would never see the project's
         # own conftest.py (and whatever framework bootstrap it runs) at all
         # — defeating the whole point of priming.
-        scratch_root = os.path.join(self._cwd, ".mutate4py", "forkserver")
+        scratch_root = os.path.join(ensure_state_folder(self._cwd), "forkserver")
         os.makedirs(scratch_root, exist_ok=True)
         # neutralising_args(prime_args) matters here too, not just on the per-Mutant
         # args in _runner.py: this call is itself an in-process, pre-fork

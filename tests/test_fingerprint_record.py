@@ -89,6 +89,24 @@ def test_the_record_folder_ignores_itself(tmp_path):
 
 
 @pytest.mark.unit
+def test_a_record_written_into_a_folder_an_earlier_run_left_still_ignores_itself(tmp_path):
+    """A folder holding only `forkserver/` from an earlier run has no `.gitignore`; the write adds it (#136)."""
+    os.makedirs(os.path.join(str(tmp_path), ".mutate4py", "forkserver"))
+
+    record_fingerprints(str(tmp_path), "fp", [(str(tmp_path / "f.py"), _SCORED)])
+
+    with open(os.path.join(str(tmp_path), ".mutate4py", ".gitignore")) as f:
+        assert f.read().strip() == "*"
+
+
+@pytest.mark.unit
+def test_reading_the_record_creates_no_folder(tmp_path):
+    proven_fingerprint(str(tmp_path), str(tmp_path / "f.py"), _SCORED)
+
+    assert not os.path.exists(os.path.join(str(tmp_path), ".mutate4py"))
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize(
     "content",
     ["not json at all", "[1, 2, 3]", '{"targets": []}', '{"targets": {"f.py": "fp"}}'],
