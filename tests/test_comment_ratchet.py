@@ -100,12 +100,34 @@ def test_passes_for_a_new_file_with_no_comments(tmp_path):
 
 
 @pytest.mark.unit
-def test_without_a_baseline_the_gate_fails_until_update_writes_one(tmp_path):
+def test_without_a_baseline_the_gate_fails_and_names_init(tmp_path, capsys):
     _write(tmp_path, "src/a.py", "# one\n")
     assert ratchet.main([], root=tmp_path) == 1
-    assert ratchet.main(["--update"], root=tmp_path) == 0
+    assert "--init" in capsys.readouterr().err
+    assert not ratchet.baseline_path(tmp_path).exists()
+
+
+@pytest.mark.unit
+def test_update_refuses_to_create_a_baseline_from_nothing(tmp_path):
+    _write(tmp_path, "src/a.py", "# one\n")
+    assert ratchet.main(["--update"], root=tmp_path) == 1
+    assert not ratchet.baseline_path(tmp_path).exists()
+
+
+@pytest.mark.unit
+def test_init_writes_the_baseline_from_the_current_counts_once(tmp_path):
+    _write(tmp_path, "src/a.py", "# one\n")
+    assert ratchet.main(["--init"], root=tmp_path) == 0
     assert _baseline(tmp_path) == {"src/a.py": 1}
     assert ratchet.main([], root=tmp_path) == 0
+
+
+@pytest.mark.unit
+def test_init_refuses_to_overwrite_an_existing_baseline_even_to_raise_it(tmp_path):
+    _write(tmp_path, "src/a.py", "# one\n")
+    _seed_baseline(tmp_path, {"src/a.py": 0})
+    assert ratchet.main(["--init"], root=tmp_path) == 1
+    assert _baseline(tmp_path) == {"src/a.py": 0}
 
 
 @pytest.mark.unit

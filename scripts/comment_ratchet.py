@@ -86,18 +86,24 @@ def _write(path: Path, counts: dict[str, int]) -> None:
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update", action="store_true", help="lower the baseline to the current counts")
+    parser.add_argument(
+        "--init", action="store_true", help="create the baseline from the current counts, when none exists"
+    )
     args = parser.parse_args(argv)
 
     current = count_tree(root)
     total = sum(current.values())
     path = baseline_path(root)
     if not path.exists():
-        if not args.update:
-            _say(f"✗ comment ratchet: no baseline at {path}; run with --update", sys.stderr)
+        if not args.init:
+            _say(f"✗ comment ratchet: no baseline at {path}; create one deliberately with --init", sys.stderr)
             return 1
         _write(path, current)
         _say(f"✓ comment ratchet baseline written: {total} lines in {len(current)} files")
         return 0
+    if args.init:
+        _say(f"✗ comment ratchet: baseline already exists at {path}; lower it with --update", sys.stderr)
+        return 1
 
     baseline = json.loads(path.read_text())
     problems = regressions(current, baseline)
