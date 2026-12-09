@@ -22,17 +22,17 @@ def test_the_session_env_drops_coverage_hooks_keeps_the_rest_and_forces_ctrace(m
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    ("scope", "setup_file", "requested", "expected"),
+    ("scope", "setup_nodeid", "requested", "expected"),
     [
-        ("function", "tests/test_a.py", set(), True),
-        ("function", "tests/test_b.py", {"fix"}, False),
-        ("session", "tests/test_b.py", {"fix"}, True),
-        ("package", "tests/test_b.py", {"fix"}, True),
-        ("session", "tests/test_b.py", {"other"}, False),
-        ("module", "tests/test_b.py", {"fix"}, False),
+        ("function", "tests/test_a.py::test_x", set(), True),
+        ("function", "tests/test_b.py::test_y", {"fix"}, False),
+        ("session", "tests/test_b.py::test_y", {"fix"}, True),
+        ("package", "tests/test_b.py::test_y", {"fix"}, True),
+        ("session", "tests/test_b.py::test_y", {"other"}, False),
+        ("module", "tests/test_b.py::test_y", {"fix"}, False),
     ],
 )
 def test_a_setup_is_payable_by_its_own_file_or_by_a_shared_scope_fixture_the_file_requests(
-    scope, setup_file, requested, expected
+    scope, setup_nodeid, requested, expected
 ):
-    assert _payable(FixtureSetup("fix", scope, 1.0, setup_file), "tests/test_a.py", requested) is expected
+    assert _payable(FixtureSetup("fix", scope, 1.0, setup_nodeid), "tests/test_a.py", requested) is expected

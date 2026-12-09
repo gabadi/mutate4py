@@ -21,10 +21,10 @@ def importing_tests(record: MeasureRecord, sources: Iterable[str]) -> dict[str, 
 
 class _ImportGraph:
     def __init__(self, record: MeasureRecord) -> None:
-        self._rootdir = _real(record.rootdir)
-        self._test_files = _reals(record.test_files)
-        self._conftests = _reals(record.conftests)
-        self._session_roots = _reals(record.session_roots)
+        self._rootdir = record.rootdir
+        self._test_files = set(record.test_files)
+        self._conftests = set(record.conftests)
+        self._session_roots = set(record.session_roots)
         self._importers, self._unattributed = _index_imports(record)
 
     def importing(self, source: str) -> "frozenset[str] | AllTests":
@@ -97,13 +97,13 @@ def _index_imports(record: MeasureRecord) -> tuple[dict[str, set[str]], set[str]
         for target in _targets(edge, record.module_paths):
             if edge.importer is None:
                 unattributed.add(target)
-            elif _real(edge.importer) != target:
-                importers.setdefault(target, set()).add(_real(edge.importer))
+            elif edge.importer != target:
+                importers.setdefault(target, set()).add(edge.importer)
     return importers, unattributed
 
 
 def _targets(edge: ImportEdge, module_paths: Mapping[str, str]) -> set[str]:
-    return {_real(module_paths[name]) for name in _imported_names(edge, module_paths) if name in module_paths}
+    return {module_paths[name] for name in _imported_names(edge, module_paths) if name in module_paths}
 
 
 def _imported_names(edge: ImportEdge, module_paths: Mapping[str, str]) -> set[str]:
@@ -158,7 +158,3 @@ def _under(test_file: str, conftest: str) -> bool:
 
 def _real(path: str) -> str:
     return os.path.realpath(path)
-
-
-def _reals(paths: Iterable[str]) -> set[str]:
-    return {_real(path) for path in paths}

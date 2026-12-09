@@ -252,7 +252,7 @@ def _largest_setup_by_file(record: MeasureRecord) -> dict[str, float]:
 
 def _payable(setup: FixtureSetup, test_file: str, requested: set[str]) -> bool:
     """Whether a test in `test_file` can pay for this setup."""
-    return setup.test_file == test_file or (setup.scope in _SHARED_SCOPES and setup.fixture in requested)
+    return file_of_test(setup.nodeid) == test_file or (setup.scope in _SHARED_SCOPES and setup.fixture in requested)
 
 
 def measurement_from(data: CoverageData, record: MeasureRecord, wall: float) -> Measurement:

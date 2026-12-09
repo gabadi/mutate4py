@@ -322,9 +322,9 @@ def _timed_record() -> MeasureRecord:
         },
         requested={"tests/test_a.py::t1": ("mod_fix", "sess"), "tests/test_b.py::t3": ("sess", "fn")},
         fixture_setups=(
-            FixtureSetup("mod_fix", "module", 2.0, "tests/test_a.py"),
-            FixtureSetup("sess", "session", 3.0, "tests/test_a.py"),
-            FixtureSetup("fn", "function", 0.125, "tests/test_b.py"),
+            FixtureSetup("mod_fix", "module", 2.0, "tests/test_a.py::t1"),
+            FixtureSetup("sess", "session", 3.0, "tests/test_a.py::t1"),
+            FixtureSetup("fn", "function", 0.125, "tests/test_b.py::t3"),
         ),
     )
 

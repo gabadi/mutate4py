@@ -6,7 +6,7 @@
   "src/mutate4py/_cmd.py": 25,
   "src/mutate4py/_code_swap.py": 46,
   "src/mutate4py/_digest_changes.py": 11,
-  "src/mutate4py/_digest_inputs.py": 8,
+  "src/mutate4py/_digest_inputs.py": 7,
   "src/mutate4py/_discovery.py": 46,
   "src/mutate4py/_dispatch.py": 66,
   "src/mutate4py/_django_worker_plugin.py": 21,
