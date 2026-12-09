@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass, field
 
 __all__ = [
     "FixtureSetup",
+    "ImportEdge",
     "MeasureRecord",
     "SessionFacts",
     "SessionLog",
@@ -65,6 +66,23 @@ class FixtureSetup:
 
 
 @dataclass(frozen=True)
+class ImportEdge:
+    """One import call the session made, as the recorder saw it.
+
+    `importer` is the absolute path of the calling file, None when the caller
+    has no file (the bootstrap). `package` is the base of a relative name: the
+    caller's `__package__` for `import`, the `package` argument for
+    `import_module`. `via` is "import" or "import_module"."""
+
+    importer: str | None
+    package: str | None
+    name: str
+    level: int
+    fromlist: tuple[str, ...]
+    via: str
+
+
+@dataclass(frozen=True)
 class SessionFacts:
     """What the plugin reads off the finished session, as plain values."""
 
@@ -78,6 +96,9 @@ class SessionFacts:
     test_files: tuple[str, ...]
     # Files of the items pytest deselected (`-m`, `-k`): test modules too, never helpers.
     deselected_files: tuple[str, ...] = ()
+    # The import calls the recorder saw, and the loaded modules (name -> file).
+    imports: tuple[ImportEdge, ...] = ()
+    module_paths: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -85,8 +106,10 @@ class MeasureRecord:
     """Everything one Measurement session recorded, besides the coverage data.
 
     `tests`, `requested` and `fixture_setups` use pytest's node ids and
-    rootdir-relative test files; `test_files`, `conftests` and
-    `support_modules` are absolute paths."""
+    rootdir-relative test files; `test_files`, `conftests`, `support_modules`
+    and `session_roots` are absolute paths. `imports` and `module_paths` (the
+    loaded module names and their files) are what the Importing tests are
+    derived from."""
 
     core: str
     collected: int
@@ -100,6 +123,9 @@ class MeasureRecord:
     test_files: tuple[str, ...]
     conftests: tuple[str, ...]
     support_modules: tuple[str, ...]
+    imports: tuple[ImportEdge, ...] = ()
+    module_paths: dict[str, str] = field(default_factory=dict)
+    session_roots: tuple[str, ...] = ()
 
 
 def test_roots(test_files: Iterable[str], rootdir: str) -> set[str]:
@@ -159,6 +185,9 @@ class SessionLog:
             for nodeid, phases in self._phases.items()
         }
         conftests = tuple(path for path in facts.plugin_files if os.path.basename(path) == _CONFTEST)
+        # A plugin that is not a conftest is loaded by pytest, not imported by a
+        # test: its importers are unknown, so the Importing tests walk ends there.
+        session_roots = tuple(path for path in facts.plugin_files if os.path.basename(path) != _CONFTEST)
         return MeasureRecord(
             core=facts.core,
             collected=facts.collected,
@@ -172,6 +201,9 @@ class SessionLog:
             test_files=facts.test_files,
             conftests=conftests,
             support_modules=_support_modules(facts, conftests),
+            imports=facts.imports,
+            module_paths=dict(facts.module_paths),
+            session_roots=session_roots,
         )
 
 
@@ -194,4 +226,11 @@ def load_record(text: str) -> MeasureRecord:
         test_files=tuple(raw["test_files"]),
         conftests=tuple(raw["conftests"]),
         support_modules=tuple(raw["support_modules"]),
+        imports=tuple(_import_edge(edge) for edge in raw["imports"]),
+        module_paths=dict(raw["module_paths"]),
+        session_roots=tuple(raw["session_roots"]),
     )
+
+
+def _import_edge(raw: dict) -> ImportEdge:
+    return ImportEdge(**{**raw, "fromlist": tuple(raw["fromlist"])})

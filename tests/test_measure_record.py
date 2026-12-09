@@ -4,6 +4,7 @@ import pytest
 
 from mutate4py._measure_record import (
     FixtureSetup,
+    ImportEdge,
     SessionFacts,
     SessionLog,
     Timing,
@@ -144,4 +145,25 @@ def test_a_record_survives_its_json_round_trip():
     log.fixture_set_up("db", "module", 0.75)
     record = log.finish(_session(plugin_files=("/proj/tests/conftest.py",), module_files=("/proj/tests/factories.py",)))
 
+    assert load_record(dump_record(record)) == record
+
+
+@pytest.mark.unit
+def test_the_import_edges_module_paths_and_session_roots_are_kept_and_survive_the_round_trip():
+    """Non-conftest plugin files are session roots; the edges and loaded modules pass through (#138)."""
+    edge = ImportEdge(
+        importer="/proj/tests/test_a.py", package="tests", name="calc", level=0, fromlist=("add",), via="import"
+    )
+    bootstrap = ImportEdge(importer=None, package=None, name="pytest", level=0, fromlist=(), via="import")
+    facts = _session(
+        plugin_files=("/proj/conftest.py", "/venv/pytest_cov/plugin.py", "/proj/myplugin.py"),
+        imports=(edge, bootstrap),
+        module_paths={"calc": "/proj/calc.py"},
+    )
+
+    record = SessionLog().finish(facts)
+
+    assert record.imports == (edge, bootstrap)
+    assert record.module_paths == {"calc": "/proj/calc.py"}
+    assert record.session_roots == ("/venv/pytest_cov/plugin.py", "/proj/myplugin.py")
     assert load_record(dump_record(record)) == record

@@ -9,14 +9,30 @@ system tests that stayed in test_runner.py.
 
 import os
 import sys
+from contextlib import contextmanager
 
 import pytest
+
+from acceptance.steps.nested_pytest_helpers import ADDOPTS, AUTOLOAD_SWITCH, nested_pytest_env
 
 from ._pytest_project_helpers import write_always_passing_pytest_project
 from ._measurement_helpers import measurement_for
 from mutate4py._discovery import discover_sites
 from mutate4py._executor import ExecutorDescription
 from mutate4py._runner import RunMutationsRequest, run_mutations
+
+
+@contextmanager
+def _nested_pytest_env_for_module():
+    """The module-scoped fixtures below are set up before tests/conftest.py's per-test autouse
+    fixture sets the nested-pytest environment. Without it the executor's in-process prime
+    autoloads tach, and the run falls back to the subprocess executor. Set the same environment
+    here, around the run."""
+    with pytest.MonkeyPatch.context() as mp:
+        env = nested_pytest_env(os.environ)
+        mp.setenv(AUTOLOAD_SWITCH, env[AUTOLOAD_SWITCH])
+        mp.setenv(ADDOPTS, env[ADDOPTS])
+        yield
 
 
 def _measured(src_path: str, source: str, reached_by: str = ""):
@@ -140,7 +156,7 @@ def static_serial_run(tmp_path_factory):
     from contextlib import redirect_stdout
 
     buf = io.StringIO()
-    with redirect_stdout(buf):
+    with _nested_pytest_env_for_module(), redirect_stdout(buf):
         rc, _, _ = _run_selected(tmp_path_factory.mktemp("static"), "")
     return rc, buf.getvalue()
 
@@ -155,7 +171,7 @@ def parallel_three_site_run(tmp_path_factory):
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:
         f.write(src)
-    with pytest.MonkeyPatch.context() as mp:
+    with _nested_pytest_env_for_module(), pytest.MonkeyPatch.context() as mp:
         _stub_provision_with_interpreter(mp)
         rc, output = _run_with_capture(tmp_path, src_path, src, max_workers=3)
     return rc, output, tmp_path, src_path

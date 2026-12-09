@@ -165,16 +165,23 @@ path = "mutate4py._equivalent"
 layer = "domain"
 depends_on = []
 
+# The Importing tests of each source (#138): the import closure over the record's edges.
+# Pure. Sits in `domain` below `baseline`, so `_measurement` imports it for free.
+[[modules]]
+path = "mutate4py._importing_tests"
+layer = "domain"
+depends_on = []
+
 [[modules]]
 path = "mutate4py._tests_digest"
 layer = "domain"
-depends_on = []
+depends_on = ["mutate4py._importing_tests"]
 
 # Builds the plain DigestInputs from the record (#105). Pure: record in, values out.
 [[modules]]
 path = "mutate4py._digest_inputs"
 layer = "domain"
-depends_on = ["mutate4py._tests_digest", "mutate4py._sidecar_io"]
+depends_on = ["mutate4py._tests_digest", "mutate4py._sidecar_io", "mutate4py._importing_tests"]
 
 # The fresh digest of each function in a measured file (#105): reads the Measurement's
 # reach, so it sits beside it in `baseline`.
@@ -269,6 +276,13 @@ depends_on = []
 
 [[modules]]
 path = "mutate4py._measure_plugin"
+layer = "primitives"
+depends_on = ["mutate4py._measure_record"]
+
+# The import recorder (#138): the boundary half of the Importing tests. It wraps
+# the two import entry points in the session and appends their calls as ImportEdges.
+[[modules]]
+path = "mutate4py._measure_imports"
 layer = "primitives"
 depends_on = ["mutate4py._measure_record"]
 
