@@ -82,6 +82,16 @@ def test_a_conftest_imported_from_outside_its_directory_is_importing_for_the_tes
 
 
 @pytest.mark.unit
+def test_a_bare_import_of_a_package_names_every_module_under_it_so_a_later_attribute_access_is_covered():
+    record = _record(
+        imports=(_import(TEST_A, "pkg"),),
+        module_paths={"pkg": "/proj/pkg/__init__.py", "pkg.mod": PKG_MOD},
+    )
+
+    assert importing_tests(record, [PKG_MOD])[PKG_MOD] == frozenset({"tests/test_a.py"})
+
+
+@pytest.mark.unit
 def test_a_test_file_pytest_imports_through_its_own_chain_does_not_make_the_source_importing_for_all():
     record = _record(
         imports=(

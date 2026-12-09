@@ -118,18 +118,18 @@ def _targets(edge: ImportEdge, module_paths: Mapping[str, str]) -> set[str]:
 
 def _imported_names(edge: ImportEdge, module_paths: Mapping[str, str]) -> set[str]:
     """The module names an import executes or binds: the imported module and its parent packages,
-    the submodules named in a from-import, and for a plain dotted import the whole top package,
+    the submodules named in a from-import, and for a plain import (bare or dotted) the whole top package,
     since a later attribute access can reach any of its modules."""
     absolute = _absolute(edge)
     if absolute is None:
         return set()
-    if _plain_dotted(edge, absolute):
+    if _plain_import(edge):
         return _package_members(absolute.split(".")[0], module_paths)
     return _ancestors(absolute) | _from_names(edge.fromlist, absolute, module_paths)
 
 
-def _plain_dotted(edge: ImportEdge, absolute: str) -> bool:
-    return edge.via == "import" and not edge.level and not edge.fromlist and "." in absolute
+def _plain_import(edge: ImportEdge) -> bool:
+    return edge.via == "import" and not edge.level and not edge.fromlist
 
 
 def _ancestors(absolute: str) -> set[str]:
