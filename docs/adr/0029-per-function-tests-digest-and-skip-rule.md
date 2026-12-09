@@ -1,6 +1,6 @@
 # A per-function tests digest decides whether a scored function is still proven
 
-The `tests_digest` of a function hashes the test files that reach its covered Site lines, their conftests and the support files. For a static Site line the test files are its Importing tests, not every collected test file (below). A function whose Unit hash and digest did not change is skipped, and a run whose `tests_fingerprint` did not change skips its Measurement.
+The `tests_digest` of a function hashes the test files that reach its covered Site lines, their conftests and the support files. For a static Site line the test files are its Importing tests, not every collected test file (below). A function whose Unit hash and digest did not change is skipped, and a run whose fingerprint did not change skips its Measurement. The fingerprint lives in the Fingerprint record, not the Manifest (below).
 
 ## Importing tests of a static Site (amends the decision above, #138)
 
@@ -12,6 +12,16 @@ A static Site is import-time code that no single test owns, so the Measurement c
 - The walk gives ALL, every collected test file as before this amendment, when a module has no recorded importer, when an importer cannot be attributed to a file, or when the importer is the session root (a plugin that is not a conftest, whose importers pytest hides).
 - A plain import, bare `import pkg` or dotted `import pkg.sub`, binds `pkg`, so the walk widens to every loaded module under `pkg`, its submodules included: a later `pkg.mod.f()` reaches them through the name the import bound. This over-approximates: the digest covers more tests than needed, so it re-scores more often, never less.
 - A function with no static Site hashes what it hashed before this amendment.
+
+## Fingerprint record (amends the skip rule, #136)
+
+The fingerprint that gates a Measurement's skip lives in the Fingerprint record, `.mutate4py/fingerprints.json` in the run's working directory, not in the Manifest. The Manifest is committed per file, so a run-level value there rewrote every target's Manifest after any test edit, even when no score moved. The record keeps one entry per target, keyed by its path relative to the working directory: the run's fingerprint, and the SHA-256 of the Manifest that run wrote for that target.
+
+- A run skips its Measurement only when the target's entry holds the fresh fingerprint and the hash of the Manifest on disk. A branch switch or a hand edit changes that hash, so it blocks the skip.
+- No proof blocks the skip: a missing, unreadable or malformed record, a missing or malformed entry, or a hash mismatch. A fresh clone and CI have no record, so their Measurement runs.
+- A scored run writes the record after its Manifest. A record left stale by an interrupted run fails the hash check, so the write order cannot make a skip wrong.
+- The record's folder gets a `.gitignore` containing `*` when the folder is first created, so the record never shows in `git status`.
+- A stored Manifest that still holds `tests_fingerprint` or `tested_at` counts as changed, so the next reconcile drops those keys once.
 
 ## Considered Options
 
@@ -26,3 +36,5 @@ A static Site is import-time code that no single test owns, so the Measurement c
 - **Walk every ancestor of the test files for non-Python files.** In a monorepo it reaches the folders of the sibling apps.
 - **A per-test-module `sys.modules` diff** for a static Site's Importing tests. A module that an earlier test file imported at collection is already loaded when a later one runs, so the diff credits it to the first importer alone.
 - **An AST import graph** for the same set. A static walk cannot name the module of an `importlib.import_module` call whose name is computed, and it cannot tell which conftest or plugin ran an import. The recorder sees each call as it runs.
+- **Keep the fingerprint in the Manifest.** The value is run-level, so every test edit would rewrite each target's Manifest though no unit's score moved. This is the churn of #135.
+- **One run-level fingerprint value.** A run on `b.py` after a test edit would overwrite the shared value. A Manifest scored earlier for `a.py` would then match it and skip on a proof it never had. A per-target entry keeps each target's proof its own.

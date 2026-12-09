@@ -342,6 +342,7 @@ def _run_loop(request: RunMutationsRequest) -> int:
             setup.loaded.clean_source,
             setup.bak_path,
             setup.loc,
+            cwd=request.cwd,
             existing_manifest=setup.loaded.existing_manifest,
             scored_run=scored_run,
             fresh_digests=outcome.fresh_digests,

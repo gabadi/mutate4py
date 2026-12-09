@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "module_hash": "17a7ad80df454922ad59c79e41600d54b199f2439baa6783a81ad85142771ed5",
-  "source_sha256": "2aa8e803a1d2ea72f2e37a52f4774269f1b3f56bd03948e57e8641ff50e16c2c",
+  "module_hash": "c83d75cb731f04d1f46b8895f04f4701971fcd3dabeda7d1e9c9f64e6058133f",
+  "source_sha256": "34439d7bc4e34b082c293d389360f2267e34d97622e705794508c2532466df8a",
   "functions": [
     {
       "id": "class/_Reading",
       "name": "_Reading",
-      "line": 27,
-      "end_line": 31,
+      "line": 29,
+      "end_line": 33,
       "hash": "c9de313ee6411e624edd25bf8a3c6ac9f85927e603a21c1a67e76cecdc5cffdc",
       "score": {
         "killed": 1,
@@ -21,40 +21,23 @@
     {
       "id": "func/_facts_for",
       "name": "_facts_for",
-      "line": 34,
-      "end_line": 42,
-      "hash": "7d8a2ce61042ccde115d42886a8efe504ba1c65022323b9b1bef7459d7345338"
+      "line": 36,
+      "end_line": 44,
+      "hash": "40208581de7b76aaf299b4c00813fc48938df09c435461da78eaf35ed3f418e0"
     },
     {
       "id": "func/_read_target",
       "name": "_read_target",
-      "line": 45,
-      "end_line": 60,
-      "hash": "c76c40a23ab253c97492dedec44b71b19ff52a95480baff82e33672f5669fa0a",
-      "score": {
-        "killed": 2,
-        "survived": 0,
-        "uncovered": 0
-      },
-      "survivors": [],
-      "accepted": [],
-      "tests_digest": "cc29731528bfa768ccca87195bad5278241e6a3767f6759bc97dde7decee5985"
+      "line": 47,
+      "end_line": 66,
+      "hash": "62002a63886110eb9952fe6d25c2b89ac7fc5b6fbd0487ae3aa0ea8e593ac875"
     },
     {
       "id": "func/skipped_manifests",
       "name": "skipped_manifests",
-      "line": 63,
-      "end_line": 83,
-      "hash": "abd59402db92445e4d787789be9a2d0c021b9554c88ee7fcf671b0a06ae3802f",
-      "score": {
-        "killed": 2,
-        "survived": 0,
-        "uncovered": 0
-      },
-      "survivors": [],
-      "accepted": [],
-      "tests_digest": "cc29731528bfa768ccca87195bad5278241e6a3767f6759bc97dde7decee5985"
+      "line": 69,
+      "end_line": 90,
+      "hash": "51130dd3b632b94fbbc8373082dddd30e48c361469db9e1fccc4b755cc6dee16"
     }
-  ],
-  "tests_fingerprint": "cbf5e43b095b8d37a686182df6e665c038f959cfad322098fafde582c58f5ead"
+  ]
 }

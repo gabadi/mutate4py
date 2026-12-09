@@ -117,6 +117,11 @@ layer = "primitives"
 depends_on = []
 
 [[modules]]
+path = "mutate4py._fingerprint_record"
+layer = "primitives"
+depends_on = ["mutate4py._sidecar_io"]
+
+[[modules]]
 path = "mutate4py._code_swap"
 layer = "primitives"
 depends_on = []

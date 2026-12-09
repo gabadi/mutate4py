@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "module_hash": "c406b24be1397293fe71bf36864c855602b3aca6e12de626007fa62138a49321",
+  "source_sha256": "1ae134da0ffebbd8f1a1bf2a5cbb7ab5b93cf5f9867f3dc770c04ac26b412f5b",
+  "functions": [
+    {
+      "id": "func/manifest_sha256",
+      "name": "manifest_sha256",
+      "line": 24,
+      "end_line": 27,
+      "hash": "f5e5a9347c198829292868a13a6f92c5b28473a00b5de081b80d391fac7aad10"
+    },
+    {
+      "id": "func/_target_key",
+      "name": "_target_key",
+      "line": 30,
+      "end_line": 31,
+      "hash": "7bf59e3d24b1bd8a14986494e8e55f54e9e1c06ebfa27145e9e7217a2a759cb5"
+    },
+    {
+      "id": "func/_record_path",
+      "name": "_record_path",
+      "line": 34,
+      "end_line": 35,
+      "hash": "cd800978ff01e0007502ff293336178d2416462b6cc9ba9d850e99b84c9b168f"
+    },
+    {
+      "id": "func/_targets",
+      "name": "_targets",
+      "line": 38,
+      "end_line": 43,
+      "hash": "8c74ae35e82a8f41645bfd2597b30ed248ec31ad7887480f5ab7529ba4acc1e6"
+    },
+    {
+      "id": "func/proven_fingerprint",
+      "name": "proven_fingerprint",
+      "line": 46,
+      "end_line": 56,
+      "hash": "ee4fb9315a1974aba622bcd70548c98c51beba317bca3c944c5c028d82dcb1cd"
+    },
+    {
+      "id": "func/record_fingerprints",
+      "name": "record_fingerprints",
+      "line": 59,
+      "end_line": 72,
+      "hash": "51a23ef1cc1b3906afcea7b5fd1e98a0a222e9c04588b0d3fd3ad2f6d0a47977"
+    }
+  ]
+}

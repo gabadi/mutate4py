@@ -35,6 +35,7 @@ def test_finalize_source_records_the_fresh_digest_of_a_function_scored_in_this_r
         src,
         bak_path,
         ManifestLocation(path=src_path),
+        cwd=str(tmp_path),
         scored_run=_CleanScoredRunStub(),
         fresh_digests={"func/f": "digest-of-f"},
     )
@@ -57,7 +58,7 @@ def test_finalize_source_embeds_manifest_without_tested_at(tmp_path):
     with open(src_path, "w") as f:
         f.write(src)
 
-    _finalize_source(src, bak_path, ManifestLocation(path=src_path))
+    _finalize_source(src, bak_path, ManifestLocation(path=src_path), cwd=str(tmp_path))
 
     with open(src_path) as f:
         content = f.read()
@@ -79,7 +80,7 @@ def test_finalize_source_removes_bak_when_present(tmp_path):
     with open(bak_path, "w") as f:
         f.write(src)
 
-    _finalize_source(src, bak_path, ManifestLocation(path=src_path))
+    _finalize_source(src, bak_path, ManifestLocation(path=src_path), cwd=str(tmp_path))
 
     assert not os.path.isfile(bak_path)
 
@@ -95,7 +96,7 @@ def test_finalize_source_manifest_is_valid_dict(tmp_path):
     with open(src_path, "w") as f:
         f.write(src)
 
-    _finalize_source(src, bak_path, ManifestLocation(path=src_path))
+    _finalize_source(src, bak_path, ManifestLocation(path=src_path), cwd=str(tmp_path))
 
     with open(src_path) as f:
         content = f.read()
@@ -118,7 +119,7 @@ def test_finalize_source_sidecar_writes_manifest_file_not_footer(tmp_path):
         f.write(src)
     sidecar_path = src_path + ".manifest.json"
 
-    _finalize_source(src, bak_path, ManifestLocation(path=src_path, manifest_file=True))
+    _finalize_source(src, bak_path, ManifestLocation(path=src_path, manifest_file=True), cwd=str(tmp_path))
 
     with open(src_path) as f:
         content = f.read()
@@ -141,7 +142,7 @@ def test_finalize_source_sidecar_removes_bak_when_present(tmp_path):
     with open(bak_path, "w") as f:
         f.write(src)
 
-    _finalize_source(src, bak_path, ManifestLocation(path=src_path, manifest_file=True))
+    _finalize_source(src, bak_path, ManifestLocation(path=src_path, manifest_file=True), cwd=str(tmp_path))
 
     assert not os.path.isfile(bak_path)
 
@@ -166,6 +167,7 @@ def test_finalize_source_retains_existing_manifest_when_structurally_equal(tmp_p
         src,
         bak_path,
         ManifestLocation(path=src_path),
+        cwd=str(tmp_path),
         existing_manifest=existing_manifest,
     )
 
@@ -197,6 +199,7 @@ def test_finalize_source_embeds_a_fresh_manifest_when_existing_manifest_differs(
         new_src,
         bak_path,
         ManifestLocation(path=src_path),
+        cwd=str(tmp_path),
         existing_manifest=existing_manifest,
     )
 
@@ -222,6 +225,7 @@ def test_finalize_source_without_write_manifest_restores_the_source_and_keeps_th
         src,
         bak_path,
         ManifestLocation(path=src_path, manifest_file=True),
+        cwd=str(tmp_path),
         write_manifest=False,
     )
 
@@ -240,6 +244,7 @@ def _embedded_footer_run(tmp_path, *, existing_manifest):
         src,
         src_path + ".bak",
         ManifestLocation(path=src_path, manifest_file=False),
+        cwd=str(tmp_path),
         existing_manifest=existing_manifest,
         write_manifest=False,
     )
