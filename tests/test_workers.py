@@ -59,7 +59,7 @@ class _PrimeOnlyExecutor:
         if self._prime_error is not None:
             raise self._prime_error
 
-    def describe(self) -> ExecutorDescription:  # pragma: no cover - not exercised by the lifecycle tests
+    def describe(self) -> ExecutorDescription:  # pragma: no cover
         return ExecutorDescription(mode="subprocess", reason="--no-fork")
 
 

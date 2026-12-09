@@ -22,4 +22,3 @@ The `tests_digest` of a function hashes the test files that reach its covered Si
 - **One fingerprint for the whole run.** A later run on `b.py` would prove `a.py`'s Manifest on a measurement it never had; the record keeps one entry per target with its Manifest's hash.
 - **Write the state folder's `.gitignore` only when the record is created.** A folder an earlier run left (the fork server's scratch directory) never gets one (#136).
 - **Skip a function that has no scored Mutant.** Skipping it would block the no-change skip, so an Unscored function is scored, not skipped.
-- **Model `--noconftest`, `-p` plugins and `--pyargs` conftests in `conftest_bounds`.** The bound does not model any of the three.

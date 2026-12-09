@@ -40,7 +40,7 @@ def test_run_counts_a_mutant_by_the_mode_its_child_reported_and_leaves_a_control
 
     assert executor.run(["-q"], 5.0, control=True) == "survived"
     assert executor.describe().render() == "forking (fresh import 0, swap 0, fresh interpreter 0)"
-    assert executor.run(["-q"], 5.0) == "survived"
+    assert executor.run(["-q"], 5.0, control=False) == "survived"
     assert executor.describe().render() == "forking (fresh import 0, swap 1, fresh interpreter 0)"
 
 
@@ -190,7 +190,7 @@ def test_prime_and_run_import_from_cwd_without_root_conftest(tmp_path):
     saved = list(sys.path)
     executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(target))
     executor.prime()
-    assert executor.run(_ARGS, timeout=30.0) == "survived"
+    assert executor.run(_ARGS, timeout=30.0, control=False) == "survived"
     assert sys.path == saved
 
 
@@ -256,7 +256,7 @@ def test_run_survives_when_tests_pass(tmp_path):
     )
     executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
-    status = executor.run(_ARGS, timeout=30.0)
+    status = executor.run(_ARGS, timeout=30.0, control=False)
     assert status == "survived"
 
 
@@ -272,7 +272,7 @@ def test_a_control_run_is_left_out_of_the_mode_counts_describe_gives(tmp_path):
     executor.prime()
     assert executor.run(_ARGS, timeout=30.0, control=True) == "survived"
     assert executor.describe().render() == "forking (fresh import 0, swap 0, fresh interpreter 0)"
-    assert executor.run(_ARGS, timeout=30.0) == "survived"
+    assert executor.run(_ARGS, timeout=30.0, control=False) == "survived"
     assert executor.describe().render() == "forking (fresh import 1, swap 0, fresh interpreter 0)"
 
 
@@ -285,7 +285,7 @@ def test_run_killed_when_tests_fail(tmp_path):
     )
     executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
-    status = executor.run(_ARGS, timeout=30.0)
+    status = executor.run(_ARGS, timeout=30.0, control=False)
     assert status == "killed"
 
 
@@ -299,7 +299,7 @@ def test_run_reports_no_tests_collected_when_filter_deselects_everything(tmp_pat
     )
     executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
-    status = executor.run([*_ARGS, "-k", "no_such_test_name"], timeout=30.0)
+    status = executor.run([*_ARGS, "-k", "no_such_test_name"], timeout=30.0, control=False)
     assert status == "no-tests-collected"
 
 
@@ -313,7 +313,7 @@ def test_run_reports_usage_error_for_a_bad_argument(tmp_path):
     )
     executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
-    status = executor.run([*_ARGS, "--not-a-real-flag-xyz"], timeout=30.0)
+    status = executor.run([*_ARGS, "--not-a-real-flag-xyz"], timeout=30.0, control=False)
     assert status == "usage-error"
 
 
@@ -328,19 +328,19 @@ def test_run_picks_up_post_prime_mutation_from_disk(tmp_path):
     executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
 
-    status = executor.run(_ARGS, timeout=30.0)
+    status = executor.run(_ARGS, timeout=30.0, control=False)
     assert status == "survived"
 
     with open(target, "w") as f:
         f.write("def add(a, b):\n    return a - b\n")
-    status = executor.run(_ARGS, timeout=30.0)
+    status = executor.run(_ARGS, timeout=30.0, control=False)
     assert status == "killed", (
         "child re-used a stale pre-mutation module instead of re-reading the file from disk after fork"
     )
 
     with open(target, "w") as f:
         f.write("def add(a, b):\n    return a + b\n")
-    status = executor.run(_ARGS, timeout=30.0)
+    status = executor.run(_ARGS, timeout=30.0, control=False)
     assert status == "survived"
 
 
@@ -355,7 +355,7 @@ def test_run_reports_timeout_and_kills_child(tmp_path):
     )
     executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
-    status = executor.run(_ARGS, timeout=0.5)
+    status = executor.run(_ARGS, timeout=0.5, control=False)
     assert status == "timeout"
 
 
@@ -363,7 +363,7 @@ def test_run_reports_timeout_and_kills_child(tmp_path):
 def test_run_before_prime_raises():
     executor = ForkingExecutor(cwd="/tmp", guarded_path="/tmp/x.py")
     with pytest.raises(ForkingExecutorUnavailable):
-        executor.run(["-q"], timeout=1.0)
+        executor.run(["-q"], timeout=1.0, control=False)
 
 
 @pytest.mark.unit
@@ -381,8 +381,8 @@ def test_describe_counts_each_mutant_run_as_a_fresh_import(tmp_path):
     )
     executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
-    executor.run(_ARGS, timeout=30.0)
-    executor.run(_ARGS, timeout=30.0)
+    executor.run(_ARGS, timeout=30.0, control=False)
+    executor.run(_ARGS, timeout=30.0, control=False)
     assert executor.describe().render() == "forking (fresh import 2, swap 0, fresh interpreter 0)"
 
 
@@ -397,7 +397,7 @@ def test_run_does_not_leak_child_stdout(tmp_path, capsys):
     )
     executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
-    executor.run(_ARGS, timeout=30.0)
+    executor.run(_ARGS, timeout=30.0, control=False)
     captured = capsys.readouterr()
     assert "SHOULD_NOT_APPEAR" not in captured.out
     assert "SHOULD_NOT_APPEAR" not in captured.err
@@ -426,10 +426,10 @@ def test_a_target_the_conftest_imports_is_swapped_into_its_live_function(tmp_pat
     )
     executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
-    assert executor.run(_ARGS, timeout=30.0) == "survived"
+    assert executor.run(_ARGS, timeout=30.0, control=False) == "survived"
     with open(target, "w") as f:
         f.write("def add(a, b):\n    return a - b\n")
-    assert executor.run(_ARGS, timeout=30.0) == "killed"
+    assert executor.run(_ARGS, timeout=30.0, control=False) == "killed"
     assert executor.describe().render() == "forking (fresh import 0, swap 2, fresh interpreter 0)"
 
 
@@ -445,7 +445,7 @@ def test_a_swap_the_import_time_check_refuses_runs_in_a_fresh_interpreter(tmp_pa
     executor.prime()
     with open(target, "w") as f:
         f.write("def add(a, b):\n    return a - b\n\n\nSEED = add(1, 1)\n")
-    assert executor.run(_ARGS, timeout=30.0) == "killed"
+    assert executor.run(_ARGS, timeout=30.0, control=False) == "killed"
     assert executor.describe().render() == "forking (fresh import 0, swap 0, fresh interpreter 1)"
 
 

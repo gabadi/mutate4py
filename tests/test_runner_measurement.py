@@ -237,13 +237,13 @@ def test_a_run_report_prints_its_time_and_executor_lines_between_the_mutation_re
 class _CallerOwnedExecutor:
     """Stands in for an executor the caller already owns and primed: any use here fails the test."""
 
-    def prime(self):  # pragma: no cover - the run must never re-prime it
+    def prime(self):  # pragma: no cover
         raise AssertionError("a caller-supplied executor must not be re-primed")
 
-    def run(self, args, timeout, *, control=False):  # pragma: no cover - never dispatched here
+    def run(self, args, timeout, *, control=False):  # pragma: no cover
         raise AssertionError("must not dispatch")
 
-    def describe(self):  # pragma: no cover - never described here
+    def describe(self):  # pragma: no cover
         raise AssertionError("must not describe")
 
 

@@ -199,7 +199,7 @@ def test_run_before_prime_is_rejected():
         worker_root="/w", guarded_path="/w/calc.py", source_root="/src", launch=ServerLaunch(forking_requested=True)
     )
     with pytest.raises(WorkerProcessError, match="prime\\(\\) must succeed before run\\(\\)"):
-        executor.run(["-q"], timeout=1.0)
+        executor.run(["-q"], timeout=1.0, control=False)
 
 
 @pytest.mark.unit
@@ -221,7 +221,7 @@ def test_run_sends_a_control_run_to_the_worker_marked_as_one(monkeypatch):
     executor.prime()
 
     assert executor.run(["-q"], 5.0, control=True) == "survived"
-    assert executor.run(["-q"], 5.0) == "killed"
+    assert executor.run(["-q"], 5.0, control=False) == "killed"
 
     assert stdin.getvalue() == encode_request(["-q"], 5.0, control=True) + encode_request(["-q"], 5.0)
 
@@ -245,7 +245,7 @@ def test_fresh_interpreter_runs_ask_the_worker_for_a_fresh_interpreter(monkeypat
     executor.prime()
     fresh = executor.fresh_interpreter()
 
-    assert fresh.run(["-q"], 5.0) == "killed"
+    assert fresh.run(["-q"], 5.0, control=False) == "killed"
     assert fresh.run(["-q"], 5.0, control=True) == "survived"
 
     assert stdin.getvalue() == encode_request(["-q"], 5.0, fresh=True) + encode_request(
@@ -442,9 +442,9 @@ def test_worker_process_executor_round_trip(tmp_path):
     )
     executor.prime()
     try:
-        assert executor.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0) == "survived"
-        assert executor.run(["-q", "tests/test_calc.py::test_sub_wrong"], timeout=30.0) == "killed"
-        assert executor.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0) == "survived"
+        assert executor.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0, control=False) == "survived"
+        assert executor.run(["-q", "tests/test_calc.py::test_sub_wrong"], timeout=30.0, control=False) == "killed"
+        assert executor.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0, control=False) == "survived"
     finally:
         executor.close()
 
@@ -462,8 +462,8 @@ def test_worker_process_executor_subprocess_forced(tmp_path):
     )
     executor.prime()
     try:
-        assert executor.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0) == "survived"
-        assert executor.run(["-q", "tests/test_calc.py::test_sub_wrong"], timeout=30.0) == "killed"
+        assert executor.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0, control=False) == "survived"
+        assert executor.run(["-q", "tests/test_calc.py::test_sub_wrong"], timeout=30.0, control=False) == "killed"
     finally:
         executor.close()
 
@@ -482,7 +482,7 @@ def test_worker_process_executor_describes_the_subprocess_executor_its_worker_ru
     executor.prime()
     try:
         assert executor.describe() == ExecutorDescription(mode="subprocess", reason="--no-fork")
-        assert executor.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0) == "survived"
+        assert executor.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0, control=False) == "survived"
     finally:
         executor.close()
 
@@ -500,8 +500,8 @@ def test_worker_process_executor_runs_a_fresh_interpreter_request_outside_its_fo
     executor.prime()
     try:
         fresh = executor.fresh_interpreter()
-        assert fresh.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0) == "survived"
-        assert fresh.run(["-q", "tests/test_calc.py::test_sub_wrong"], timeout=30.0) == "killed"
+        assert fresh.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0, control=False) == "survived"
+        assert fresh.run(["-q", "tests/test_calc.py::test_sub_wrong"], timeout=30.0, control=False) == "killed"
         assert executor.describe().render() == "forking (fresh import 0, swap 0, fresh interpreter 0)"
     finally:
         executor.close()
@@ -522,7 +522,7 @@ def test_worker_process_executor_leaves_a_control_run_out_of_its_forking_counts(
     try:
         assert executor.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0, control=True) == "survived"
         assert executor.describe().render() == "forking (fresh import 0, swap 0, fresh interpreter 0)"
-        assert executor.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0) == "survived"
+        assert executor.run(["-q", "tests/test_calc.py::test_add"], timeout=30.0, control=False) == "survived"
         assert executor.describe().render() == "forking (fresh import 1, swap 0, fresh interpreter 0)"
     finally:
         executor.close()
@@ -557,7 +557,7 @@ def test_worker_process_executor_supplies_worker_id(tmp_path, forking_requested)
     )
     executor.prime()
     try:
-        assert executor.run(["-q", "tests/test_worker_id.py"], timeout=30.0) == "survived"
+        assert executor.run(["-q", "tests/test_worker_id.py"], timeout=30.0, control=False) == "survived"
     finally:
         executor.close()
 
@@ -584,7 +584,7 @@ def test_worker_process_executor_without_worker_id_leaves_workerinput_unset(tmp_
     )
     executor.prime()
     try:
-        assert executor.run(["-q", "tests/test_no_worker_id.py"], timeout=30.0) == "survived"
+        assert executor.run(["-q", "tests/test_no_worker_id.py"], timeout=30.0, control=False) == "survived"
     finally:
         executor.close()
 
@@ -616,12 +616,12 @@ def test_worker_forking_and_subprocess_parity(tmp_path):
     forking_worker.prime()
     subprocess_worker.prime()
     try:
-        assert forking_worker.run(args, timeout=30.0) == "survived"
-        assert subprocess_worker.run(args, timeout=30.0) == "survived"
+        assert forking_worker.run(args, timeout=30.0, control=False) == "survived"
+        assert subprocess_worker.run(args, timeout=30.0, control=False) == "survived"
 
         target.write_text("def add(a, b):\n    return a - b\n")
-        assert forking_worker.run(args, timeout=30.0) == "killed"
-        assert subprocess_worker.run(args, timeout=30.0) == "killed"
+        assert forking_worker.run(args, timeout=30.0, control=False) == "killed"
+        assert subprocess_worker.run(args, timeout=30.0, control=False) == "killed"
         assert forking_worker.describe().mode == "forking"
     finally:
         forking_worker.close()

@@ -5,6 +5,7 @@ import pathlib
 import textwrap
 import pytest
 from mutate4py._discovery import Site, apply_mutant, discover_sites, partition_sites
+from mutate4py._discovery import _mutate_constant  # type: ignore[attr-defined]
 from mutate4py._site_selection import _select_sites
 
 _SRC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "mutate4py"
@@ -566,9 +567,6 @@ def test_apply_mutant_compare_mutates_its_single_operator_once():
 def test_an_operator_token_in_a_comment_between_the_operands_is_left_alone(src, mutated):
     (site,) = discover_sites(src)
     assert apply_mutant(src, site) == mutated
-
-
-from mutate4py._discovery import _mutate_constant  # noqa: E402  # type: ignore[attr-defined]
 
 
 @pytest.mark.unit

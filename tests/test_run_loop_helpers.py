@@ -45,7 +45,7 @@ def _run_tests(body: str) -> dict[str, BaseException | None]:
         if name.startswith("test_"):
             try:
                 fn()
-            except BaseException as error:  # noqa: BLE001 - the verdict is the point
+            except BaseException as error:  # noqa: BLE001
                 results[name] = error
             else:
                 results[name] = None
@@ -149,3 +149,9 @@ def test_a_probe_opens_every_test_before_its_check():
 def test_no_probe_leaves_the_tests_unchanged():
     assert outcome_test_body("sample", {"f1": "kill"}) == outcome_test_body("sample", {"f1": "kill"}, probe="")
     assert "seen" not in outcome_test_body("sample", {"f1": "kill"})
+
+
+@pytest.mark.unit
+def test_a_test_that_exits_is_recorded_as_its_verdict():
+    results = _run_tests("def test_exit():\n    raise SystemExit(3)\n")
+    assert isinstance(results["test_exit"], SystemExit)

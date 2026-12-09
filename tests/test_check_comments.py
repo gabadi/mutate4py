@@ -73,6 +73,74 @@ def test_tool_pragmas_pass(tmp_path, capsys, source):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    "comment",
+    [
+        "# noqa",
+        "# noqa: E501",
+        "# noqa: E501, F401",
+        "# noqa:PLR0913",
+        "# type: ignore",
+        "# type: ignore[attr-defined]",
+        "# type: ignore[attr-defined, misc]",
+        "# type: list[str]",
+        "# type: int | None",
+        "# type: Callable[[int], str]",
+        "# pragma: no cover",
+        "# pragma: no branch",
+    ],
+)
+def test_each_bare_tool_pragma_passes(tmp_path, capsys, comment):
+    assert _run(tmp_path, capsys, f"x = 1  {comment}\n") == (0, "")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "comment",
+    [
+        "# pragmatic",
+        "# noqa-free",
+        "# noqa: E501 - temporary until X",
+        "# pragma: no cover - text",
+        "# type: ignore[misc] - temporary",
+        "# type: this is a hack",
+        "# noqa: E402  # type: ignore[attr-defined]",
+    ],
+)
+def test_a_pragma_followed_by_prose_fails(tmp_path, capsys, comment):
+    code, out = _run(tmp_path, capsys, f"x = 1  {comment}\n")
+    assert code == 1
+    assert _findings(out) == ["src/mod.py:1: comment"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("source", "findings"),
+    [
+        (b"import os  # noqa: F401\r\nx = 1\r\n", []),
+        (b"x = 1\r\nimport os  # noqa: F401 - temporary\r\n", ["src/mod.py:2: comment"]),
+        (b"x = 1\r\n# explain\r\n", ["src/mod.py:2: comment"]),
+    ],
+    ids=["bare-pragma", "prose-pragma", "plain-comment"],
+)
+def test_crlf_line_endings_are_checked_like_lf(tmp_path, capsys, source, findings):
+    path = tmp_path / "src" / "mod.py"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(source)
+    code = check.main(tmp_path)
+    out = capsys.readouterr().out
+    assert code == (1 if findings else 0)
+    assert _findings(out) == findings
+
+
+@pytest.mark.unit
+def test_a_comment_inside_a_multi_line_expression_fails(tmp_path, capsys):
+    code, out = _run(tmp_path, capsys, "x = (\n    1,  # explain\n    2,\n)\n")
+    assert code == 1
+    assert _findings(out) == ["src/mod.py:2: comment"]
+
+
+@pytest.mark.unit
 def test_a_shebang_on_line_one_passes(tmp_path, capsys):
     assert _run(tmp_path, capsys, "#!/usr/bin/env python\nx = 1\n") == (0, "")
 

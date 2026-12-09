@@ -168,10 +168,10 @@ class ForkingExecutor:
         pid = os.fork()
         if pid == 0:
             child()
-            os._exit(70)  # pragma: no cover - every child entry point calls os._exit
+            os._exit(70)  # pragma: no cover
         return _wait_for_child(pid, timeout)
 
-    def run(self, args: list[str], timeout: float, *, control: bool = False) -> str:
+    def run(self, args: list[str], timeout: float, *, control: bool) -> str:
         """Fork a child that runs pytest over args and return its classification; a Control run is not counted."""
         if self._mode is None:
             raise ForkingExecutorUnavailable("prime() must succeed before run()")

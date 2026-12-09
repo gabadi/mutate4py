@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "module_hash": "309a10ee835bd228903bc7a66a1444b1a799990008e9827b3dc86901b3ab80f1",
-  "source_sha256": "a59cf2206c4069b45a82881072f86583d1fd4afb8f16a2c5118784c0deb09cfe",
+  "module_hash": "ff94d7d6b4f4797d8de700e39d7b866fd4701094bd12108fc1abc91d29d288e2",
+  "source_sha256": "804567f6571d2695afa1526f80365c7396215e058ada2f3752908c9fccd2f895",
   "functions": [
     {
       "id": "class/WorkerProcessError",
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "7200479f60ea3ec738bca2571b019cabd04afe5e3f2148046ad7c14f55a0cbc2"
+      "tests_digest": "dc321f8fa5b7f580c8a05fcbe10ae1815343dd0e9a5075f149d171c84c88c004"
     },
     {
       "id": "func/check_worker_pytest",
@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "8dafff35281f8bb00cd0c40b4d2653ca8691cb42dc33a76bf65d43ccfe458b68"
+      "tests_digest": "30bdede02fcb95b6b4aa19a141f02f82940abe3403b836bd6e0a8aafe6becf2e"
     },
     {
       "id": "class/ServerLaunch",
@@ -76,7 +76,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b8d9b7b883ecbb378388ad18d404a558d915830176c467848bf279b9768c8efa"
+      "tests_digest": "ff71e11c8c058c67b7c5bb8a6a2d742978a6d08ee421921833111ed959b27d3a"
     },
     {
       "id": "func/_launch_python",
@@ -91,7 +91,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "8dafff35281f8bb00cd0c40b4d2653ca8691cb42dc33a76bf65d43ccfe458b68"
+      "tests_digest": "30bdede02fcb95b6b4aa19a141f02f82940abe3403b836bd6e0a8aafe6becf2e"
     },
     {
       "id": "func/worker_server_argv",
@@ -106,7 +106,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "8dafff35281f8bb00cd0c40b4d2653ca8691cb42dc33a76bf65d43ccfe458b68"
+      "tests_digest": "30bdede02fcb95b6b4aa19a141f02f82940abe3403b836bd6e0a8aafe6becf2e"
     },
     {
       "id": "func/encode_request",
@@ -121,7 +121,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b8d9b7b883ecbb378388ad18d404a558d915830176c467848bf279b9768c8efa"
+      "tests_digest": "ff71e11c8c058c67b7c5bb8a6a2d742978a6d08ee421921833111ed959b27d3a"
     },
     {
       "id": "func/encode_describe",
@@ -136,7 +136,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "0399f124df859e112d50692143991e9c98b142f2f09d53dea2cf21f951ce51ef"
+      "tests_digest": "6728937e17b2939412e29f94332034174d413e0c3df170fd4da3bf96a6c06d41"
     },
     {
       "id": "func/_decode_ready",
@@ -151,7 +151,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "8dafff35281f8bb00cd0c40b4d2653ca8691cb42dc33a76bf65d43ccfe458b68"
+      "tests_digest": "30bdede02fcb95b6b4aa19a141f02f82940abe3403b836bd6e0a8aafe6becf2e"
     },
     {
       "id": "func/_decode_status",
@@ -166,7 +166,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "0399f124df859e112d50692143991e9c98b142f2f09d53dea2cf21f951ce51ef"
+      "tests_digest": "6728937e17b2939412e29f94332034174d413e0c3df170fd4da3bf96a6c06d41"
     },
     {
       "id": "func/_decode_description",
@@ -181,7 +181,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "0399f124df859e112d50692143991e9c98b142f2f09d53dea2cf21f951ce51ef"
+      "tests_digest": "6728937e17b2939412e29f94332034174d413e0c3df170fd4da3bf96a6c06d41"
     },
     {
       "id": "func/_shutdown_process",
@@ -211,7 +211,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "0399f124df859e112d50692143991e9c98b142f2f09d53dea2cf21f951ce51ef"
+      "tests_digest": "6728937e17b2939412e29f94332034174d413e0c3df170fd4da3bf96a6c06d41"
     },
     {
       "id": "class/WorkerProcessExecutor",
@@ -256,22 +256,22 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "8dafff35281f8bb00cd0c40b4d2653ca8691cb42dc33a76bf65d43ccfe458b68"
+      "tests_digest": "30bdede02fcb95b6b4aa19a141f02f82940abe3403b836bd6e0a8aafe6becf2e"
     },
     {
       "id": "func/WorkerProcessExecutor.run",
       "name": "run",
       "line": 203,
       "end_line": 208,
-      "hash": "34ac0a8df858360c99fb88089a9a25edddaf3145036c58c46b5e7c078b127161",
+      "hash": "e3b3e8904892a68b749ca7fe35258727259fa57b6c1f3c8b1e1da76192a8eb8f",
       "score": {
-        "killed": 3,
+        "killed": 2,
         "survived": 0,
         "uncovered": 0
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b8d9b7b883ecbb378388ad18d404a558d915830176c467848bf279b9768c8efa"
+      "tests_digest": "ff71e11c8c058c67b7c5bb8a6a2d742978a6d08ee421921833111ed959b27d3a"
     },
     {
       "id": "func/WorkerProcessExecutor.fresh_interpreter",
@@ -301,7 +301,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "0399f124df859e112d50692143991e9c98b142f2f09d53dea2cf21f951ce51ef"
+      "tests_digest": "6728937e17b2939412e29f94332034174d413e0c3df170fd4da3bf96a6c06d41"
     },
     {
       "id": "func/WorkerProcessExecutor.close",
@@ -316,7 +316,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "0399f124df859e112d50692143991e9c98b142f2f09d53dea2cf21f951ce51ef"
+      "tests_digest": "6728937e17b2939412e29f94332034174d413e0c3df170fd4da3bf96a6c06d41"
     },
     {
       "id": "class/FreshInterpreterRuns",
@@ -368,15 +368,15 @@
       "name": "run",
       "line": 233,
       "end_line": 234,
-      "hash": "c886594726bbad8007a8121c78d04d5b3dc796238e7520c967a65830c14f2c27",
+      "hash": "0a1df737042b0eda5750b16aacd3be41669ca10e5d873cef423acce269eaaf82",
       "score": {
-        "killed": 2,
+        "killed": 1,
         "survived": 0,
         "uncovered": 0
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b8d9b7b883ecbb378388ad18d404a558d915830176c467848bf279b9768c8efa"
+      "tests_digest": "6728937e17b2939412e29f94332034174d413e0c3df170fd4da3bf96a6c06d41"
     },
     {
       "id": "func/FreshInterpreterRuns.describe",

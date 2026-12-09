@@ -9,7 +9,6 @@ Each Worker is a tree copy of the project with its own `uv` venv, under `.mutate
 - **A `git clone` per Worker.** It needs a git repository and misses uncommitted edits.
 - **Start each Worker through `uv run`.** It prescribes the runner and wraps it two times.
 - **Continue when a Worker fails.** The result is not deterministic and reports too few Survivors. A Worker failure fails the run, with no Mutation Report.
-- **A test database under BASE_DIR.** Each Worker tree copy has its own BASE_DIR, so the files never collide. A shared `MUTATE4PY_FIXTURE_DB_DIR` models a server-side database NAME.
 - **Put the project's import root on PYTHONPATH.** It shadows the project's mutate4py when the repo runs itself (dogfood).
 - **A caller PYTHONPATH kept verbatim.** An entry inside the project points at the original tree, and the Worker imports the unmutated module first.
 - **A .pth file that sorts before the editable install's `_<name>.pth`.** The other mutate4py would win over the project's under dogfood.

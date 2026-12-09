@@ -87,7 +87,7 @@ def _function_scores(scored_run: ScoredRun | None, candidate_manifest: dict) -> 
     return scored_run.function_scores([fn["id"] for fn in candidate_manifest["functions"]])
 
 
-def _finalize_source(  # noqa: PLR0913 - keeps the positional contract tests/test_source_loading.py relies on
+def _finalize_source(  # noqa: PLR0913
     clean_source: str,
     bak_path: str,
     loc: ManifestLocation,

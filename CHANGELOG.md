@@ -10,6 +10,10 @@
 
 - `scripts/comment_ratchet.py`, its baseline, and its tests. The check above replaces them.
 
+### Fixed
+
+- A Mutant no longer rewrites an operator token that sits inside a comment between two operands. Before, a comment held an operator token (for example `a  # > x` on one line and `> b` on the next). The Mutant rewrote the token in the comment, not the real operator. That Mutant cannot be killed, so users got a false Survivor.
+
 ## 0.4.0
 
 ### Added

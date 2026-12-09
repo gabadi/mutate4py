@@ -200,7 +200,7 @@ class WorkerProcessExecutor:
             ) from e
         _decode_ready(self._proc.stdout.readline(), worker_root=self._worker_root)
 
-    def run(self, args: list[str], timeout: float, *, control: bool = False, fresh: bool = False) -> str:
+    def run(self, args: list[str], timeout: float, *, control: bool, fresh: bool = False) -> str:
         if self._proc is None:
             raise WorkerProcessError("prime() must succeed before run()")
         self._proc.stdin.write(encode_request(args, timeout, control=control, fresh=fresh))
@@ -230,7 +230,7 @@ class FreshInterpreterRuns:
     def prime(self) -> None:
         pass
 
-    def run(self, args: list[str], timeout: float, *, control: bool = False) -> str:
+    def run(self, args: list[str], timeout: float, *, control: bool) -> str:
         return self._worker.run(args, timeout, control=control, fresh=True)
 
     def describe(self) -> ExecutorDescription:

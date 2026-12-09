@@ -12,7 +12,7 @@ import pytest
 
 from acceptance.steps.nested_pytest_helpers import ADDOPTS, AUTOLOAD_SWITCH, nested_pytest_env
 
-from ._digest_project import digest_project  # noqa: F401  (pytest fixture, shared by the digest tests)
+from ._digest_project import digest_project  # noqa: F401
 
 _CATEGORY_MARKERS = ("unit", "system")
 _SYSTEM_THRESHOLD_SECONDS = 0.5
