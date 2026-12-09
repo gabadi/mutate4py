@@ -4,8 +4,7 @@ Boundary code: it runs only in the spawned Measurement session, which measures
 only the Mutation target files, so no Mutant run ever sees it. Keep it to
 forwarding pytest's hooks; the decisions live in `_measure_record`, which has
 unit tests. `_measurement`'s bootstrap starts coverage.py, then imports this
-module and hands the plugin the running `Coverage` object and the import recorder
-that is already installed.
+module and hands the plugin the running `Coverage` object.
 """
 
 import sys

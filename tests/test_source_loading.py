@@ -49,7 +49,6 @@ def test_finalize_source_records_the_fresh_digest_of_a_function_scored_in_this_r
 
 @pytest.mark.unit
 def test_finalize_source_embeds_manifest_without_tested_at(tmp_path):
-    """_finalize_source writes the file with a manifest that carries no timestamp."""
     import json
 
     src = "def f(a, b):\n    return a > b\n"
@@ -149,8 +148,6 @@ def test_finalize_source_sidecar_removes_bak_when_present(tmp_path):
 
 @pytest.mark.unit
 def test_finalize_source_retains_existing_manifest_when_structurally_equal(tmp_path):
-    """When existing_manifest matches the candidate built from clean_source, the
-    existing manifest is kept in the written file unchanged."""
     import json
 
     from mutate4py._manifest import build_manifest
@@ -180,8 +177,6 @@ def test_finalize_source_retains_existing_manifest_when_structurally_equal(tmp_p
 
 @pytest.mark.unit
 def test_finalize_source_embeds_a_fresh_manifest_when_existing_manifest_differs(tmp_path):
-    """When existing_manifest is structurally different from the candidate, a fresh
-    manifest built from clean_source is embedded."""
     import json
 
     from mutate4py._manifest import build_manifest

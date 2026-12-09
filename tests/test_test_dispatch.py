@@ -115,7 +115,6 @@ def test_plan_with_no_positionals_keeps_every_arg_when_narrowing(project):
 
 @pytest.mark.unit
 def test_plan_static_line_runs_only_the_test_files_that_import_its_module(project):
-    """A static Mutant runs the test files that import its module, not the full set."""
     source = _FakeSelectionSource("static", [GT], rootdir=project)
     assert _plan(project, source) == MutantPlan(args=["-q", "tests/test_calc.py"], timeout=6.0, selection="static")
 
@@ -130,7 +129,6 @@ def test_plan_static_line_replaces_the_positional_path_with_its_importing_files(
 
 @pytest.mark.unit
 def test_plan_static_line_runs_each_importing_file_once_and_budgets_every_node_id(project):
-    """Two node ids of one file name that file once; the budget is the sum over all the node ids."""
     policy = TimeoutPolicy(
         factor=1.0, min_timeout=0.0, overhead=0.0, budget_of=lambda node_ids: float(len(node_ids or ()))
     )
@@ -142,7 +140,6 @@ def test_plan_static_line_runs_each_importing_file_once_and_budgets_every_node_i
 
 @pytest.mark.unit
 def test_plan_static_line_rebases_its_importing_files_to_the_run_directory(tmp_path):
-    """pytest resolves the files from the run directory, which may sit below the rootdir."""
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_calc.py").write_text("def test_gt():\n    assert True\n")
     (tmp_path / "sub").mkdir()
@@ -154,7 +151,6 @@ def test_plan_static_line_rebases_its_importing_files_to_the_run_directory(tmp_p
 
 @pytest.mark.unit
 def test_plan_static_line_of_a_run_narrowed_to_a_node_id_runs_only_the_node_ids_it_collected(tmp_path):
-    """The run selected only test_gt of its Importing file, so the Mutant runs test_gt, not the file's other tests."""
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_calc.py").write_text(
         "def test_gt():\n    assert True\n\n\ndef test_lt():\n    assert True\n"
@@ -167,7 +163,6 @@ def test_plan_static_line_of_a_run_narrowed_to_a_node_id_runs_only_the_node_ids_
 
 @pytest.mark.unit
 def test_plan_static_line_with_all_importing_tests_runs_the_full_args_as_the_full_set(project):
-    """ALL (no test file can be shown to import the module) runs the full set, tallied on the full set."""
     assert _plan(project, _FakeSelectionSource("static", rootdir=project)) == MutantPlan(
         args=["-q"], timeout=15.0, selection="static", full_set=True
     )
@@ -175,7 +170,6 @@ def test_plan_static_line_with_all_importing_tests_runs_the_full_args_as_the_ful
 
 @pytest.mark.unit
 def test_plan_static_line_with_all_importing_tests_keeps_the_positional_path(project):
-    """A static Mutant that runs the full set runs it exactly as the run was asked to."""
     assert _plan(
         project, _FakeSelectionSource("static", rootdir=project), pytest_args=("-q", "tests"), positionals=("tests",)
     ) == MutantPlan(args=["-q", "tests"], timeout=15.0, selection="static", full_set=True)
@@ -183,8 +177,6 @@ def test_plan_static_line_with_all_importing_tests_keeps_the_positional_path(pro
 
 @pytest.mark.unit
 def test_plan_uncovered_line_runs_full_args_tallied_as_static(project):
-    """An uncovered line (a Coverage gate flagged it, the Measurement did not reach it) runs the
-    full set, tallied as "static" and on the full set: the Measurement has no covering test to name for it."""
     assert _plan(project, _FakeSelectionSource("uncovered", rootdir=project)) == MutantPlan(
         args=["-q"], timeout=15.0, selection="static", full_set=True
     )

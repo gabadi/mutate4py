@@ -118,8 +118,6 @@ def test_run_mutation_loop_tallies_narrowed_selections(tmp_path):
 @pytest.mark.unit
 @pytest.mark.parametrize("outcome", ["static", "uncovered"])
 def test_run_mutation_loop_tallies_static_selections(tmp_path, outcome):
-    """A line no test owns (static) and a line no test reached (uncovered) both run the full set, tallied static
-    and counted in the full-set tally."""
     _, _, selection_counts = _loop_over_two_sites(tmp_path, _FakeSelectionSource(outcome, rootdir=str(tmp_path)))
     assert selection_counts == {"narrowed": 0, "static": 2, "full": 2}
 

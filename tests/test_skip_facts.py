@@ -1,9 +1,3 @@
-"""Unit tests for _skip_facts.py (design 89 §5b): the stored Manifests an invocation reads to decide its skip.
-
-The fingerprint a skip compares is the one the Fingerprint record proves for each target's Manifest (#135 part B),
-so a scored target here is a Manifest plus the record entry a completed scored run would have written.
-"""
-
 import copy
 from pathlib import Path
 
@@ -29,7 +23,6 @@ def _project(root: Path) -> None:
 
 
 def _embed_scored(path: Path, fingerprint: str, *, scores=_SCORES, digests=_DIGESTS, sidecar=False) -> str:
-    """Write a scored Manifest for a plain target, and the record entry a completed scored run writes for it."""
     source = path.read_text()
     manifest = reconcile_manifest(None, build_manifest(source), scores, fresh_digests=digests)
     if sidecar:
@@ -84,7 +77,6 @@ def test_a_target_without_a_manifest_blocks_the_skip(tmp_path):
 
 @pytest.mark.unit
 def test_a_manifest_with_no_fingerprint_record_never_skips(tmp_path):
-    """A fresh clone or CI checkout has the committed Manifests but no record: one Measurement runs."""
     _project(tmp_path)
     path = _scored_target(tmp_path)
     (tmp_path / ".mutate4py" / "fingerprints.json").unlink()
@@ -94,7 +86,6 @@ def test_a_manifest_with_no_fingerprint_record_never_skips(tmp_path):
 
 @pytest.mark.unit
 def test_a_manifest_that_differs_from_its_recorded_hash_blocks_the_skip(tmp_path):
-    """A hand edit or a branch switch changes the Manifest on disk; the record no longer proves it."""
     _project(tmp_path)
     path = _scored_target(tmp_path)
     target = Path(path)
@@ -117,7 +108,6 @@ def test_a_malformed_fingerprint_record_blocks_the_skip(tmp_path, content):
 
 @pytest.mark.unit
 def test_a_target_scored_under_an_older_fingerprint_does_not_skip_on_a_newer_one(tmp_path):
-    """a.py is scored, then the tests change and b.py is scored; a.py keeps its own entry and must not skip on b's."""
     _project(tmp_path)
     first = _scored_target(tmp_path, "a.py")
     (tmp_path / "tests" / "test_a.py").write_text("def test_a():\n    assert 1 == 1\n")

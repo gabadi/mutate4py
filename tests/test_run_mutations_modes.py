@@ -24,10 +24,6 @@ from mutate4py._runner import RunMutationsRequest, run_mutations
 
 @contextmanager
 def _nested_pytest_env_for_module():
-    """The module-scoped fixtures below are set up before tests/conftest.py's per-test autouse
-    fixture sets the nested-pytest environment. Without it the executor's in-process prime
-    autoloads tach, and the run falls back to the subprocess executor. Set the same environment
-    here, around the run."""
     with pytest.MonkeyPatch.context() as mp:
         env = nested_pytest_env(os.environ)
         mp.setenv(AUTOLOAD_SWITCH, env[AUTOLOAD_SWITCH])
@@ -95,20 +91,10 @@ def _make_multi_site_source(n_funcs: int) -> str:
 
 
 def _always_passing_args(tmp_path) -> list[str]:
-    """Write the always-passing project and return its pytest args. tach's pytest plugin is
-    kept out of the nested runs by the environment (`_nested_pytest_env_for_module` and the
-    conftest autouse fixture turn plugin autoload off), not by an argument here."""
     write_always_passing_pytest_project(str(tmp_path))
     return ["-q", "tests"]
 
 
-# The timeout floor (min_timeout, 5s by default) bounds every dispatch of the run, the
-# Survivor confirmation included. The slowest nested run of this always-passing project
-# takes about 3s on this host, and with a 5s floor the confirmation test took 7s: a
-# loaded host would let a confirmation run hit the floor and count as a kill the test does
-# not expect. 120s is about 40 times the slowest run and costs nothing here, since no test
-# in this file hangs. The floor buys load tolerance, but it would also hide a fallback to
-# the subprocess executor, so test_the_nested_runs_fork_rather_than_fall_back_to_the_subprocess_executor asserts it.
 _LOAD_TOLERANT_MIN_TIMEOUT = 120.0
 
 
@@ -187,8 +173,6 @@ def test_serial_path_no_workers_header(static_serial_run):
 
 @pytest.mark.system
 def test_the_nested_runs_fork_rather_than_fall_back_to_the_subprocess_executor(static_serial_run):
-    """A subprocess fallback (tach loaded into the prime session) still passes these tests
-    under the timeout floor, so the executor the run used is checked directly."""
     _, output = static_serial_run
     assert "Executor: forking" in output
 

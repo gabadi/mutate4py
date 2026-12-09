@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "module_hash": "c83d75cb731f04d1f46b8895f04f4701971fcd3dabeda7d1e9c9f64e6058133f",
-  "source_sha256": "34439d7bc4e34b082c293d389360f2267e34d97622e705794508c2532466df8a",
+  "module_hash": "b0c38bcf96e04455a729300a9e67a5a17eebab361474af6e7bd282dd20a247b4",
+  "source_sha256": "6cb1b0b026013f937acef1edfccc435384b70afcb7996892039c976bf7b4e065",
   "functions": [
     {
       "id": "class/_Reading",
       "name": "_Reading",
-      "line": 29,
-      "end_line": 33,
+      "line": 20,
+      "end_line": 24,
       "hash": "c9de313ee6411e624edd25bf8a3c6ac9f85927e603a21c1a67e76cecdc5cffdc",
       "score": {
         "killed": 1,
@@ -16,28 +16,52 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "ea6c954ad1305ee70f2015b6d6a2305e9ef6215aa904313d6f59c846775db6c4"
+      "tests_digest": "d4221f13abeb8fd2317b08652be409b82e935ac16919f69d9fcf251b59edb263"
     },
     {
       "id": "func/_facts_for",
       "name": "_facts_for",
-      "line": 36,
-      "end_line": 44,
-      "hash": "40208581de7b76aaf299b4c00813fc48938df09c435461da78eaf35ed3f418e0"
+      "line": 27,
+      "end_line": 35,
+      "hash": "9861679ca1598f40166dcdc46f307b3cf1288595fcaf9655939b6be8fca6bf72",
+      "score": {
+        "killed": 5,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "9fd4230a79dcff99a5c9dc375bb7d88e9a8878834ba7251c1a2c154fe0f46dc2"
     },
     {
       "id": "func/_read_target",
       "name": "_read_target",
-      "line": 47,
-      "end_line": 66,
-      "hash": "62002a63886110eb9952fe6d25c2b89ac7fc5b6fbd0487ae3aa0ea8e593ac875"
+      "line": 38,
+      "end_line": 53,
+      "hash": "24c072b766125f419201f6042c3a5522380c9700377b1863a371f371ffadc17c",
+      "score": {
+        "killed": 2,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "0cb59a0e1a0120c5b8088f9275f625044b5721ee129bd66d5332ea39f74a1ed9"
     },
     {
       "id": "func/skipped_manifests",
       "name": "skipped_manifests",
-      "line": 69,
-      "end_line": 90,
-      "hash": "51130dd3b632b94fbbc8373082dddd30e48c361469db9e1fccc4b755cc6dee16"
+      "line": 56,
+      "end_line": 72,
+      "hash": "03ee259c2f209a89df06b01d76fe20cc522bb599f92e918a0a7aa32c48bdf50a",
+      "score": {
+        "killed": 2,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "0cb59a0e1a0120c5b8088f9275f625044b5721ee129bd66d5332ea39f74a1ed9"
     }
   ]
 }

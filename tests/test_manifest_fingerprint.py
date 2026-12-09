@@ -1,16 +1,17 @@
-"""Unit tests for the Manifest after the tests fingerprint left it (#135 part B).
-
-The fingerprint a scored run measured is recorded in the Fingerprint record, not in the Manifest. These tests pin that
-the Manifest never carries it, that a stored one is dropped once, and that a completed scored run writes the record.
-
-The functions are imported inside each test, so a parameter that does not exist yet fails only the tests that use it.
-"""
-
 import json
 
 import pytest
 
+from mutate4py._fingerprint_record import proven_fingerprint
 from mutate4py._manifest import build_manifest
+from mutate4py._manifest import extract_manifest
+from mutate4py._manifest import reconcile_manifest
+from mutate4py._manifest_modes import check_manifest
+from mutate4py._manifest_modes import update_manifest
+from mutate4py._manifest_storage import ManifestLocation
+from mutate4py._manifest_storage import write_sidecar_manifest
+from mutate4py._source_loading import _finalize_source
+from mutate4py._source_loading import _prepare_run_setup
 
 SRC = "def f(a, b):\n    return a > b\n\n\ndef g(x):\n    return x + 1\n"
 
@@ -30,8 +31,6 @@ _SCORES = {
 
 @pytest.mark.unit
 def test_a_scored_reconcile_never_writes_a_tests_fingerprint_into_the_manifest():
-    from mutate4py._manifest import reconcile_manifest
-
     result = reconcile_manifest(None, build_manifest(SRC), _SCORES)
 
     assert "tests_fingerprint" not in result
@@ -40,8 +39,6 @@ def test_a_scored_reconcile_never_writes_a_tests_fingerprint_into_the_manifest()
 
 @pytest.mark.unit
 def test_an_unchanged_manifest_keeps_the_existing_object():
-    from mutate4py._manifest import reconcile_manifest
-
     existing = reconcile_manifest(None, build_manifest(SRC), _SCORES)
 
     result = reconcile_manifest(existing, build_manifest(SRC), _SCORES)
@@ -51,8 +48,6 @@ def test_an_unchanged_manifest_keeps_the_existing_object():
 
 @pytest.mark.unit
 def test_a_stored_tests_fingerprint_is_dropped_by_the_first_reconcile_only():
-    from mutate4py._manifest import reconcile_manifest
-
     existing = reconcile_manifest(None, build_manifest(SRC), _SCORES)
     existing["tests_fingerprint"] = "fp-old"
 
@@ -66,8 +61,6 @@ def test_a_stored_tests_fingerprint_is_dropped_by_the_first_reconcile_only():
 
 @pytest.mark.unit
 def test_a_stored_tested_at_and_tests_fingerprint_are_both_dropped_together():
-    from mutate4py._manifest import reconcile_manifest
-
     existing = reconcile_manifest(None, build_manifest(SRC), _SCORES)
     existing.update(tested_at="2026-01-01T00:00:00Z", tests_fingerprint="fp-old")
 
@@ -88,8 +81,6 @@ class _CompletedRunStub:
 
 
 def _embedded_manifest(path):
-    from mutate4py._manifest import extract_manifest
-
     with open(path) as f:
         manifest, _ = extract_manifest(f.read())
     return manifest
@@ -97,10 +88,6 @@ def _embedded_manifest(path):
 
 @pytest.mark.unit
 def test_finalize_source_records_the_fingerprint_of_a_completed_scored_run(tmp_path):
-    from mutate4py._fingerprint_record import proven_fingerprint
-    from mutate4py._manifest_storage import ManifestLocation
-    from mutate4py._source_loading import _finalize_source
-
     src_path = str(tmp_path / "f.py")
     with open(src_path, "w") as f:
         f.write(SRC)
@@ -119,11 +106,6 @@ def test_finalize_source_records_the_fingerprint_of_a_completed_scored_run(tmp_p
 
 @pytest.mark.unit
 def test_finalize_source_of_an_unscored_run_records_no_fingerprint(tmp_path):
-    from mutate4py._fingerprint_record import proven_fingerprint
-    from mutate4py._manifest import reconcile_manifest
-    from mutate4py._manifest_storage import ManifestLocation
-    from mutate4py._source_loading import _finalize_source
-
     src_path = str(tmp_path / "f.py")
     with open(src_path, "w") as f:
         f.write(SRC)
@@ -151,12 +133,6 @@ class _ScoredNothingStub:
 
 @pytest.mark.unit
 def test_finalize_source_of_a_run_that_scored_nothing_still_records_its_fingerprint(tmp_path):
-    """A completed run records its fingerprint for its target even when the Manifest is returned by identity."""
-    from mutate4py._fingerprint_record import proven_fingerprint
-    from mutate4py._manifest import reconcile_manifest
-    from mutate4py._manifest_storage import ManifestLocation
-    from mutate4py._source_loading import _finalize_source
-
     src_path = str(tmp_path / "f.py")
     with open(src_path, "w") as f:
         f.write(SRC)
@@ -178,8 +154,6 @@ def test_finalize_source_of_a_run_that_scored_nothing_still_records_its_fingerpr
 
 @pytest.mark.unit
 def test_run_setup_fingerprints_the_tests_the_run_will_measure(tmp_path):
-    from mutate4py._source_loading import _prepare_run_setup
-
     (tmp_path / "tests").mkdir()
     test_file = tmp_path / "tests" / "test_calc.py"
     test_file.write_text("def test_f():\n    assert True\n")
@@ -200,10 +174,6 @@ def test_run_setup_fingerprints_the_tests_the_run_will_measure(tmp_path):
 
 @pytest.mark.unit
 def test_update_manifest_drops_a_stored_tests_fingerprint_once(tmp_path):
-    from mutate4py._manifest import reconcile_manifest
-    from mutate4py._manifest_modes import update_manifest
-    from mutate4py._manifest_storage import write_sidecar_manifest
-
     src_path = str(tmp_path / "f.py")
     (tmp_path / "f.py").write_text(SRC)
     stored = reconcile_manifest(None, build_manifest(SRC), _SCORES)
@@ -221,9 +191,6 @@ def test_update_manifest_drops_a_stored_tests_fingerprint_once(tmp_path):
 @pytest.mark.unit
 @pytest.mark.parametrize("stored", [None, "fp-old"])
 def test_check_manifest_passes_an_unchanged_source_whatever_the_stored_fingerprint(tmp_path, stored):
-    from mutate4py._manifest_modes import check_manifest
-    from mutate4py._manifest_storage import write_sidecar_manifest
-
     src_path = str(tmp_path / "f.py")
     manifest = build_manifest(SRC)
     if stored is not None:

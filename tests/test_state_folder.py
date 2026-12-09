@@ -1,7 +1,3 @@
-"""Unit tests for the `.mutate4py/` state folder helper (#136): every path that writes into the folder ensures its
-self-ignoring `.gitignore`, so a normal run never leaves `.mutate4py/` in `git status`.
-"""
-
 import os
 
 import pytest
@@ -45,6 +41,6 @@ def test_ensure_keeps_a_gitignore_that_is_already_there(tmp_path):
 
 
 @pytest.mark.unit
-def test_state_folder_names_the_folder_without_creating_it(tmp_path):
+def test_state_folder_creates_nothing(tmp_path):
     assert state_folder(str(tmp_path)) == os.path.join(str(tmp_path), ".mutate4py")
     assert not os.path.exists(os.path.join(str(tmp_path), ".mutate4py"))

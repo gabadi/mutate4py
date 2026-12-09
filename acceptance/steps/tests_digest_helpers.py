@@ -63,9 +63,6 @@ SURVIVOR_PROJECT_FILES = {
     ),
 }
 
-# A function called at import time: `double`'s body line is covered only by the import, so it is a
-# Static Site. `test_imp_a` imports `sta` and reads its value without calling `double`; `test_imp_b`
-# does not import `sta` at all, so the function's digest must not read it.
 STATIC_PROJECT_FILES = {
     "pyproject.toml": (
         '[project]\nname = "static-project"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'

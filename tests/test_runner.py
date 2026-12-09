@@ -260,9 +260,6 @@ def test_run_mutations_crash_safety_restores_bak(tmp_path):
 
 @pytest.mark.system
 def test_run_mutations_records_scores_on_scored_run_over_unscored_manifest(tmp_path):
-    """A scored run over an unscored manifest (a 0.1.4 manifest) records the
-    score blocks, so the manifest content changes. Idempotence of a repeated
-    identical run is pinned separately in test_run_idempotence.py."""
     import json
 
     src = "def f(a, b):\n    return a > b\n"

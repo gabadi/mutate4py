@@ -116,7 +116,6 @@ path = "mutate4py._sidecar_io"
 layer = "primitives"
 depends_on = []
 
-# The `.mutate4py/` folder and its self-ignoring `.gitignore` (#136). Every path that writes into the folder calls it.
 [[modules]]
 path = "mutate4py._state_folder"
 layer = "primitives"
@@ -176,8 +175,6 @@ path = "mutate4py._equivalent"
 layer = "domain"
 depends_on = []
 
-# The Importing tests of each source (#138): the import closure over the record's edges.
-# Pure. Sits in `domain` below `baseline`, so `_measurement` imports it for free.
 [[modules]]
 path = "mutate4py._importing_tests"
 layer = "domain"
@@ -290,10 +287,8 @@ path = "mutate4py._measure_plugin"
 layer = "primitives"
 depends_on = ["mutate4py._measure_record"]
 
-# The import recorder (#138): the boundary half of the Importing tests. It wraps
-# the two import entry points in the session and appends their calls as ImportEdges.
 [[modules]]
-path = "mutate4py._measure_imports"
+path = "mutate4py._import_recorder"
 layer = "primitives"
 depends_on = ["mutate4py._measure_record"]
 

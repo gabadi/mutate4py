@@ -1,10 +1,3 @@
-"""The Importing tests of each source file: the test files whose import closure reaches it.
-
-Pure: a MeasureRecord and source paths in, plain values out. The recorder that
-captures the import calls runs inside the session and only appends them; what
-they mean is decided here, where unit tests reach it.
-"""
-
 import os
 from collections.abc import Iterable, Mapping
 
@@ -19,11 +12,9 @@ class AllTests:
 
 
 ALL = AllTests()
-"""Every collected test file: a source that no test file can be shown to reach."""
 
 
 def importing_tests(record: MeasureRecord, sources: Iterable[str]) -> dict[str, "frozenset[str] | AllTests"]:
-    """Each source (canonical path) to the rootdir-relative test files that reach it, or ALL."""
     graph = _ImportGraph(record)
     return {_real(source): graph.importing(_real(source)) for source in sources}
 
@@ -37,7 +28,7 @@ class _ImportGraph:
         self._importers, self._unattributed = _index_imports(record)
 
     def importing(self, source: str) -> "frozenset[str] | AllTests":
-        entries = self._entries(source)
+        entries = self._first_test_files_above(source)
         if entries is None:
             return ALL
         tests: set[str] = set()
@@ -45,10 +36,7 @@ class _ImportGraph:
             tests |= self._tests_reaching(entry)
         return frozenset(tests)
 
-    def _entries(self, source: str) -> set[str] | None:
-        """Phase 1: walk backward from the source through modules that are neither test files nor
-        conftests, to the first test file or conftest on each path. None when a path reaches a module
-        that no test file can be shown to reach."""
+    def _first_test_files_above(self, source: str) -> set[str] | None:
         entries: set[str] = set()
         seen: set[str] = set()
         stack = [source]
@@ -66,10 +54,6 @@ class _ImportGraph:
         return entries
 
     def _tests_reaching(self, entry: str) -> set[str]:
-        """Phase 2: walk backward from a test file or conftest through the importers that are test
-        files or conftests. Only these: pytest imports each test file through its own internals, and
-        an upward walk through those would climb into pytest's chain and name every test file that
-        imports any pytest module. Never gives ALL."""
         tests: set[str] = set()
         seen: set[str] = set()
         stack = [entry]
@@ -83,7 +67,6 @@ class _ImportGraph:
         return tests
 
     def _named_by(self, module: str) -> set[str]:
-        """The test files a test file or conftest names: itself, or every test file under a conftest."""
         named: set[str] = set()
         if module in self._test_files:
             named.add(self._relative(module))
@@ -98,7 +81,6 @@ class _ImportGraph:
         return module in self._test_files or module in self._conftests
 
     def _reached_for_all(self, module: str) -> bool:
-        """Nothing imports the module, or the session loads it with no test file to name."""
         return module not in self._importers or module in self._unattributed or module in self._session_roots
 
     def _under_conftest(self, conftest: str) -> set[str]:
@@ -109,7 +91,6 @@ class _ImportGraph:
 
 
 def _index_imports(record: MeasureRecord) -> tuple[dict[str, set[str]], set[str]]:
-    """Each imported module to the files that import it, and the modules a caller with no file imports."""
     importers: dict[str, set[str]] = {}
     unattributed: set[str] = set()
     for edge in record.imports:
@@ -126,9 +107,6 @@ def _targets(edge: ImportEdge, module_paths: Mapping[str, str]) -> set[str]:
 
 
 def _imported_names(edge: ImportEdge, module_paths: Mapping[str, str]) -> set[str]:
-    """The module names an import executes or binds: the imported module and its parent packages,
-    the submodules named in a from-import, and for a plain import (bare or dotted) the whole top package,
-    since a later attribute access can reach any of its modules."""
     absolute = _absolute(edge)
     if absolute is None:
         return set()
@@ -142,7 +120,6 @@ def _plain_import(edge: ImportEdge) -> bool:
 
 
 def _ancestors(absolute: str) -> set[str]:
-    """The module itself and each of its parent packages."""
     parts = absolute.split(".")
     return {".".join(parts[:depth]) for depth in range(1, len(parts) + 1)}
 
@@ -163,8 +140,6 @@ def _submodules(package: str, module_paths: Mapping[str, str]) -> set[str]:
 
 
 def _absolute(edge: ImportEdge) -> str | None:
-    """The absolute module name an import asks for, resolved as Python resolves it:
-    a relative name against its package. An import_module name carries its dots in the name."""
     name, level = edge.name, edge.level
     if edge.via == "import_module" and name.startswith("."):
         stripped = name.lstrip(".")

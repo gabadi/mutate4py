@@ -67,14 +67,12 @@ Feature: Per-mutant test selection and directory run mode
     And the report line "Test selection: narrowed 1, static 0 (0 on the full set)" is printed
     And the "Test selection:" line follows "Uncovered:" and precedes "Survivors:"
 
-  # static — import-time code: only the test file that imports the module runs
   Scenario: a line executed only at import time runs the test files that import it
     Given a Python source file whose only sites run at import time
     When mutate4py is run without extra flags
     Then that mutant's test command is "pytest test_dummy.py"
     And the report line "Test selection: narrowed 0, static 2 (0 on the full set)" is printed
 
-  # static on the full set — the importing test file collects no test, so no node ID budgets it
   Scenario: a line executed at import time by a test file with no tests runs the full test command
     Given a Python source file imported only by a test file that collects no tests
     When mutate4py is run without extra flags

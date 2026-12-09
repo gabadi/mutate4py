@@ -1,15 +1,10 @@
-"""Unit tests for ImportRecorder: the import edges it records once installed.
-
-The recorder wraps builtins.__import__ and importlib.import_module. Each test
-installs it under monkeypatch, which puts both entry points back afterwards."""
-
 import builtins
 import importlib
 import json
 
 import pytest
 
-from mutate4py._measure_imports import ImportRecorder
+from mutate4py._import_recorder import ImportRecorder
 from mutate4py._measure_record import ImportEdge
 
 
@@ -23,13 +18,12 @@ def recorder(monkeypatch):
 
 
 def _from_this_file(recorder: ImportRecorder) -> list[ImportEdge]:
-    """The edges whose caller is this test module, in first-seen order."""
     return [edge for edge in recorder.edges if edge.importer == __file__]
 
 
 @pytest.mark.unit
 def test_an_import_statement_is_recorded_with_its_caller_and_an_empty_fromlist(recorder):
-    import json as imported  # noqa: F401 - the statement under test
+    import json as imported  # noqa: F401
 
     assert ImportEdge(__file__, __package__, "json", 0, (), "import") in recorder.edges
     assert imported is json
@@ -37,7 +31,7 @@ def test_an_import_statement_is_recorded_with_its_caller_and_an_empty_fromlist(r
 
 @pytest.mark.unit
 def test_a_from_import_records_the_names_it_takes(recorder):
-    from os import path  # noqa: F401 - the statement under test
+    from os import path  # noqa: F401
 
     assert ImportEdge(__file__, __package__, "os", 0, ("path",), "import") in recorder.edges
 
@@ -45,7 +39,7 @@ def test_a_from_import_records_the_names_it_takes(recorder):
 @pytest.mark.unit
 def test_a_repeated_call_from_the_same_place_is_recorded_once(recorder):
     for _ in range(3):
-        import json  # noqa: F401 - the same statement three times
+        import json  # noqa: F401
 
     assert [edge for edge in _from_this_file(recorder) if edge.name == "json"] == [
         ImportEdge(__file__, __package__, "json", 0, (), "import")

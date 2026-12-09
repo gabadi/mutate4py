@@ -14,7 +14,6 @@ _BEGIN = "# mutate4py-manifest-begin"
 _END = "# mutate4py-manifest-end"
 _BEGIN_RE = re.compile(r"^" + re.escape(_BEGIN) + r"$", re.MULTILINE)
 _END_RE = re.compile(r"^" + re.escape(_END) + r"$", re.MULTILINE)
-# Retired keys no Manifest carries: tested_at (#137) and tests_fingerprint (#136, now in the Fingerprint record).
 _RETIRED_KEYS = ("tested_at", "tests_fingerprint")
 
 
@@ -90,7 +89,6 @@ def source_sha256(source: str) -> str:
 
 
 def manifests_structurally_equal(a: dict, b: dict) -> bool:
-    """Return True if a and b have the same module_hash and function id→hash mapping."""
     if a.get("module_hash") != b.get("module_hash"):
         return False
     a_fns = {fn["id"]: fn["hash"] for fn in a.get("functions", [])}
@@ -170,20 +168,6 @@ def reconcile_manifest(
     scores: dict[str, dict] | None = None,
     fresh_digests: dict[str, str] | None = None,
 ) -> dict:
-    """Return the manifest to embed, carrying each function's score block forward.
-
-    A function rescored this run takes its fields from scores. An unchanged
-    function (same hash as in existing) keeps its fields. A changed or new
-    function has none, so it stays unscored until a scored run records it.
-    fresh_digests maps function id to this run's tests digest; see _fields_for.
-
-    The tests fingerprint is not a Manifest key: it lives in the Fingerprint record (_fingerprint_record).
-    The retired keys tested_at and tests_fingerprint are dropped here, so the first reconcile that sees
-    either returns a new Manifest without it.
-
-    Returns existing itself when nothing but source_sha256 would change and existing
-    holds no retired key, so callers detect "unchanged" by identity.
-    """
     base = existing or {}
     prior = {fn["id"]: fn for fn in base.get("functions", [])}
     entries = [_carry_entry(fn, prior.get(fn["id"]), scores, fresh_digests) for fn in candidate["functions"]]
@@ -205,11 +189,6 @@ def _carry_entry(
 
 
 def _unchanged(existing: dict | None, merged: dict) -> bool:
-    """True when merged differs from existing only in source_sha256.
-
-    Scores must match too, compared by function id. An existing that still holds a retired key counts as changed,
-    so the reconcile that drops the key is a write.
-    """
     if existing is None or any(retired in existing for retired in _RETIRED_KEYS):
         return False
     before = dict(zip(map(itemgetter("id"), existing["functions"]), map(_scored_fields, existing["functions"])))
@@ -296,14 +275,6 @@ def is_unscored(manifest: dict) -> bool:
 
 
 def build_manifest(source: str) -> dict:
-    """Build a manifest for source. It carries no timestamp.
-
-    source should be manifest-stripped before calling this.
-    Hash = sha256(ast.unparse(node)) — canonical source, version-stable.
-    module_hash = sha256(ast.unparse(module_tree)).
-    source_sha256 = sha256(source) — byte-level fingerprint for check_manifest's
-    fast path; not part of manifests_structurally_equal.
-    """
     tree = ast.parse(source)
     module_hash = ast_sha256(tree)
     functions = extract_units(tree)

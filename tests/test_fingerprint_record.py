@@ -1,9 +1,3 @@
-"""Unit tests for the Fingerprint record (#135 part B): the proof a Manifest was scored under a fingerprint.
-
-The record lives at `<cwd>/.mutate4py/fingerprints.json`. A target's entry holds the fingerprint and the SHA-256 of the
-Manifest written for it, so a Manifest changed by hand or by a branch switch proves nothing.
-"""
-
 import json
 import os
 
@@ -90,7 +84,6 @@ def test_the_record_folder_ignores_itself(tmp_path):
 
 @pytest.mark.unit
 def test_a_record_written_into_a_folder_an_earlier_run_left_still_ignores_itself(tmp_path):
-    """A folder holding only `forkserver/` from an earlier run has no `.gitignore`; the write adds it (#136)."""
     os.makedirs(os.path.join(str(tmp_path), ".mutate4py", "forkserver"))
 
     record_fingerprints(str(tmp_path), "fp", [(str(tmp_path / "f.py"), _SCORED)])
@@ -124,6 +117,7 @@ def test_a_malformed_record_proves_nothing_and_the_next_record_replaces_it(tmp_p
 
 
 @pytest.mark.unit
-def test_manifest_sha256_does_not_depend_on_key_order():
+def test_manifest_sha256_ignores_key_order_and_whitespace():
     assert manifest_sha256({"a": 1, "b": [2]}) == manifest_sha256({"b": [2], "a": 1})
+    assert manifest_sha256(json.loads('{"a": 1, "b": [2]}')) == manifest_sha256(json.loads('{ "b" :[2],\n "a":1 }'))
     assert manifest_sha256({"a": 1}) != manifest_sha256({"a": 2})

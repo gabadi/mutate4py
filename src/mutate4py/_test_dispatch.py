@@ -117,10 +117,6 @@ class TimeoutPolicy:
 
 @dataclasses.dataclass(frozen=True)
 class MutantPlan:
-    """What one Mutant dispatches: the pytest argv, its timeout, its selection tally, and whether
-    it runs the full test set. `full_set` is set for a static Mutant that runs the full set (ALL or
-    uncovered); the report counts those in K, the part of the static tally that ran on the full set."""
-
     args: list[str]
     timeout: float
     selection: str | None
@@ -218,10 +214,6 @@ class ControlRuns:
 
 
 def _rebased_paths(paths: list[str], rootdir: str, cwd: str, where: str) -> list[str]:
-    """The pytest arguments (node ids, or test file paths) rebased from the rootdir to the run directory.
-
-    A path is a node id or a file path: the part before `::` is the file, and the rest is kept whole.
-    """
     real_rootdir, real_cwd = os.path.realpath(rootdir), os.path.realpath(cwd)
     rebased = []
     for path in paths:
@@ -236,7 +228,6 @@ def _rebased_paths(paths: list[str], rootdir: str, cwd: str, where: str) -> list
 
 
 def _subset_plan(targets: list[str], node_ids: list[str], inputs: PlanInputs, selection: str, where: str) -> MutantPlan:
-    """A plan that runs `targets` in place of the run's positionals, budgeted on `node_ids`."""
     rebased = _rebased_paths(targets, inputs.selection_source.rootdir, inputs.cwd, where)
     return MutantPlan(
         [*_without_positionals(inputs.pytest_args, inputs.positionals), *rebased],
@@ -246,12 +237,6 @@ def _subset_plan(targets: list[str], node_ids: list[str], inputs: PlanInputs, se
 
 
 def _importing_plan(node_ids: list[str], inputs: PlanInputs, where: str) -> MutantPlan:
-    """A static plan that runs the Importing tests, the node ids the Measurement collected in their files.
-
-    The positionals are replaced by the Importing test files. A run that named a node id selected only
-    the node ids it collected, though, and a whole file would run the rest of it too: those node ids
-    replace the positionals instead.
-    """
     if any("::" in token for token in inputs.positionals):
         return _subset_plan(node_ids, node_ids, inputs, "static", where)
     importing_files = sorted({file_of_test(node_id) for node_id in node_ids})
@@ -259,31 +244,6 @@ def _importing_plan(node_ids: list[str], inputs: PlanInputs, where: str) -> Muta
 
 
 def plan_mutant(site: Site, inputs: PlanInputs) -> MutantPlan:
-    """Return the MutantPlan for site; selection is None without a selection source.
-
-    The selection source is the Measurement, which answers
-    `tests_for_line(path, line)`. "narrowed" runs only the tests covering
-    site.line, with the run's positional path args (`positionals`) removed from
-    pytest_args so the path does not run beside the node ids.
-
-    "static" (import-time code that no single test owns) runs only its Importing
-    tests: the test files that import the Site's module, which the source names by
-    node id. The argv carries those files, rebased like node ids, in place of the
-    positionals, and the timeout is budgeted on the node ids; a run that named a node
-    id carries those node ids instead, as a narrowed run does. When no Importing test
-    is named (ALL), the static Mutant runs the full pytest_args as the run was asked
-    to, and is marked `full_set`. "uncovered" (a line no test reached) also runs the
-    full pytest_args, tallied as "static" and marked `full_set`.
-
-    The Measurement records node ids relative to its pytest rootdir, and pytest resolves
-    them from the directory it runs in (`inputs.cwd`). A narrowed Mutant's argv carries each
-    node id rebased to `inputs.cwd`; its timeout is budgeted on the ids as recorded. A node id
-    whose file does not exist is a pytest exit 4 for every Mutant, so it raises
-    NoTestsCollectedError here, before that Site's Mutant is dispatched: left to the Mutant,
-    that exit races the Mutant timeout.
-    The serial loop plans one Site at a time, so Mutants of earlier Sites have run by then;
-    a parallel run plans every Site before it provisions a Worker.
-    """
     if inputs.selection_source is None:
         return MutantPlan(list(inputs.pytest_args), inputs.timeout_policy.timeout_for(None), None)
     outcome, node_ids = inputs.selection_source.tests_for_line(inputs.abs_source_path, site.line)

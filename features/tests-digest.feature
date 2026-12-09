@@ -67,8 +67,6 @@ Feature: A scored function stays proven while the tests that reach it do not cha
     And mutate4py is run again
     Then every function is re-scored
 
-  # ── a Static Site reads the test files that import its module ──────────────────
-
   Scenario: an edit to a test that does not import the module re-scores nothing
     Given a module whose function runs at import time, scored once
     When the file "tests/test_imp_b.py" is edited without changing what it does

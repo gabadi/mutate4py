@@ -254,9 +254,6 @@ def given_import_time_source_no_test_in_importer(m, params):
     with open(ctx.src_path, "w") as f:
         f.write("CHECK = 2 > 1\n")
     ctx.log_path = os.path.join(d, "invocations.log")
-    # test_dummy.py imports sample at collection time but defines no test, so no node ID
-    # of it budgets the timeout: the static Mutant falls back to the full test set.
-    # test_other.py keeps the session from collecting no tests at all.
     _write_arg_logging_fixture(d, ctx.log_path, "import sample\n")
     _write_test(os.path.join(d, "test_other.py"), "def test_other():\n    pass\n")
 

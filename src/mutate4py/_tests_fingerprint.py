@@ -44,14 +44,7 @@ from mutate4py._pytest_session import collection_roots, conftest_chain, pytest_s
 
 @dataclasses.dataclass(frozen=True)
 class TargetFacts:
-    """What one target's stored Manifest and source say about a skip.
-
-    `manifest_fingerprint` is the fingerprint the Fingerprint record proves for
-    the target's Manifest (`_fingerprint_record`), or None when nothing is
-    proven. The other flags are the caller's reading of the source and the scores.
-    """
-
-    manifest_fingerprint: str | None
+    proven_fingerprint: str | None
     source_unchanged: bool
     fully_scored: bool
     accepted_markers_intact: bool
@@ -59,7 +52,7 @@ class TargetFacts:
 
 def _target_skippable(facts: TargetFacts, fresh_fingerprint: str) -> bool:
     return (
-        facts.manifest_fingerprint == fresh_fingerprint
+        facts.proven_fingerprint == fresh_fingerprint
         and facts.source_unchanged
         and facts.fully_scored
         and facts.accepted_markers_intact

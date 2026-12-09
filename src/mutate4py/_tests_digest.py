@@ -14,11 +14,6 @@ __all__ = ["DigestInputs", "FunctionUnit", "function_digest"]
 
 @dataclass(frozen=True)
 class DigestInputs:
-    """Plain run-level inputs to function_digest, built by the Measurement.
-
-    `importing` maps a source to its Importing tests; a source it does not name, or
-    names as ALL, hashes every collected test file."""
-
     rootdir: Path
     reach: Mapping[str, Mapping[int, frozenset[str]]]
     all_test_files: frozenset[str]
@@ -54,8 +49,6 @@ def _reaching_tests(
     site_lines: frozenset[int],
     static_lines: frozenset[int],
 ) -> set[str]:
-    """Test files that reach the unit's covered Site lines. A static Site adds the source's Importing tests,
-    or every collected test file when the source has none recorded."""
     by_line = inputs.reach.get(unit.path, {})
     tests = {t for line in site_lines for t in by_line.get(line, frozenset())}
     if static_lines:

@@ -471,17 +471,15 @@ def then_exit_status(m, params):
     assert_exit_status(ctx.cli_result.returncode, expected, ctx.cli_result.stdout)
 
 
-# ── No-change rerun (manifest-17, manifest-18): a scored run of a scratch project ─────────────
 
 _SCORED_SOURCE = "def f(a, b):\n    return a > b\n"
-# Every relational mutant of `a > b` is killed by these assertions, so the scored run has no Survivor.
-_SCORED_TESTS = (
+_KILLING_TESTS = (
     "from calc import f\n\n\ndef test_f():\n    assert f(2, 1)\n    assert not f(1, 2)\n    assert not f(1, 1)\n"
 )
-# A test file no function of calc.py reads: editing it changes the tests the fingerprint covers, not the scores.
 _UNRELATED_TESTS = "def test_unrelated():\n    assert True\n"
 _UNRELATED_PATH = os.path.join("tests", "test_unrelated.py")
 _RECORD_PATH = os.path.join(".mutate4py", "fingerprints.json")
+_UV_RUN_IN_THIS_REPO = ["uv", "run", "--project", _REPO_ROOT]
 
 
 def _project_write(rel: str, text: str) -> None:
@@ -497,9 +495,8 @@ def _project_read(rel: str) -> bytes:
 
 
 def _scored_run() -> subprocess.CompletedProcess:
-    # --project REPO_ROOT pins resolution to this repo's own install: the project is a scratch directory outside it.
     return subprocess.run(
-        ["uv", "run", "--project", _REPO_ROOT, "python", "-m", "mutate4py", "calc.py", "--pytest-args", "tests"],
+        [*_UV_RUN_IN_THIS_REPO, "python", "-m", "mutate4py", "calc.py", "--pytest-args", "tests"],
         capture_output=True,
         text=True,
         cwd=ctx.project,
@@ -511,7 +508,7 @@ def _scored_run() -> subprocess.CompletedProcess:
 def given_scored_project(m, params):
     ctx.project = tempfile.mkdtemp(prefix="manifest_scored_")
     _project_write("calc.py", _SCORED_SOURCE)
-    _project_write(os.path.join("tests", "test_calc.py"), _SCORED_TESTS)
+    _project_write(os.path.join("tests", "test_calc.py"), _KILLING_TESTS)
     _project_write(_UNRELATED_PATH, _UNRELATED_TESTS)
     ctx.cli_result = _scored_run()
     assert ctx.cli_result.returncode == 0, (

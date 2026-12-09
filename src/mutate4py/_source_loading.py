@@ -95,7 +95,6 @@ def _write_final_source(
 
 
 def _function_scores(scored_run: ScoredRun | None, candidate_manifest: dict) -> dict | None:
-    """The scored run's score for each function of the candidate, or None when nothing was scored."""
     if scored_run is None:
         return None
     return scored_run.function_scores([fn["id"] for fn in candidate_manifest["functions"]])
@@ -129,8 +128,6 @@ def _finalize_source(  # noqa: PLR0913 - keeps the positional contract tests/tes
     _write_final_source(
         clean_source, manifest_to_embed, loc, write_manifest=write_manifest, original_source=original_source
     )
-    # Every completed scored run records the fingerprint it measured for its target, even when the Manifest came back
-    # unchanged (#135 part B). A run with no scored run (an errored one, or an unscored caller) records nothing.
     if scored_run is not None and fingerprint is not None:
         record_fingerprints(cwd, fingerprint, [(loc.path, manifest_to_embed)])
     if os.path.isfile(bak_path):

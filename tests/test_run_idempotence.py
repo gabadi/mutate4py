@@ -30,9 +30,6 @@ def _scored_run(src_path: str, source: str, measurement, pytest_args: list[str],
 
 @pytest.mark.system
 def test_scored_rerun_with_identical_results_leaves_manifest_unchanged(tmp_path):
-    """The mutant `a > b -> a >= b` survives the always-passing tests, so the
-    function keeps a recorded survivor and is rescored on every run. The
-    second run must leave the manifest bytes exactly as the first run wrote them."""
     src = "def f(a, b):\n    return a > b\n"
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:

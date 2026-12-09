@@ -165,15 +165,13 @@ def measurement_failure(exc: MeasurementFailed | CoverageCoreRefused) -> tuple[i
 
 @dataclasses.dataclass(frozen=True)
 class SelectionTally:
-    """A run's narrowed and static Mutant counts, as the Measurement selected them, and `full`: the
-    static Mutants that ran on the full test set (a part of `static`)."""
-
     counts: dict[str, int]
+
+    def __post_init__(self) -> None:
+        assert self.counts["full"] <= self.counts["static"]
 
 
 def _selection_report_lines(selection: SelectionTally) -> list[str]:
-    """The Test selection summary line: Mutants narrowed to their covering tests, the static ones, and how many of
-    those ran on the full set."""
     counts = selection.counts
     return [
         f"Test selection: narrowed {counts['narrowed']}, static {counts['static']} ({counts['full']} on the full set)"

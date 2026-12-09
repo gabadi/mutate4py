@@ -53,8 +53,6 @@ def test_named_tests_narrow_import_time_lines_are_static_and_unreached_lines_unc
     assert m.outcome(calc, SUB_BODY) == Narrowed(
         frozenset({"tests/test_calc.py::test_sub_one", "tests/test_calc.py::test_sub_two"})
     )
-    # test_calc.py imports calc at collection, so its import-time lines are Static
-    # with that file as the Importing test (#138).
     assert m.outcome(calc, SCALE_LINE) == Static(frozenset({"tests/test_calc.py"}))
     assert m.outcome(calc, ADD_DEF) == Static(frozenset({"tests/test_calc.py"}))
     assert m.outcome(calc, UNUSED_BODY) == Uncovered()

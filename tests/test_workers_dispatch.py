@@ -114,7 +114,6 @@ def test_run_parallel_refuses_a_target_in_a_sibling_directory_sharing_the_workin
 
 @pytest.mark.unit
 def test_run_parallel_in_a_fresh_project_leaves_the_self_ignoring_state_folder(tmp_path, monkeypatch):
-    """Worker trees live under `.mutate4py/`, so a parallel run must write the self-ignoring `.gitignore` (#136)."""
     import mutate4py._workers as workers_mod
 
     monkeypatch.setattr(workers_mod, "_provision_worker", lambda root, required: None)

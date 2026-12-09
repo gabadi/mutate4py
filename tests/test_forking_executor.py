@@ -261,7 +261,6 @@ def test_prime_neutralises_plugins_on_its_own_collect_only_call(tmp_path, monkey
 def test_prime_in_a_folder_holding_only_a_forkserver_scratch_dir_writes_the_self_ignoring_gitignore(
     tmp_path, monkeypatch
 ):
-    """A project whose `.mutate4py/forkserver/` came from an earlier run has no `.gitignore`; prime adds it (#136)."""
     (tmp_path / ".mutate4py" / "forkserver").mkdir(parents=True)
 
     def stop_before_collecting(_pytest, _args, _cwd, plugins=()):

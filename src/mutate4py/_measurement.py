@@ -57,8 +57,7 @@ except Exception:
     pass
 cov.start()
 try:
-    # Installed before pytest is imported, so pytest's own imports and every conftest are recorded.
-    from mutate4py._measure_imports import ImportRecorder
+    from mutate4py._import_recorder import ImportRecorder
     imports = ImportRecorder()
     imports.install()
     import pytest
@@ -96,9 +95,6 @@ class Narrowed:
 
 @dataclass(frozen=True)
 class Static:
-    """Only the Empty context reached the line: a Mutant there runs the source's
-    Importing tests, which is ALL when no test file is shown to import it."""
-
     tests: "frozenset[str] | AllTests"
 
 
@@ -155,7 +151,7 @@ class Measurement:
     _contexts: MappingProxyType  # canonical path -> line -> frozenset[context]
     _durations: MappingProxyType  # node id -> seconds
     _largest_setup: MappingProxyType  # test file -> seconds
-    _importing: MappingProxyType  # canonical source path -> frozenset[test file] | ALL
+    _importing: MappingProxyType[str, frozenset[str] | AllTests]
     _record: MeasureRecord
     wall: float
 
@@ -177,7 +173,6 @@ class Measurement:
 
     @property
     def imports(self) -> tuple[ImportEdge, ...]:
-        """Every import call the session recorded, in first-seen order: what the Importing tests are derived from."""
         return self._record.imports
 
     @property
@@ -208,9 +203,6 @@ class Measurement:
         return Static(self._importing.get(_canonical(path), ALL)) if contexts else Uncovered()
 
     def tests_for_line(self, path: str, line: int) -> tuple[str, list[str]]:
-        """The Selection outcome for a line in the planner's terms: ("narrowed", the
-        sorted node ids that reached it), ("static", the sorted node ids of the line's
-        Importing tests, [] when they are ALL) or ("uncovered", [])."""
         found = self.outcome(path, line)
         if isinstance(found, Narrowed):
             return "narrowed", sorted(found.node_ids)
@@ -219,7 +211,6 @@ class Measurement:
         return "uncovered", []
 
     def _node_ids_of(self, tests: "frozenset[str] | AllTests") -> list[str]:
-        """The sorted node ids the Measurement collected in the given test files; none for ALL."""
         if tests is ALL:
             return []
         return sorted(node_id for node_id in self._durations if file_of_test(node_id) in tests)

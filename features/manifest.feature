@@ -42,8 +42,6 @@ Feature: Manifest embed, extract, diff, and the --update-manifest mode
   #   - module_hash is a top-level field; it is NOT part of the per-function diff set.
   #   - --update-manifest is idempotent: it writes only when the freshly-built
   #     functions/module_hash differ from the embedded manifest.
-  #   - The manifest records no timestamp: a stored manifest that still holds a
-  #     tested_at key counts as changed, so the next reconcile drops the key once.
   #
   # SEQUENCING: none
   #

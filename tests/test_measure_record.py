@@ -153,7 +153,6 @@ def test_a_record_survives_its_json_round_trip():
 
 @pytest.mark.unit
 def test_the_import_edges_module_paths_and_session_roots_are_kept_and_survive_the_round_trip():
-    """Non-conftest plugin files are session roots; the edges and loaded modules pass through (#138)."""
     edge = ImportEdge(
         importer="/proj/tests/test_a.py", package="tests", name="calc", level=0, fromlist=("add",), via="import"
     )

@@ -14,6 +14,7 @@ import json
 import os
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
+from typing import Literal
 
 __all__ = [
     "FixtureSetup",
@@ -48,8 +49,6 @@ def file_of_test(nodeid: str) -> str:
 
 
 def module_paths_of(modules: Mapping[str, object]) -> dict[str, str]:
-    """The file each loaded module was loaded from. Modules with no file path (builtins,
-    namespace packages) are left out."""
     paths = {}
     for name, module in list(modules.items()):
         path = getattr(module, "__file__", None)
@@ -79,19 +78,12 @@ class FixtureSetup:
 
 @dataclass(frozen=True)
 class ImportEdge:
-    """One import call the session made, as the recorder saw it.
-
-    `importer` is the absolute path of the calling file, None when the caller
-    has no file (the bootstrap). `package` is the base of a relative name: the
-    caller's `__package__` for `import`, the `package` argument for
-    `import_module`. `via` is "import" or "import_module"."""
-
     importer: str | None
     package: str | None
     name: str
     level: int
     fromlist: tuple[str, ...]
-    via: str
+    via: Literal["import", "import_module"]
 
 
 @dataclass(frozen=True)
@@ -108,21 +100,12 @@ class SessionFacts:
     test_files: tuple[str, ...]
     # Files of the items pytest deselected (`-m`, `-k`): test modules too, never helpers.
     deselected_files: tuple[str, ...] = ()
-    # The import calls the recorder saw, and the loaded modules (name -> file).
     imports: tuple[ImportEdge, ...] = ()
     module_paths: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class MeasureRecord:
-    """Everything one Measurement session recorded, besides the coverage data.
-
-    `tests`, `requested` and `fixture_setups` use pytest's node ids and
-    rootdir-relative test files; `test_files`, `conftests`, `support_modules`
-    and `session_roots` are absolute paths. `imports` and `module_paths` (the
-    loaded module names and their files) are what the Importing tests are
-    derived from."""
-
     core: str
     collected: int
     args: tuple[str, ...]
@@ -197,8 +180,6 @@ class SessionLog:
             for nodeid, phases in self._phases.items()
         }
         conftests = tuple(path for path in facts.plugin_files if os.path.basename(path) == _CONFTEST)
-        # A plugin that is not a conftest is loaded by pytest, not imported by a
-        # test: its importers are unknown, so the Importing tests walk ends there.
         session_roots = tuple(path for path in facts.plugin_files if os.path.basename(path) != _CONFTEST)
         return MeasureRecord(
             core=facts.core,

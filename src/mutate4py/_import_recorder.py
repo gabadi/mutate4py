@@ -1,13 +1,3 @@
-"""The import recorder inside the Measurement session.
-
-Boundary code: it runs only in the spawned Measurement session, which measures
-only the Mutation target files, so no Mutant run ever sees it. It wraps the two
-import entry points and appends one ImportEdge per distinct call; what an edge
-means for the Importing tests is decided in `_importing_tests`. `_measurement`'s
-bootstrap installs it before pytest is imported, so pytest's own imports and
-every conftest are recorded too.
-"""
-
 import builtins
 import importlib
 import sys
@@ -19,7 +9,6 @@ __all__ = ["ImportRecorder"]
 
 class ImportRecorder:
     def __init__(self) -> None:
-        # A dict used as an ordered set: one edge per call shape, in first-seen order.
         self._seen: dict[ImportEdge, None] = {}
         self._real_import = builtins.__import__
         self._real_import_module = importlib.import_module

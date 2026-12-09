@@ -1,12 +1,3 @@
-"""The Importing tests of a real Measurement session (#138).
-
-The fixture project reaches each of its four sources by one import shape the
-recorder sees: a conftest import, a second test importing the same module
-(a cached import, still a call), a lazy import in a test body, and an
-`importlib.import_module` call. One session per test (about a second), so these
-are system tests: the recorder runs in the spawned interpreter.
-"""
-
 import os
 import shutil
 from pathlib import Path
@@ -38,11 +29,6 @@ FIXTURE_NAMES = frozenset({"conf_dep", "shared", "lazy_mod", "dyn_mod", "importl
 
 
 def _fixture_edges(m: Measurement, root: Path) -> set[tuple[str, str, str]]:
-    """(importer, name, via) for the calls the fixture makes, from files under the project.
-
-    pytest's own imports from the test files (assertion rewriting, builtins) are
-    recorded too; they are not the fixture's, so only its own module names are kept.
-    """
     base = os.path.realpath(root)
     edges = set()
     for edge in m.imports:
@@ -76,15 +62,11 @@ def test_each_import_shape_gives_its_source_the_test_files_that_reach_it(tmp_pat
     def canonical(source: str) -> str:
         return os.path.realpath(root / source)
 
-    # Imported by tests/conftest.py at collection: every test file under tests/.
     assert importing[canonical("conf_dep.py")] == frozenset(
         {"tests/test_a.py", "tests/test_b.py", "tests/test_lazy.py", "tests/test_dyn.py", "tests/sub/test_deep.py"}
     )
-    # Imported by two test files; the second import is served from sys.modules.
     assert importing[canonical("shared.py")] == frozenset({"tests/test_a.py", "tests/test_b.py"})
-    # Imported by a statement in one test body.
     assert importing[canonical("lazy_mod.py")] == frozenset({"tests/test_lazy.py"})
-    # Imported by importlib.import_module in one test.
     assert importing[canonical("dyn_mod.py")] == frozenset({"tests/test_dyn.py"})
 
 

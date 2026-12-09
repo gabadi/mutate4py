@@ -1,6 +1,3 @@
-"""Unit tests for the Importing tests derivation: the cases the import-shape tests in
-test_measurement_index.py do not reach."""
-
 import pytest
 
 from mutate4py._importing_tests import ALL, importing_tests
