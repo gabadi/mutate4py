@@ -6,6 +6,7 @@ itself just a formatting call wrapped for use as a worker-thread callback.
 
 import dataclasses
 import logging
+from collections.abc import Iterable
 
 from mutate4py._discovery import Site, discover_sites
 from mutate4py._executor import ExecutorDescription, MutantTiming
@@ -13,7 +14,7 @@ from mutate4py._exit_codes import EXIT_FAILURE, EXIT_USAGE
 from mutate4py._manifest_storage import ManifestLocation
 from mutate4py._measurement import CoverageCoreRefused, Measurement, MeasurementFailed
 from mutate4py._source_loading import _compute_manifest_diff
-from mutate4py._test_dispatch import NO_TESTS_HINT
+from mutate4py._test_dispatch import NO_TESTS_HINT, MutantPlan
 
 __all__ = [
     "OverheadInfo",
@@ -163,12 +164,26 @@ def measurement_failure(exc: MeasurementFailed | CoverageCoreRefused) -> tuple[i
     return EXIT_FAILURE, f"error: {exc}"
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass
 class SelectionTally:
-    counts: dict[str, int]
+    counts: dict[str, int] = dataclasses.field(default_factory=lambda: {"narrowed": 0, "static": 0, "full": 0})
 
     def __post_init__(self) -> None:
         assert self.counts["full"] <= self.counts["static"]
+
+    def add(self, selection: str | None, *, full_set: bool) -> None:
+        if selection is None:
+            return
+        self.counts[selection] += 1
+        if full_set:
+            self.counts["full"] += 1
+
+    @classmethod
+    def from_plans(cls, plans: Iterable[MutantPlan]) -> "SelectionTally":
+        tally = cls()
+        for plan in plans:
+            tally.add(plan.selection, full_set=plan.full_set)
+        return tally
 
 
 def _selection_report_lines(selection: SelectionTally) -> list[str]:

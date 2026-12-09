@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from mutate4py._discovery import Site, apply_mutant
 from mutate4py._executor import Executor, ExecutorDescription, FileMode, MutantTiming
-from mutate4py._report import _on_parallel_result, _serial_progress_line
+from mutate4py._report import SelectionTally, _on_parallel_result, _serial_progress_line
 from mutate4py._subprocess_executor import SubprocessExecutor
 from mutate4py._test_dispatch import (
     ControlRuns,
@@ -63,7 +63,7 @@ def _run_mutation_loop(
     selected_sites: list[Site],
     clean_source: str,
     ctx: MutantExecCtx,
-) -> tuple[dict, list[Site], dict[str, int] | None]:
+) -> tuple[dict, list[Site], SelectionTally | None]:
     """Run each selected site through ctx.executor; the third return is the
     narrowed/static tally, or None when no selection source is in play.
     Raises NoTestsCollectedError if a mutant's test run exercised no test at all.
@@ -77,7 +77,6 @@ def _run_mutation_loop(
     """
     total_selected = len(selected_sites)
     counts: dict[str, int] = {"killed": 0, "timeout": 0, "survived": 0}
-    selection_counts: dict[str, int] = {"narrowed": 0, "static": 0, "full": 0}
     survivors: list[Site] = []
     plan_inputs = PlanInputs(
         pytest_args=ctx.pytest_args,
@@ -92,10 +91,6 @@ def _run_mutation_loop(
     # Every Site is planned before the first splice, so a disagreement aborts with the source untouched.
     plans = plan_sites(selected_sites, plan_inputs)
     for i, (site, plan) in enumerate(zip(selected_sites, plans, strict=True), 1):
-        if plan.selection is not None:
-            selection_counts[plan.selection] += 1
-            if plan.full_set:
-                selection_counts["full"] += 1
         mutated = apply_mutant(clean_source, site)
         with open(ctx.path, "w") as f:
             f.write(mutated)
@@ -111,7 +106,8 @@ def _run_mutation_loop(
         if status == "survived":
             survivors.append(site)
         _logger.info(_serial_progress_line(i, total_selected, status, site))
-    return counts, survivors, (selection_counts if ctx.selection_source is not None else None)
+    selection = SelectionTally.from_plans(plans)
+    return counts, survivors, (selection if ctx.selection_source is not None else None)
 
 
 def _run_parallel_workers(
@@ -166,7 +162,7 @@ class ExecutionOutcome:
 
     counts: dict[str, int] | None = None
     survivors: list[Site] | None = None
-    selection_counts: dict[str, int] | None = None
+    selection_counts: SelectionTally | None = None
     error_msg: str | None = None
     confirmation_runs: int = 0
     confirmation_kills: int = 0

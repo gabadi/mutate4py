@@ -179,7 +179,7 @@ def test_run_parallel_composes_narrowed_dispatch_with_workers(tmp_path, monkeypa
     )
     assert result.counts == {"killed": 2, "timeout": 0, "survived": 0}
     assert result.survivors == []
-    assert result.selection_counts == {"narrowed": 2, "static": 0, "full": 0}
+    assert result.selection_counts.counts == {"narrowed": 2, "static": 0, "full": 0}
     assert executor.calls == [["-q", "tests/test_calc.py::test_f"]] * 2
 
 
@@ -247,7 +247,7 @@ def test_run_parallel_composes_static_dispatch_with_workers(tmp_path, monkeypatc
             executor=executor,
         )
     )
-    assert result.selection_counts == {"narrowed": 0, "static": 2, "full": 2}
+    assert result.selection_counts.counts == {"narrowed": 0, "static": 2, "full": 2}
     assert executor.calls == [["-q"]] * 2
 
 
