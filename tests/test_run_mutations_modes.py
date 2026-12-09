@@ -95,19 +95,20 @@ def _make_multi_site_source(n_funcs: int) -> str:
 
 
 def _always_passing_args(tmp_path) -> list[str]:
-    """Write the always-passing project and return its pytest args with tach's pytest
-    plugin blocked. tach.pytest_plugin is fork-unsafe: a prime session that loads it is
-    refused, the run falls back to the subprocess executor, and every Mutant times out.
-    `-p no:tach` keeps it out of the prime session, as the test-system gate does."""
+    """Write the always-passing project and return its pytest args. tach's pytest plugin is
+    kept out of the nested runs by the environment (`_nested_pytest_env_for_module` and the
+    conftest autouse fixture turn plugin autoload off), not by an argument here."""
     write_always_passing_pytest_project(str(tmp_path))
-    return ["-p", "no:tach", "-q", "tests"]
+    return ["-q", "tests"]
 
 
-# The timeout floor (min_timeout, 5s by default) bounds every dispatch of the run,
-# including the Survivor confirmation, which runs the full test set. On a loaded host a
-# pytest session over this always-passing project takes about that long, so a confirmation
-# run is killed by timeout and counted as a kill the test does not expect. These tests
-# measure outcomes, not timing, so they raise the floor.
+# The timeout floor (min_timeout, 5s by default) bounds every dispatch of the run, the
+# Survivor confirmation included. The slowest nested run of this always-passing project
+# takes about 3s on this host, and with a 5s floor the confirmation test took 7s: a
+# loaded host would let a confirmation run hit the floor and count as a kill the test does
+# not expect. 120s is about 40 times the slowest run and costs nothing here, since no test
+# in this file hangs. The floor buys load tolerance, but it would also hide a fallback to
+# the subprocess executor, so test_the_nested_runs_fork_rather_than_fall_back_to_the_subprocess_executor asserts it.
 _LOAD_TOLERANT_MIN_TIMEOUT = 120.0
 
 
@@ -182,6 +183,14 @@ def test_serial_path_no_workers_header(static_serial_run):
     """max_workers=0 -> no 'Mutation workers:' line."""
     _, output = static_serial_run
     assert "Mutation workers:" not in output
+
+
+@pytest.mark.system
+def test_the_nested_runs_fork_rather_than_fall_back_to_the_subprocess_executor(static_serial_run):
+    """A subprocess fallback (tach loaded into the prime session) still passes these tests
+    under the timeout floor, so the executor the run used is checked directly."""
+    _, output = static_serial_run
+    assert "Executor: forking" in output
 
 
 @pytest.mark.system
