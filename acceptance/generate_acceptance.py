@@ -1,11 +1,4 @@
-"""Acceptance entrypoint generator.
-
-Reads a gherkin-parser JSON output file and emits a self-contained Python test
-module with scenario data baked in as literals. When APS_FEATURE_JSON is set
-(gherkin-mutator path), that file is loaded at runtime instead.
-
-Usage: python acceptance/generate_acceptance.py <parsed.json> <steps_module> <out_dir>
-"""
+"""Acceptance entrypoint generator."""
 
 import hashlib
 import json
@@ -34,7 +27,6 @@ def generate(parsed: dict, steps_module: str, feature_stem: str) -> str:
         "sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))",
         f"from acceptance.steps.{steps_module} import run_step",
         "",
-        "# Scenario data baked in; APS_FEATURE_JSON overrides for gherkin mutation",
         "_aps_override = os.environ.get('APS_FEATURE_JSON')",
         "if _aps_override:",
         "    with open(_aps_override) as _f:",
@@ -106,7 +98,6 @@ def main():
     parsed_path = sys.argv[1]
     steps_module = sys.argv[2]
     out_dir = sys.argv[3]
-    # optional: the original .feature path, for stable metadata naming
     explicit_feature_path = sys.argv[4] if len(sys.argv) > 4 else None
 
     with open(parsed_path) as f:

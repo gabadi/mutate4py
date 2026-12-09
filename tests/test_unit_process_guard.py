@@ -1,9 +1,4 @@
-"""Unit tests for the runtime no-process guard in tests/conftest.py (ADR 0030).
-
-They drive the call hook and the patched entry points in-process. Nothing here
-creates a process: each probe first checks that its entry point is patched, so an
-unpatched call is never made, and every probe names a program that does not exist.
-"""
+"""Unit tests for the runtime no-process guard in tests/conftest.py (ADR 0030)."""
 
 import multiprocessing
 import multiprocessing.process
@@ -16,8 +11,6 @@ from tests import conftest
 
 MISSING = "/nonexistent/mutate4py-guard-probe"
 
-# (owner, attribute, probe). A probe looks its entry point up when it runs, so it
-# reaches the patched function, never the real one captured at import time.
 ENTRY_POINT_PROBES = (
     (subprocess, "Popen", lambda: subprocess.Popen([MISSING])),
     (os, "fork", lambda: os.fork()),
@@ -64,7 +57,6 @@ def test_each_process_entry_point_is_refused_during_a_unit_call(owner, attr, pro
     original = getattr(owner, attr)
     gen = _enter(_Item("tests/example.py::test_example", unit=True))
     try:
-        # Identity first: an unpatched probe would run the real call, so stop before it.
         assert getattr(owner, attr) is not original
         with pytest.raises(pytest.fail.Exception, match="creates a process"):
             probe()
@@ -96,7 +88,7 @@ def test_a_refusal_the_test_swallows_still_fails_the_test():
     try:
         try:
             subprocess.Popen([MISSING])
-        except BaseException:  # the code under test swallows the refusal
+        except BaseException:
             pass
     finally:
         with pytest.raises(pytest.fail.Exception, match="test_swallows"):
@@ -124,11 +116,8 @@ def test_a_system_test_is_not_guarded():
 
 @pytest.mark.unit
 def test_a_refusal_that_monkeypatch_teardown_reinstalls_is_removed_after_teardown():
-    """A test that monkeypatches an entry point during its call makes monkeypatch record the
-    refusal as the value to restore. Its undo runs after the call hook, so the refusal comes back
-    until the teardown hook puts the originals back."""
+    """Monkeypatch teardown reinstalls a refusal after the call hook; the teardown hook removes it."""
     before = _current_entry_points()
-    # This test runs under the outer guard itself, so what `before` holds may be a refusal.
     originals = {key: getattr(value, "guard_original", value) for key, value in before.items()}
     patch = pytest.MonkeyPatch()
     item = _Item("tests/example.py::test_patches_fork", unit=True)
@@ -138,7 +127,7 @@ def test_a_refusal_that_monkeypatch_teardown_reinstalls_is_removed_after_teardow
         patch.delattr(subprocess, "Popen")
         with pytest.raises(StopIteration):
             next(gen)
-        patch.undo()  # what fixture teardown does, after the call hook has restored the originals
+        patch.undo()
         reinstalled = _current_entry_points() != before
         teardown = conftest.pytest_runtest_teardown(item, None)
         next(teardown)
@@ -149,5 +138,5 @@ def test_a_refusal_that_monkeypatch_teardown_reinstalls_is_removed_after_teardow
         patch.undo()
         for (owner, attr), original in before.items():
             setattr(owner, attr, original)
-    assert reinstalled  # the leak this test reproduces
+    assert reinstalled
     assert restored == originals

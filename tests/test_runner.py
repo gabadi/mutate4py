@@ -24,8 +24,6 @@ from mutate4py._runner import (
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
-# ── run_mutations system ──────────────────────────────────────────────────────
-
 
 def _measured(src_path: str, covered: list[int]) -> Measurement:
     """The run's Measurement: `covered` lines reached by the suite at import time."""
@@ -104,12 +102,7 @@ def test_run_mutations_survived_mutant(tmp_path):
 
 @pytest.mark.system
 def test_run_mutations_survives_project_addopts_that_enable_coverage(tmp_path):
-    """A project whose own pytest.ini enables pytest-cov via addopts must
-    still run to completion: --no-cov (issue 06's neutralisation) overrides
-    addopts without ever blocking the plugin outright — blocking it instead
-    (`-p no:cov`) would turn the project's own `--cov=...` into an
-    'unrecognized arguments' usage error, since the option is no longer
-    registered by anything."""
+    """A project whose addopts enable pytest-cov still runs to completion."""
     src = "def f(a, b):\n    return a > b\n"
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:
@@ -215,7 +208,6 @@ def test_run_mutations_restores_source_after_run(tmp_path):
             )
         )
 
-    # Source should have no mutant; bak should be gone
     with open(src_path) as f:
         final = f.read()
     assert sites[0].mutant_text not in strip_manifest(final)
@@ -228,11 +220,10 @@ def test_run_mutations_crash_safety_restores_bak(tmp_path):
     src_path = str(tmp_path / "calc.py")
     bak_path = src_path + ".bak"
 
-    # Simulate interrupted run: bak has clean source, src has a mutant spliced in
     with open(bak_path, "w") as f:
         f.write(src)
     with open(src_path, "w") as f:
-        f.write("def f(a, b):\n    return a >= b\n")  # mutant left in
+        f.write("def f(a, b):\n    return a >= b\n")
 
     sites = discover_sites(src)
 
@@ -388,11 +379,7 @@ def test_run_mutations_header_counts(tmp_path):
 
 @pytest.mark.system
 def test_run_mutations_prints_uncovered_block_for_uncovered_sites(tmp_path):
-    """Pins the exact "Uncovered mutations:" block text through run_mutations —
-    gate 14 turned its production (_uncovered_block_lines) from a print into
-    a return, and _select_and_prepare's _print_lines(...) wrapping must still
-    produce byte-for-byte the same output as before that change.
-    """
+    """Pins the exact "Uncovered mutations:" block that run_mutations prints."""
     src = "def f(a, b):\n    return a > b\n\n\ndef g(a, b):\n    return a < b\n"
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:
@@ -486,7 +473,6 @@ def test_run_mutations_timeout_counts_as_killed(tmp_path):
 
     sites = discover_sites(src)
 
-    # Baseline passes quickly, mutant sleeps past the short timeout
     pytest_args = write_sleep_if_mutated_pytest_project(str(tmp_path), src_path, sites[0].mutant_text, 5)
 
     import io
@@ -508,11 +494,8 @@ def test_run_mutations_timeout_counts_as_killed(tmp_path):
         )
     output = buf.getvalue()
     assert "timeout" in output
-    assert "Killed: 1" in output  # timeout counts as killed
+    assert "Killed: 1" in output
     assert "Survived: 0" in output
-
-
-# ── check_manifest ────────────────────────────────────────────────────────────
 
 
 def _source_with_current_manifest(tmp_path, src: str) -> tuple[str, str]:
@@ -589,9 +572,6 @@ def test_check_manifest_does_not_modify_file(tmp_path):
     assert p.read_text() == before
 
 
-# ── check_manifest: fast path (source_sha256) ─────────────────────────────────
-
-
 @pytest.mark.unit
 def test_check_manifest_fast_path_does_not_parse(tmp_path, monkeypatch):
     """Matching source_sha256 must short-circuit before any AST parse."""
@@ -647,8 +627,7 @@ def test_check_manifest_reports_current_a_manifest_of_an_unchanged_source_with_i
 
 @pytest.mark.unit
 def test_check_manifest_missing_source_sha256_falls_back_to_slow_path(tmp_path, capsys):
-    """A manifest without source_sha256 (pre-existing, additive) still works via
-    the full parse-and-compare path."""
+    """A manifest without source_sha256 still works via the full parse-and-compare path."""
     src = "def f(a, b):\n    return a > b\n"
     p = tmp_path / "mod.py"
     p.write_text(src)
@@ -665,8 +644,7 @@ def test_check_manifest_missing_source_sha256_falls_back_to_slow_path(tmp_path, 
 
 @pytest.mark.unit
 def test_check_manifest_comment_only_edit_still_current_via_slow_path(tmp_path, capsys):
-    """A byte-level source_sha256 mismatch (comment-only edit) must fall through
-    to the structural (AST) comparison rather than reporting stale."""
+    """A byte-level source_sha256 mismatch falls through to the structural AST comparison."""
     src = "def f(a, b):\n    return a > b\n"
     path, source_with_manifest = _source_with_current_manifest(tmp_path, src)
     capsys.readouterr()
@@ -678,18 +656,9 @@ def test_check_manifest_comment_only_edit_still_current_via_slow_path(tmp_path, 
     assert "Manifest current:" in capsys.readouterr().out
 
 
-# ── unparseable source propagates SyntaxError (issue #35) ─────────────────────
-#
-# check_manifest/update_manifest/run_scan/run_mutations must let a SyntaxError
-# from ast.parse propagate uncaught — the CLI's per-file dispatch (__main__.py)
-# is the layer responsible for catching it and keeping the batch going.
-
-
 @pytest.mark.unit
 def test_check_manifest_propagates_syntax_error_when_body_corrupted(tmp_path):
-    """A manifest exists but the body underneath is unparseable (e.g. hand-edited
-    after embedding) — this is the exact case that hid the bug (issue #35): with
-    no manifest at all, check_manifest short-circuits before ever parsing."""
+    """A manifest over an unparseable body propagates SyntaxError to the caller."""
     src = "def f(a, b):\n    return a > b\n"
     path, source_with_manifest = _source_with_current_manifest(tmp_path, src)
     broken_source = source_with_manifest.replace("def f(a, b):\n    return a > b\n", "def f(a, b:\n    return a > b\n")
@@ -740,9 +709,6 @@ def test_run_mutations_propagates_syntax_error(tmp_path):
         )
 
 
-# ── update_manifest / check_manifest: sidecar mode (--manifest-file) ──────────
-
-
 @pytest.mark.unit
 def test_update_manifest_sidecar_writes_manifest_file(tmp_path):
     import json
@@ -762,8 +728,7 @@ def test_update_manifest_sidecar_writes_manifest_file(tmp_path):
 
 @pytest.mark.unit
 def test_update_manifest_sidecar_overwrites_corrupted_sidecar(tmp_path):
-    """A hand-corrupted sidecar (valid JSON, not a manifest object) reads as
-    missing and gets replaced by --update-manifest, not left in place."""
+    """A hand-corrupted sidecar (valid JSON, not a manifest object) reads as missing."""
     import json
 
     src = "def f(a, b):\n    return a > b\n"
@@ -780,8 +745,7 @@ def test_update_manifest_sidecar_overwrites_corrupted_sidecar(tmp_path):
 
 @pytest.mark.unit
 def test_update_manifest_sidecar_does_not_touch_other_files_sidecars(tmp_path):
-    """Each file's sidecar lives at its own <file>.manifest.json, so a directory
-    run updating one file must not affect another file's sidecar or source."""
+    """A run on one file leaves every other file's sidecar and source untouched."""
     src_a = "def f(a, b):\n    return a > b\n"
     src_b = "def g(c, d):\n    return c + d\n"
     p_a = tmp_path / "a.py"
@@ -849,17 +813,12 @@ def test_update_manifest_sidecar_second_run_is_unchanged(tmp_path, capsys):
 def test_update_manifest_sidecar_strips_stale_footer_even_when_sidecar_current(
     tmp_path,
 ):
-    """Migrating embedded->sidecar must strip the old footer even if the sidecar
-    already happens to be structurally current (e.g. written by a previous
-    --manifest-file run against the same unchanged content)."""
+    """Migrating embedded to sidecar strips the old footer even when the sidecar is current."""
     src = "def f(a, b):\n    return a > b\n"
     p = tmp_path / "mod.py"
     p.write_text(src)
 
-    # Sidecar already current for this content...
     update_manifest(path=str(p), source=src, manifest_file=True)
-    # ...but the file on disk somehow still carries a stale embedded footer
-    # (e.g. left over from switching a file from embedded to sidecar storage).
     stale_embedded_source = embed_manifest(src, {"version": 1, "module_hash": "old", "functions": []})
     p.write_text(stale_embedded_source)
 
@@ -913,8 +872,7 @@ def test_check_manifest_sidecar_current_returns_0(tmp_path, capsys):
 
 @pytest.mark.unit
 def test_check_manifest_sidecar_fast_path_does_not_parse(tmp_path, monkeypatch):
-    """The source_sha256 fast path applies to sidecar storage too, not just the
-    embedded footer — matching bytes must short-circuit before any AST parse."""
+    """The source_sha256 fast path applies to sidecar storage too, before any AST parse."""
     import ast
 
     src = "def f(a, b):\n    return a > b\n"
@@ -952,7 +910,7 @@ def test_check_manifest_sidecar_ignores_embedded_footer_in_source(tmp_path, caps
     src = "def f(a, b):\n    return a > b\n"
     p = tmp_path / "mod.py"
     p.write_text(src)
-    update_manifest(path=str(p), source=src)  # embeds a footer, no sidecar written
+    update_manifest(path=str(p), source=src)
     embedded_source = p.read_text()
 
     rc = check_manifest(path=str(p), source=embedded_source, manifest_file=True)

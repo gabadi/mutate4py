@@ -20,7 +20,7 @@ from acceptance.steps.parallel_workers_helpers import (
     survivor_lines,
 )
 from acceptance.steps.run_loop_helpers import (
-    ROOT_CONFTEST,
+    ROOT_PYTEST_INI,
     SAMPLE_MODULE,
     compare_source,
     function_names,
@@ -45,21 +45,14 @@ class Context:
         self.sites_count: int = 0
         self.max_workers_flag: str | None = None
         self.worker_run_during: bool = False
-        self.src_fixed: bool = False  # True if src_path must not be overwritten
+        self.src_fixed: bool = False
         self.failure_mode: str | None = None
-        # The functions the project's tests call, and each one's outcome under its Mutant.
         self.outcomes: dict[str, str] = {}
         self.placement_record: str | None = None
-        # The source body above the manifest footer before the run, and the runs' results.
         self.expected_body: str | None = None
         self.runs: list[subprocess.CompletedProcess] = []
-        # Set for src-layout scenarios: the orchestrator's interpreter must see the
-        # original src as an installed package (ADR 0015), so it is put on PYTHONPATH.
         self.orchestrator_pythonpath: str | None = None
-        # Set for the project-venv src-layout scenario: the orchestrator runs under the
-        # project's own .venv, where the original src is an editable install (ADR 0015).
         self.orchestrator_python: str | None = None
-        # True only for the scenario that keeps pytest plugin autoload on (see _setup_src_layout).
         self.autoload: bool = False
 
 
@@ -98,11 +91,7 @@ def _tests_dir(d: str) -> str:
 
 
 def _make_project_dir() -> str:
-    """Create a temp project dir with the minimal uv project structure.
-
-    The dev group names pytest-cov because the run's nested pytest loads it explicitly
-    (autoload is off, nested_pytest_helpers.py) and mutate4py passes `--no-cov` to a pytest
-    that has it: the Worker venvs must have the plugin the orchestrator names."""
+    """Create a temp project dir with the minimal uv project structure."""
     d = tempfile.mkdtemp()
     pyproject = textwrap.dedent("""\
         [project]
@@ -116,10 +105,8 @@ def _make_project_dir() -> str:
     """)
     with open(os.path.join(d, "pyproject.toml"), "w") as f:
         f.write(pyproject)
-    # An empty conftest.py puts the project root on sys.path for the tests.
-    with open(os.path.join(d, "conftest.py"), "w") as f:
-        f.write(ROOT_CONFTEST)
-    # No pre-made uv.lock: it would not list pytest, so uv re-resolves the dev group.
+    with open(os.path.join(d, "pytest.ini"), "w") as f:
+        f.write(ROOT_PYTEST_INI)
     return d
 
 
@@ -141,9 +128,6 @@ def _write_n_site_project(n: int) -> None:
     _write_tests({name: "survive" for name in function_names(n)})
 
 
-# ── Background ────────────────────────────────────────────────────────────────
-
-
 @step(r"a Python source file with covered mutation sites")
 def given_source_with_covered_sites(m, params):
     _reset_ctx()
@@ -153,11 +137,7 @@ def given_source_with_covered_sites(m, params):
 
 @step(r"a baseline test command that passes")
 def given_baseline_passes(m, params):
-    # The project's tests (written above) reach every site and pass on the original code.
     assert ctx.test_script is not None, "no project tests were written"
-
-
-# ── Given steps ───────────────────────────────────────────────────────────────
 
 
 @step(r'the file has "(\d+)" selected mutation sites')
@@ -190,28 +170,24 @@ def given_max_workers_flag_or_default(m, params):
 
 @step(r'a selected site with index "(\d+)" on line (\d+) in function "([^"]*)" mutating "([^"]*)" to "([^"]*)"')
 def given_specific_site(m, params):
-    # Build source so site.index=2 is in func/calc at line 7, and is the 2nd selected site.
-    # Worker assignment uses site.index % n_workers + 1; with n_workers=4: (2%4)+1=3 → worker-3.
-    # 5 total sites, site.index=0 uncovered → 4 selected; calc is 2nd in selection order.
     src = (
-        "def uncov(a, b):\n"  # line 1
-        "    return a > b\n"  # line 2  — site index 0, uncovered
-        "\n"  # line 3
-        "def dummy1(a, b):\n"  # line 4
-        "    return a > b\n"  # line 5  — site index 1
-        "def calc(a, b):\n"  # line 6
-        "    return a > b\n"  # line 7  — site index 2 (target)
-        "\n"  # line 8
-        "def dummy3(a, b):\n"  # line 9
-        "    return a > b\n"  # line 10 — site index 3
-        "\n"  # line 11
-        "def dummy4(a, b):\n"  # line 12
-        "    return a > b\n"  # line 13 — site index 4
+        "def uncov(a, b):\n"
+        "    return a > b\n"
+        "\n"
+        "def dummy1(a, b):\n"
+        "    return a > b\n"
+        "def calc(a, b):\n"
+        "    return a > b\n"
+        "\n"
+        "def dummy3(a, b):\n"
+        "    return a > b\n"
+        "\n"
+        "def dummy4(a, b):\n"
+        "    return a > b\n"
         "\n"
     )
     with open(ctx.src_path, "w") as f:
         f.write(src)
-    # The tests call every function but `uncov`, so its site is the one uncovered site.
     _write_tests({name: "survive" for name in ("dummy1", "calc", "dummy3", "dummy4")})
     ctx.sites_count = 4
     ctx.src_fixed = True
@@ -230,19 +206,18 @@ def given_site_outcome(m, params):
     outcome = params.get("outcome") or m.group(1)
     if outcome not in _OUTCOME_FOR_RUN:
         raise ValueError(f"Unknown outcome: {outcome}")
-    # Four sites; only the last one, `a > b`, is the target whose test is scripted.
     src = (
         "def f1(a, b):\n"
-        "    return True\n"  # site index 0: True -> False
+        "    return True\n"
         "\n"
         "def f2(a, b):\n"
-        "    return 0\n"  # site index 1: 0 -> 1
+        "    return 0\n"
         "\n"
         "def f3(a, b):\n"
-        "    return True\n"  # site index 2: True -> False
+        "    return True\n"
         "\n"
         "def f4(a, b):\n"
-        "    return a > b\n"  # site index 3: a > b -> a >= b (the target)
+        "    return a > b\n"
         "\n"
     )
     ctx.src_path = os.path.join(ctx.project_dir, f"{SAMPLE_MODULE}.py")
@@ -268,7 +243,6 @@ def given_tests_record_placement(m, params):
     ctx.placement_record = os.path.join(ctx.project_dir, "placements.txt")
     workers_dir = os.path.join(ctx.project_dir, ".mutate4py", "workers")
     probe = placement_probe(ctx.placement_record, workers_dir, ctx.src_path)
-    # Every Mutant is killed, so no survivor is re-run and each record is a mutated run.
     _write_tests({name: "kill" for name in ctx.outcomes}, probe)
 
 
@@ -279,7 +253,6 @@ def given_dir_has_entry(m, params):
     entry_path = os.path.join(d, entry)
     if entry == ".git":
         os.makedirs(entry_path, exist_ok=True)
-        # Minimal git structure
         open(os.path.join(entry_path, "HEAD"), "w").write("ref: refs/heads/main\n")
     elif entry == "__pycache__":
         os.makedirs(entry_path, exist_ok=True)
@@ -306,7 +279,6 @@ def given_target_outside_cwd(m, params):
     ctx.src_path = outside_src
     ctx.src_fixed = True
     ctx.sites_count = 4
-    # The project's tests reach the outside module, so its sites are covered and selected.
     body = outcome_test_body("outside", {name: "survive" for name in function_names(4)})
     reach = f"import sys\n\nsys.path.insert(0, {outside_dir!r})\n\n"
     _write_test(os.path.join(_tests_dir(ctx.project_dir), "test_outside.py"), reach + body)
@@ -368,8 +340,7 @@ def _setup_src_layout(*, with_cov: bool) -> None:
 
 
 def _setup_project_venv_src_layout() -> None:
-    """Scenario 14 (ADR 0015): the orchestrator runs under the project's own .venv, where the
-    original src is an editable install; _run_mutate4py invokes that interpreter."""
+    """Set up a project whose own .venv holds the editable src install the orchestrator runs under."""
     d = ctx.project_dir
     if d is None:
         d = _make_project_dir()
@@ -388,10 +359,6 @@ def given_src_layout_with_cov(m, params):
 @step(r"the project is a src-layout editable package with pytest but without pytest-cov")
 def given_src_layout_without_cov(m, params):
     _setup_src_layout(with_cov=False)
-    # parallel-workers-15 is the ONE scenario that keeps pytest plugin autoload on (every other
-    # acceptance run turns it off, nested_pytest_helpers.py). Its Worker venv has no pytest-cov while
-    # the orchestrator has it, which one explicit `-p pytest_cov` cannot express, and autoload is the
-    # default path a user's run takes.
     ctx.autoload = True
 
 
@@ -406,13 +373,9 @@ def given_failure_scenario(m, params):
         ctx.failure_mode = None
 
 
-# ── When ──────────────────────────────────────────────────────────────────────
-
-
 def _run_mutate4py(extra: list[str]) -> subprocess.CompletedProcess:
     env = nested_pytest_env(autoload=ctx.autoload)
     if ctx.orchestrator_python:
-        # REPO_ROOT/src lies outside the project, so the Worker rebase leaves it alone.
         env["PYTHONPATH"] = os.path.join(REPO_ROOT, "src")
         cmd = [ctx.orchestrator_python, "-m", "mutate4py"]
     else:
@@ -424,8 +387,6 @@ def _run_mutate4py(extra: list[str]) -> subprocess.CompletedProcess:
         env["_MUTATE4PY_TEST_WORKER_WRITE_FAIL"] = "1"
     elif failure_mode == "short_result":
         env["_MUTATE4PY_TEST_WORKER_SHORT_RESULT"] = "1"
-    # Scored run: an unaccepted survivor exits 3. These scenarios test worker
-    # behaviour, not the survivor gate, so they allow survivors and assert exit 0.
     args = cmd + [ctx.src_path, "--pytest-args", "tests"] + extra
     args += survivor_flag(args)
     return subprocess.run(
@@ -439,7 +400,6 @@ def _run_mutate4py(extra: list[str]) -> subprocess.CompletedProcess:
 
 def _record_expected_body() -> None:
     with open(ctx.src_path) as f:
-        # A manifest footer always follows exactly one newline, so start from a body that ends in one.
         ctx.expected_body = strip_manifest(f.read()).rstrip("\n") + "\n"
     with open(ctx.src_path, "w") as f:
         f.write(ctx.expected_body)
@@ -456,14 +416,10 @@ def when_run_mutate4py_twice(m, params):
     _record_expected_body()
     ctx.runs = []
     for _ in range(2):
-        # The first run embeds a manifest; start each run from the same input.
         with open(ctx.src_path, "w") as f:
             f.write(ctx.expected_body)
         ctx.runs.append(_run_mutate4py(list(ctx.extra_cli_args)))
     ctx.cli_result = ctx.runs[-1]
-
-
-# ── Then steps ────────────────────────────────────────────────────────────────
 
 
 @step(r"the same file run without --max-workers reports the same Killed and Survived counts")
@@ -479,8 +435,6 @@ def then_serial_counts_match(m, params):
             skip_value = True
         else:
             serial_args.append(arg)
-    # The parallel run embeds a manifest into the source; restore the original text so the
-    # serial run mutates the same input rather than selecting 0 unchanged sites.
     with open(ctx.src_path, "w") as f:
         f.write(_SRC_LAYOUT_SOURCE)
     serial = _run_mutate4py(serial_args)
@@ -499,7 +453,6 @@ def then_takes_path(m, params):
     stdout = ctx.cli_result.stdout
     progress = [ln for ln in stdout.splitlines() if ln.startswith("[")]
     assert progress, f"No per-mutant progress lines. stdout:\n{stdout}"
-    # The worker-<k> token tracks the path: on every per-mutant line when parallel, on none when serial.
     if path == "serial":
         for line in progress:
             assert "worker-" not in line, f"Expected serial path but got worker token: {line}"
@@ -515,7 +468,6 @@ def then_workers_header(m, params):
     header = params.get("header") or m.group(1)
     lines = ctx.cli_result.stdout.splitlines()
     shown = [ln for ln in lines if ln.startswith("Mutation workers:")]
-    # The line tracks the flag, not the path: it is absent only when --max-workers is unset.
     if header == "(none)":
         assert not shown, f"Did not expect a 'Mutation workers:' line in:\n{ctx.cli_result.stdout}"
     else:
@@ -603,7 +555,6 @@ def then_mutated_runs_saw_worker_tree(m, params):
 
 @step(r'no per-worker "\.mutate4py\.bak" file is created')
 def then_no_per_worker_bak(m, params):
-    # The .mutate4py.bak lives next to the original, not in worker dirs.
     workers_dir = os.path.join(os.path.realpath(ctx.project_dir), ".mutate4py", "workers")
     if os.path.exists(workers_dir):
         for root, dirs, files in os.walk(workers_dir):
@@ -662,7 +613,6 @@ def then_no_worker_root(m, params):
 def then_original_no_mutant(m, params):
     with open(ctx.src_path) as f:
         body = strip_manifest(f.read())
-    # Byte for byte: the body above the manifest footer is what it was before the run.
     assert body == ctx.expected_body, f"source body differs from the pre-run body:\n{body!r}\n!=\n{ctx.expected_body!r}"
 
 

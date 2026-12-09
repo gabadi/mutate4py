@@ -16,9 +16,6 @@ from mutate4py._manifest import (
 )
 
 
-# ── Helpers ────────────────────────────────────────────────────────────────────
-
-
 def _make_manifest(**overrides) -> dict:
     base = {
         "version": 1,
@@ -27,9 +24,6 @@ def _make_manifest(**overrides) -> dict:
     }
     base.update(overrides)
     return base
-
-
-# ── strip_manifest ────────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -60,9 +54,6 @@ def test_strip_leaves_trailing_single_newline():
     assert stripped == "x = 1\n"
 
 
-# ── embed_manifest ────────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_embed_appends_begin_end_markers():
     src = "x = 1\n"
@@ -81,7 +72,7 @@ def test_embed_json_line_starts_with_hash_space():
     begin_idx = lines.index("# mutate4py-manifest-begin")
     json_line = lines[begin_idx + 1]
     assert json_line.startswith("# ")
-    json.loads(json_line[2:])  # must parse
+    json.loads(json_line[2:])
 
 
 @pytest.mark.unit
@@ -91,7 +82,7 @@ def test_embed_json_is_compact_no_spaces():
     result = embed_manifest(src, m)
     lines = result.splitlines()
     begin_idx = lines.index("# mutate4py-manifest-begin")
-    json_line = lines[begin_idx + 1][2:]  # strip "# "
+    json_line = lines[begin_idx + 1][2:]
     assert '", "' not in json_line and '": "' not in json_line
 
 
@@ -110,9 +101,7 @@ def test_embed_strip_then_re_embed_is_idempotent_body():
     src = "def foo():\n    return 1\n"
     m = _make_manifest()
     first = embed_manifest(src, m)
-    # Re-embed: strip old footer first (embed does this)
     second = embed_manifest(first, m)
-    # Body above footer must be byte-identical
     begin_first = first.index("# mutate4py-manifest-begin")
     begin_second = second.index("# mutate4py-manifest-begin")
     assert first[:begin_first] == second[:begin_second]
@@ -125,9 +114,6 @@ def test_embed_exactly_one_begin_marker_after_re_embed():
     first = embed_manifest(src, m)
     second = embed_manifest(first, m)
     assert second.count("# mutate4py-manifest-begin") == 1
-
-
-# ── _find_manifest_block ──────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -159,9 +145,6 @@ def test_find_manifest_block_returns_between_markers():
     assert "payload" in block
 
 
-# ── _uncomment_line ───────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_uncomment_line_empty_returns_empty():
     assert _uncomment_line("") == ""
@@ -190,9 +173,6 @@ def test_uncomment_line_hash_no_space_strips_single_hash():
 @pytest.mark.unit
 def test_uncomment_line_non_comment_returns_stripped():
     assert _uncomment_line("  hello  ") == "hello"
-
-
-# ── extract_manifest ──────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -238,9 +218,6 @@ def test_extract_is_inverse_of_embed():
     assert result["version"] == m["version"]
     assert result["module_hash"] == m["module_hash"]
     assert result["functions"] == m["functions"]
-
-
-# ── build_manifest ────────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -391,7 +368,6 @@ def test_build_manifest_hash_stable_across_whitespace_reformat():
     src2 = "def foo():\n    return   1\n"
     m1 = build_manifest(src1)
     m2 = build_manifest(src2)
-    # ast.unparse renders a canonical form, so intra-expression spacing is lost
     assert m1["functions"][0]["hash"] == m2["functions"][0]["hash"]
 
 
@@ -469,9 +445,6 @@ def test_build_manifest_source_sha256_stable_for_identical_bytes():
     assert m1["source_sha256"] == m2["source_sha256"]
 
 
-# ── source_sha256 ─────────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_source_sha256_matches_hashlib_directly():
     src = "x = 1\n"
@@ -481,9 +454,6 @@ def test_source_sha256_matches_hashlib_directly():
 @pytest.mark.unit
 def test_source_sha256_differs_for_different_source():
     assert source_sha256("x = 1\n") != source_sha256("x = 2\n")
-
-
-# ── diff_manifests ────────────────────────────────────────────────────────────
 
 
 def _fn(id_: str, hash_: str) -> dict:
@@ -540,13 +510,8 @@ def test_diff_module_hash_not_in_changed_set():
     assert changed == set()
 
 
-# ── Mutant-killing gap tests ──────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_strip_source_with_double_trailing_newline_before_marker():
-    # mutant_5,_6: strip_manifest body = source[:idx].rstrip("\n") + "\n"
-    # With double newline before begin marker, result is still exactly one newline
     src = "x = 1\n\n"
     marker = "# mutate4py-manifest-begin\n# {}\n# mutate4py-manifest-end\n"
     embedded = src + marker
@@ -558,34 +523,29 @@ def test_strip_source_with_double_trailing_newline_before_marker():
 
 @pytest.mark.unit
 def test_embed_compact_json_no_space_after_colon():
-    # mutant_8,_10: json.dumps with separators=(",",":") means no space after colon or comma
     src = "x = 1\n"
     m = _make_manifest(functions=[{"id": "func/foo", "name": "foo", "line": 1, "end_line": 2, "hash": "abc"}])
     result = embed_manifest(src, m)
     lines = result.splitlines()
     begin_idx = lines.index("# mutate4py-manifest-begin")
-    json_line = lines[begin_idx + 1][2:]  # strip "# "
+    json_line = lines[begin_idx + 1][2:]
     assert ": " not in json_line, "No space after colon (compact separators)"
     assert ", " not in json_line, "No space after comma (compact separators)"
 
 
 @pytest.mark.unit
 def test_uncomment_line_hash_no_space_returns_payload():
-    # mutant_7: _uncomment_line("#hello") → stripped[1:].strip() = "hello"
     assert _uncomment_line("#hello") == "hello"
 
 
 @pytest.mark.unit
 def test_find_manifest_block_end_only_is_none():
-    # mutant_8: only end_of_record marker → begin_idx == -1 → None
     src = "x = 1\n# mutate4py-manifest-end\n"
     assert _find_manifest_block(src) is None
 
 
 @pytest.mark.unit
 def test_extract_functions_two_functions_ordered_by_line():
-    # mutmut _28: _extract_functions results.sort(key=lambda f: f["line"])
-    # Two functions: second defined first but at higher line number → sorted ascending
     src = "def foo():\n    return 1\n\ndef bar():\n    return 2\n"
     m = build_manifest(src)
     lines = [fn["line"] for fn in m["functions"]]
@@ -596,59 +556,44 @@ def test_extract_functions_two_functions_ordered_by_line():
 
 @pytest.mark.unit
 def test_strip_manifest_rstrip_only_newlines_not_spaces():
-    # mutant_9: rstrip(None) vs rstrip("\n")
-    # rstrip(None) strips ALL whitespace including spaces; rstrip("\n") only strips newlines
-    src = "x = 1   \n"  # trailing spaces before newline
+    src = "x = 1   \n"
     marker = "# mutate4py-manifest-begin\n# {}\n# mutate4py-manifest-end\n"
     embedded = src + marker
     stripped = strip_manifest(embedded)
-    # rstrip("\n") on "x = 1   \n" → "x = 1   " then + "\n" → "x = 1   \n"
-    # rstrip(None) on "x = 1   \n" → "x = 1" then + "\n" → "x = 1\n"
     assert stripped == "x = 1   \n", f"Expected spaces preserved, got {stripped!r}"
 
 
 @pytest.mark.unit
 def test_strip_manifest_rstrip_only_newlines_not_x_chars():
-    # mutant_11: rstrip("XX\nXX") strips X and \n chars; rstrip("\n") only strips \n
-    # If content ends with X before the marker, mutant would strip trailing X too
-    src = "varX\n"  # content ending with X
+    src = "varX\n"
     marker = "# mutate4py-manifest-begin\n# {}\n# mutate4py-manifest-end\n"
     embedded = src + marker
     stripped = strip_manifest(embedded)
-    # rstrip("\n") on "varX\n" → "varX" then + "\n" → "varX\n"
-    # rstrip("XX\nXX") on "varX\n" → strips X and \n → "var" then + "\n" → "var\n"
     assert stripped == "varX\n", f"Expected trailing X preserved, got {stripped!r}"
 
 
 @pytest.mark.unit
 def test_embed_manifest_rstrip_only_newlines_not_spaces():
-    # mutant_2: embed calls strip_manifest(source).rstrip("\n")
-    # rstrip(None) would strip spaces too, giving different body
-    src = "x = 1   \n"  # trailing spaces
+    src = "x = 1   \n"
     m = _make_manifest()
     result = embed_manifest(src, m)
     begin_idx = result.index("# mutate4py-manifest-begin")
     body = result[:begin_idx]
-    # rstrip("\n") on "x = 1   \n" → "x = 1   " then + "\n\n"
-    # rstrip(None) on "x = 1   \n" → "x = 1" then + "\n\n"
     assert "   " in body, f"Trailing spaces should be preserved in body: {body!r}"
 
 
 @pytest.mark.unit
 def test_embed_manifest_rstrip_only_newlines_not_x_chars():
-    # mutant_5: rstrip("XX\nXX") strips X and \n chars; rstrip("\n") only strips \n
-    src = "varX\n"  # content ending with X
+    src = "varX\n"
     m = _make_manifest()
     result = embed_manifest(src, m)
     begin_idx = result.index("# mutate4py-manifest-begin")
     body = result[:begin_idx]
-    # rstrip("\n") → "varX" + "\n\n"; rstrip("XX\nXX") → "var" + "\n\n"
     assert "varX" in body, f"Expected trailing X preserved in body: {body!r}"
 
 
 @pytest.mark.unit
 def test_find_manifest_block_rfind_vs_find_single_marker():
-    # mutant_3,6: find vs rfind — same result when only one begin/end marker
     src = "x = 1\n# mutate4py-manifest-begin\n# {}\n# mutate4py-manifest-end\n"
     block = _find_manifest_block(src)
     assert block is not None
@@ -657,31 +602,18 @@ def test_find_manifest_block_rfind_vs_find_single_marker():
 
 @pytest.mark.unit
 def test_find_manifest_block_end_idx_sentinel():
-    # mutant_13,14: end_idx == +1 or -2 vs == -1
-    # When end marker is absent, source.find() returns -1, not +1 or -2
-    # So the condition `end_idx == -1` must trigger, returning None
-    src = "x = 1\n# mutate4py-manifest-begin\n"  # no end marker
+    src = "x = 1\n# mutate4py-manifest-begin\n"
     assert _find_manifest_block(src) is None
 
 
 @pytest.mark.unit
-def test_find_manifest_block_begin_equals_end_returns_none():
-    # mutant_15: end_idx < begin_idx vs end_idx <= begin_idx
-    # This would only differ if begin and end marker are at the SAME position,
-    # which is impossible since they're different strings.
-    # But we can test the case where end is exactly at begin+0 by using a source
-    # where end marker is placed right at begin marker position (impossible).
-    # Instead test that end BEFORE begin returns None (covers the <= case too):
+def test_find_manifest_block_end_before_begin_returns_none_for_the_bare_pair():
     src = "# mutate4py-manifest-end\n# mutate4py-manifest-begin\n"
     assert _find_manifest_block(src) is None
 
 
 @pytest.mark.unit
 def test_extract_manifest_space_join_matters():
-    # mutant_9: " ".join(parts) vs "XX XX".join(parts)
-    # With a single-part manifest, join separator doesn't matter.
-    # With multiple uncommented lines (multi-part manifest), separator matters for JSON parsing.
-    # Build a manifest that has content spread across multiple comment lines:
     src = 'x = 1\n# mutate4py-manifest-begin\n# {"a": 1}\n# mutate4py-manifest-end\n'
     result, ok = extract_manifest(src)
     assert ok is True
@@ -690,10 +622,6 @@ def test_extract_manifest_space_join_matters():
 
 @pytest.mark.unit
 def test_extract_manifest_multiline_json_space_join():
-    # mutant_9: join separator matters when JSON is split across multiple comment lines.
-    # Build a manifest where the JSON object spans two comment lines:
-    # "# {\"version\":" on one line and "# 1}" on the next.
-    # " ".join gives '{"version": 1}' (valid); "XX XX".join gives '{"version":XX XX1}' (invalid).
     src = 'x = 1\n# mutate4py-manifest-begin\n# {"version":\n# 1}\n# mutate4py-manifest-end\n'
     result, ok = extract_manifest(src)
     assert ok is True
@@ -702,9 +630,6 @@ def test_extract_manifest_multiline_json_space_join():
 
 @pytest.mark.unit
 def test_strip_manifest_find_vs_rfind_double_begin():
-    # mutant_3: find vs rfind for strip_manifest
-    # With two begin markers, find returns the first (correct: strip from earliest marker).
-    # rfind returns the second, leaving the first marker in the body.
     src = (
         "x = 1\n"
         "# mutate4py-manifest-begin\n"
@@ -720,12 +645,6 @@ def test_strip_manifest_find_vs_rfind_double_begin():
 
 @pytest.mark.unit
 def test_find_manifest_block_find_vs_rfind_double_markers():
-    # mutant_3 (_find_manifest_block): find vs rfind for begin marker
-    # mutant_6 (_find_manifest_block): find vs rfind for end marker
-    # With two begin markers, find returns the first begin; rfind returns the second.
-    # With two end markers, find returns the first end; rfind returns the last.
-    # We want the canonical block (first begin to first end after it).
-    # Test: source with content before the final begin+end block — find should locate correct block.
     src = (
         "# mutate4py-manifest-begin\n"
         "# {}\n"
@@ -735,17 +654,12 @@ def test_find_manifest_block_find_vs_rfind_double_markers():
         "# mutate4py-manifest-end\n"
     )
     block = _find_manifest_block(src)
-    # find returns first begin, first end → block is the first one: # {}
     assert block is not None
     assert "{}" in block
 
 
 @pytest.mark.unit
 def test_find_manifest_block_rfind_end_includes_too_much():
-    # mutant_6: rfind for end marker returns the LAST end marker position.
-    # With two end markers, rfind would extend the block past the first end,
-    # including content between the two end markers.
-    # Verify: the block must NOT include content after the first end marker.
     src = (
         "# mutate4py-manifest-begin\n"
         '# {"a": 1}\n'
@@ -754,7 +668,5 @@ def test_find_manifest_block_rfind_end_includes_too_much():
         "# mutate4py-manifest-end\n"
     )
     block = _find_manifest_block(src)
-    # Correct (find for end): block = '\n# {"a": 1}\n' — does NOT contain ONLY_IN_SECOND_BLOCK
-    # Mutant (rfind for end): block extends to last end marker, includes ONLY_IN_SECOND_BLOCK
     assert block is not None
     assert "ONLY_IN_SECOND_BLOCK" not in block

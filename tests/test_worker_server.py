@@ -1,8 +1,4 @@
-"""Unit tests for _worker_server's startup argv decoding and for _serve's
-Django-worker-plugin arg injection (issue 05) — a fake Executor, no real
-subprocess/pytest. Companion to the real-process round trips in
-test_worker_protocol.py.
-"""
+"""Unit tests for _worker_server's startup argv decoding and _serve's Django-worker-plugin arg injection."""
 
 import dataclasses
 import io
@@ -12,9 +8,6 @@ from mutate4py._executor import ExecutorDescription
 import mutate4py._worker_server as worker_server_mod
 from mutate4py._worker_server import _serve, _worker_plugin_args, parse_worker_argv, worker_environ_updates
 import pytest
-
-
-# ── startup argv ──────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -58,9 +51,6 @@ def test_worker_environ_updates_exports_the_worker_id():
 @pytest.mark.unit
 def test_worker_environ_updates_is_empty_without_a_worker_id():
     assert worker_environ_updates(None) == {}
-
-
-# ── _serve ────────────────────────────────────────────────────────────────
 
 
 class _RecordingExecutor:
@@ -169,9 +159,6 @@ def test_serve_answers_a_describe_request_with_its_executors_description_and_run
         }
     }
     assert executor.calls == []
-
-
-# ── plugin args ───────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit

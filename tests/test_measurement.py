@@ -1,8 +1,4 @@
-"""`measure()` driven for real on the `measure_plain` fixture project.
-
-Each test copies the fixture into tmp_path and runs one Measurement session
-(about a second), so these are system tests: the orchestration runs in
-this interpreter, the session in a spawned one."""
+"""`measure()` driven for real on the `measure_plain` fixture project."""
 
 import shutil
 from pathlib import Path
@@ -21,7 +17,6 @@ from mutate4py._measurement import (
 
 FIXTURE = Path(__file__).parent / "fixtures" / "measure_plain"
 
-# calc.py's lines, by role.
 SCALE_LINE, ADD_DEF, ADD_BODY, SUB_BODY, UNUSED_BODY = 3, 6, 7, 11, 15
 
 

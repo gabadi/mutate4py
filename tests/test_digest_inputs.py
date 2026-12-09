@@ -1,8 +1,4 @@
-"""Unit tests for the digest inputs built from a session record (_digest_inputs.py).
-
-The `digest_project` fixture (tests/_digest_project.py) is a real directory tree;
-its record's support set comes from the plugin's own filter.
-"""
+"""Unit tests for the digest inputs built from a session record (_digest_inputs.py)."""
 
 import dataclasses
 import os

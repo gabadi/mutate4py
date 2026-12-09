@@ -1,8 +1,4 @@
-"""Unit tests for Manifest score keys and the survivor/unscored helpers.
-
-Functions are imported inside each test so that a helper which does not exist
-yet fails only the tests that use it.
-"""
+"""Unit tests for Manifest score keys and the survivor/unscored helpers."""
 
 import pytest
 
@@ -37,9 +33,6 @@ def _scored(source=SRC):
 
 def _fn(manifest, fid):
     return next(fn for fn in manifest["functions"] if fn["id"] == fid)
-
-
-# ── reconcile_manifest: keep, drop, override, changed ────────────────────────
 
 
 @pytest.mark.unit
@@ -248,9 +241,6 @@ def test_scored_fields_tolerates_null_lists():
     assert is_unscored(manifest) is False
 
 
-# ── functions_with_survivors / recorded_survivors ───────────────────────────
-
-
 @pytest.mark.unit
 def test_functions_with_survivors():
     from mutate4py._manifest import functions_with_survivors
@@ -282,9 +272,6 @@ def test_recorded_survivors_order():
         ("func/f", {"line": 2, "desc": "first"}),
         ("func/g", {"line": 6, "desc": "third"}),
     ]
-
-
-# ── is_unscored ─────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -320,8 +307,6 @@ def test_is_unscored_true_when_mixed():
 
     assert is_unscored(manifest) is True
 
-
-# ── functions_with_unmarked_acceptances (accepted survivor's marker gone) ────
 
 _MARKED_SRC = "def f(a, b):\n    return a > b  # mutate4py: equivalent same for all inputs\n"
 _F_ACCEPTED = [{"line": 2, "desc": "a > b -> a >= b", "reason": "same for all inputs"}]
@@ -427,9 +412,6 @@ def test_unmarked_acceptances_none_is_empty():
     current = build_manifest(_MARKED_SRC)
 
     assert functions_with_unmarked_acceptances(None, current, {}) == set()
-
-
-# ── tests_digest: carried with the score, replaced on rescore, adopted ──────
 
 
 def _with_digest(manifest, digests):
@@ -574,9 +556,6 @@ def test_tests_digest_round_trips_through_the_embedded_footer():
     assert "tests_digest" not in _fn(stored, "func/g")
 
 
-# ── functions_with_survivors: only while the entry has no tests_digest (#106) ─
-
-
 @pytest.mark.unit
 def test_functions_with_survivors_skips_an_entry_that_has_a_digest():
     from mutate4py._manifest import functions_with_survivors
@@ -594,9 +573,6 @@ def test_functions_with_survivors_names_only_the_entry_without_a_digest():
     _fn(manifest, "func/g").update(score=_F_SCORE, survivors=_F_SURVIVORS, accepted=[])
 
     assert functions_with_survivors(manifest) == {"func/g"}
-
-
-# ── functions_with_changed_digest: stored digest differs from this run's (#106) ─
 
 
 @pytest.mark.unit
@@ -632,9 +608,6 @@ def test_functions_with_changed_digest_none_is_empty():
     from mutate4py._digest_changes import functions_with_changed_digest
 
     assert functions_with_changed_digest(None, {"func/f": "new"}) == set()
-
-
-# ── recorded-survivor block: apart from this run's Survivors (#106) ───────────
 
 
 @pytest.mark.unit

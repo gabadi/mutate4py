@@ -1,9 +1,4 @@
-"""Orchestrator-side proxy for a Worker subprocess: implements
-the `Executor` protocol by spawning `_worker_server.py` once and holding its
-stdin/stdout pipes open for the Worker's whole run, dispatching one JSON
-line per Mutant rather than spawning a fresh process per Mutant. Worker
-process identity stays stable across dispatches.
-"""
+"""Orchestrator-side proxy for one persistent Worker subprocess, dispatched one JSON line per Mutant."""
 
 import dataclasses
 import json
@@ -30,7 +25,6 @@ __all__ = [
 
 _SHUTDOWN_GRACE_SECONDS = 10
 
-# mutate4py needs Python 3.11; a Worker venv below it cannot run the worker server.
 WORKER_PYTHON_FLOOR = (3, 11)
 
 
@@ -39,15 +33,12 @@ class WorkerProcessError(Exception):
 
 
 def worker_python(worker_root: str) -> str:
-    """The Worker's own provisioned interpreter. Everything that runs pytest
-    for this Worker runs under it, so the plugins it sees (and the kill
-    switches computed for them) are the Worker venv's, not the orchestrator's."""
+    """The Worker's own provisioned interpreter; everything that runs pytest for this Worker runs under it."""
     return os.path.join(os.path.abspath(worker_root), ".venv", "bin", "python")
 
 
 def check_worker_python(worker_root: str) -> None:
-    """Refuse a Worker venv whose interpreter cannot run mutate4py, naming both
-    versions, so the run fails before any Mutant is dispatched."""
+    """Refuse a Worker venv whose interpreter cannot run mutate4py, naming both versions."""
     try:
         probe = subprocess.run(
             [worker_python(worker_root), "-c", "import sys; print('%d.%d' % sys.version_info[:2])"],
@@ -66,8 +57,7 @@ def check_worker_python(worker_root: str) -> None:
 
 
 def check_worker_pytest(worker_root: str) -> None:
-    """Refuse a Worker venv that cannot import pytest: every Mutant would exit 1
-    and read as killed. ADR 0015: strict all-or-nothing, no silent degrade."""
+    """Refuse a Worker venv that cannot import pytest: every Mutant would exit 1 and read as killed."""
     python = worker_python(worker_root)
     try:
         probe = subprocess.run([python, "-c", "import pytest"], capture_output=True, cwd=worker_root)
@@ -82,17 +72,7 @@ def check_worker_pytest(worker_root: str) -> None:
 
 @dataclasses.dataclass(frozen=True)
 class ServerLaunch:
-    """How one Worker server starts, beyond the tree it serves and the file it guards.
-
-    `forking_requested` asks it to prime the forking executor; `worker_id` is the
-    Worker's identity (None for a fork server); `prime_args` are the run's own
-    `-p no:<name>` blocks the forking executor primes with; `python` is the
-    interpreter it runs under, None meaning the Worker venv's own (which must
-    import pytest, checked at prime). A fork server runs under the Project
-    environment's instead (`fork_server`). `ran_at_import` are the guarded
-    file's lines the Measurement saw run under the Empty context, which swap
-    mode refuses to swap.
-    """
+    """How one Worker server starts, beyond the tree it serves and the file it guards."""
 
     forking_requested: bool = True
     worker_id: str | None = None
@@ -106,13 +86,7 @@ def _launch_python(worker_root: str, launch: ServerLaunch) -> str:
 
 
 def worker_server_argv(*, worker_root: str, guarded_path: str, launch: ServerLaunch) -> list[str]:
-    """Argv that starts one `_worker_server` for this Worker.
-
-    Every element is a string because it crosses a process boundary as argv:
-    the forking request becomes "1"/"0", an absent worker_id becomes "",
-    which `_worker_server.main` reads back as None, and the ran-at-import lines
-    become one comma-joined slot. The prime args follow.
-    """
+    """Argv that starts one `_worker_server` for this Worker; every element is a string."""
     return [
         _launch_python(worker_root, launch),
         "-m",
@@ -163,9 +137,7 @@ def _decode_description(line: str, *, worker_root: str) -> ExecutorDescription:
 
 
 def _shutdown_process(proc: subprocess.Popen[str]) -> None:
-    """Close the Worker's stdin and wait for it to exit, killing it if it
-    outstays the grace period — a Worker that ignores its closed stdin must
-    never wedge the whole run."""
+    """Close the Worker's stdin and wait for it to exit, killing it after the grace period."""
     proc.stdin.close()
     try:
         proc.wait(timeout=_SHUTDOWN_GRACE_SECONDS)
@@ -175,9 +147,7 @@ def _shutdown_process(proc: subprocess.Popen[str]) -> None:
 
 
 def _worker_pythonpath(worker_root: str, source_root: str) -> str | None:
-    """The caller's PYTHONPATH for the Worker, or None when the caller set none. An entry
-    inside the project is rebased onto the Worker's copy, so the Worker imports its
-    mutated source and never the original one the caller points at."""
+    """The caller's PYTHONPATH for the Worker, with entries inside the project rebased onto its copy."""
     source_root = os.path.realpath(source_root)
     entries = []
     for entry in filter(None, os.environ.get("PYTHONPATH", "").split(os.pathsep)):
@@ -208,8 +178,6 @@ class WorkerProcessExecutor:
     def prime(self) -> None:
         if self.launch.python is None:
             check_worker_pytest(self._worker_root)
-        # The import root is not on PYTHONPATH: _workers links it as a `.pth` in the
-        # Worker venv, read after site-packages, so the Worker's own mutate4py wins.
         env = dict(os.environ)
         pythonpath = _worker_pythonpath(self._worker_root, self._source_root)
         if pythonpath is None:
@@ -232,7 +200,7 @@ class WorkerProcessExecutor:
             ) from e
         _decode_ready(self._proc.stdout.readline(), worker_root=self._worker_root)
 
-    def run(self, args: list[str], timeout: float, *, control: bool = False, fresh: bool = False) -> str:
+    def run(self, args: list[str], timeout: float, *, control: bool, fresh: bool = False) -> str:
         if self._proc is None:
             raise WorkerProcessError("prime() must succeed before run()")
         self._proc.stdin.write(encode_request(args, timeout, control=control, fresh=fresh))
@@ -262,7 +230,7 @@ class FreshInterpreterRuns:
     def prime(self) -> None:
         pass
 
-    def run(self, args: list[str], timeout: float, *, control: bool = False) -> str:
+    def run(self, args: list[str], timeout: float, *, control: bool) -> str:
         return self._worker.run(args, timeout, control=control, fresh=True)
 
     def describe(self) -> ExecutorDescription:
@@ -271,16 +239,14 @@ class FreshInterpreterRuns:
     def fresh_interpreter(self) -> "FreshInterpreterRuns":
         return self
 
+    def close(self) -> None:
+        pass
+
 
 def fork_server(
     *, cwd: str, guarded_path: str, prime_args: Sequence[str], ran_at_import: frozenset[int] = frozenset()
 ) -> WorkerProcessExecutor:
-    """The executor a serial forking run primes: one Worker server over the
-    project tree itself (no clone), under the Project environment this
-    process runs in. It primes the forking executor, so the orchestrator,
-    which has imported most of mutate4py and run the Measurement, never
-    forks a Mutant. A server that cannot fork answers with the subprocess
-    executor and says why."""
+    """The executor a serial forking run primes: one Worker server over the project tree, with no clone."""
     return WorkerProcessExecutor(
         worker_root=cwd,
         guarded_path=guarded_path,

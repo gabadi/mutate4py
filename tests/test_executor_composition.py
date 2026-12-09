@@ -1,9 +1,4 @@
-"""Seam (b), the Executor interface, for a serial forking run: the executor
-`select_executor` prepares is primed in a fork server, one Worker-server
-process over the project tree itself under the Project environment, so the
-orchestrator never forks a Mutant and its own imports never reach a child.
-Real fork server, real pytest, no fakes.
-"""
+"""The Executor select_executor prepares for a serial forking run, primed in a fork server."""
 
 import importlib.util
 import io
@@ -33,8 +28,6 @@ def _write_calc_project(root, body="    return a + b\n") -> str:
     return str(target)
 
 
-# This repo's own environment has tach installed, a fork-unsafe plugin: a run
-# that does not block it gets the subprocess executor (tested below).
 _ARGS = ["-p", "no:tach", "-q", "tests"]
 
 
@@ -63,9 +56,9 @@ def test_a_target_the_orchestrator_imported_still_forks_from_the_fork_server(tmp
 
     executor = _serial_executor(tmp_path, target)
     try:
-        assert executor.run(_ARGS, timeout=30.0) == "survived"
+        assert executor.run(_ARGS, timeout=30.0, control=False) == "survived"
         (tmp_path / "calc.py").write_text("def add(a, b):\n    return a - b\n")
-        assert executor.run(_ARGS, timeout=30.0) == "killed"
+        assert executor.run(_ARGS, timeout=30.0, control=False) == "killed"
         assert executor.describe() == ExecutorDescription(mode="forking", fresh_import=2, file_mode="fresh import")
     finally:
         _close(executor)
@@ -76,9 +69,9 @@ def test_a_hanging_mutant_times_out_and_the_fork_server_keeps_serving(tmp_path):
     target = _write_calc_project(tmp_path, body="    while True:\n        pass\n")
     executor = _serial_executor(tmp_path, target)
     try:
-        assert executor.run(_ARGS, timeout=1.0) == "timeout"
+        assert executor.run(_ARGS, timeout=1.0, control=False) == "timeout"
         (tmp_path / "calc.py").write_text("def add(a, b):\n    return a + b\n")
-        assert executor.run(_ARGS, timeout=30.0) == "survived"
+        assert executor.run(_ARGS, timeout=30.0, control=False) == "survived"
     finally:
         _close(executor)
 
@@ -90,14 +83,11 @@ def test_forking_and_subprocess_executors_classify_the_same_mutant_identically(t
     forking = _serial_executor(tmp_path, target)
     plain = _serial_executor(tmp_path, target, no_fork_reason="--no-fork")
     try:
-        assert [forking.run(_ARGS, 30.0), plain.run(_ARGS, 30.0)] == ["survived"] * 2
+        assert [forking.run(_ARGS, 30.0, control=False), plain.run(_ARGS, 30.0, control=False)] == ["survived"] * 2
         (tmp_path / "calc.py").write_text("def add(a, b):\n    return a - b\n")
-        assert [forking.run(_ARGS, 30.0), plain.run(_ARGS, 30.0)] == ["killed"] * 2
+        assert [forking.run(_ARGS, 30.0, control=False), plain.run(_ARGS, 30.0, control=False)] == ["killed"] * 2
     finally:
         _close(forking)
-
-
-# --- whole-run fallbacks still give the subprocess executor and say why ------
 
 
 @pytest.mark.system
@@ -136,12 +126,6 @@ def test_pytest_not_importable_in_the_fork_server_gives_the_subprocess_executor(
     finally:
         _close(executor)
 
-
-# --- swap mode: the self-imported fixture ----------------------------------
-#
-# The conftest imports the target, so prime loads it and every child of the
-# fork server holds the clean module: a body Site is swapped into the live
-# functions; anything a swap cannot express runs in a fresh interpreter.
 
 _SELF_IMPORTED = """\
 import functools
@@ -202,20 +186,15 @@ def test_capped():
     assert capped(12) == 10
 """
 
-# Body Sites a swap can express: one line each in a function body that did not run at import.
 _BODY_MUTANTS = [
     ("    return a + b\n", "    return a - b\n"),
     ("    return x * factor\n", "    return x / factor\n"),
     ("    return TABLE[n]\n", "    return TABLE[n - 1]\n"),
     ("    return min(x, LIMIT)\n", "    return max(x, LIMIT)\n"),
-    # In the decorator's wrapper, a closure made at import: the live `add` is that wrapper.
     ("        return fn(*args)\n", "        return fn(*args) + 1\n"),
-    # Survives: every test still passes.
     ("    return x * factor\n", "    return factor * x\n"),
 ]
 
-# Sites a swap cannot express: a decorator, a default argument, module-level code,
-# and a function whose body ran at import (`_build_table`, called to build TABLE).
 _FRESH_INTERPRETER_MUTANTS = [
     ("@traced\ndef add", "def add"),
     ("def scale(x, factor=2):", "def scale(x, factor=3):"),
@@ -223,7 +202,6 @@ _FRESH_INTERPRETER_MUTANTS = [
     ("    return {n: n * n for n in range(1, 4)}\n", "    return {n: n + n for n in range(1, 4)}\n"),
 ]
 
-# The body line of `_build_table`, which the Measurement saw run under the Empty context.
 _RAN_AT_IMPORT = frozenset({_SELF_IMPORTED.splitlines().index("    return {n: n * n for n in range(1, 4)}") + 1})
 
 
@@ -241,7 +219,7 @@ def _classify_each(executor, target, mutants) -> list[str]:
     for clean, mutated in mutants:
         assert clean in _SELF_IMPORTED
         open(target, "w").write(_SELF_IMPORTED.replace(clean, mutated, 1))
-        statuses.append(executor.run(_ARGS, timeout=30.0))
+        statuses.append(executor.run(_ARGS, timeout=30.0, control=False))
     open(target, "w").write(_SELF_IMPORTED)
     return statuses
 
@@ -274,8 +252,6 @@ def test_import_time_and_ran_at_import_sites_of_a_self_imported_target_run_in_a_
     try:
         fresh = _classify_each(forking, target, _FRESH_INTERPRETER_MUTANTS)
         assert fresh == _classify_each(plain, target, _FRESH_INTERPRETER_MUTANTS)
-        # Undecorated add still adds; scale(3) is 9; capped(12) is 11; a fresh TABLE maps 1 to 2.
-        # A swap would keep the clean TABLE and let the last one survive.
         assert fresh == ["survived", "killed", "killed", "killed"]
         assert forking.describe().render() == "forking (fresh import 0, swap 0, fresh interpreter 4)"
     finally:
@@ -288,9 +264,9 @@ def test_a_hanging_swapped_mutant_times_out_and_the_fork_server_keeps_serving(tm
     executor = _serial_executor(tmp_path, target)
     try:
         open(target, "w").write(_SELF_IMPORTED.replace("    return a + b\n", "    while True:\n        pass\n"))
-        assert executor.run(_ARGS, timeout=2.0) == "timeout"
+        assert executor.run(_ARGS, timeout=2.0, control=False) == "timeout"
         open(target, "w").write(_SELF_IMPORTED)
-        assert executor.run(_ARGS, timeout=30.0) == "survived"
+        assert executor.run(_ARGS, timeout=30.0, control=False) == "survived"
         assert executor.describe().swap == 2
     finally:
         _close(executor)
@@ -304,16 +280,15 @@ def test_a_hanging_mutant_in_a_fresh_interpreter_times_out_and_the_fork_server_k
     executor = _serial_executor(tmp_path, target)
     try:
         (tmp_path / "calc.py").write_text("def add(a, b):\n    while True:\n        pass\n")
-        assert executor.run(_ARGS, timeout=2.0) == "timeout"
+        assert executor.run(_ARGS, timeout=2.0, control=False) == "timeout"
         (tmp_path / "calc.py").write_text("def add(a, b):\n    return a + b\n")
-        assert executor.run(_ARGS, timeout=30.0) == "survived"
+        assert executor.run(_ARGS, timeout=30.0, control=False) == "survived"
     finally:
         _close(executor)
 
 
 _SRC_PACKAGE = os.path.join(os.path.dirname(__file__), "..", "src", "mutate4py")
 
-# Asserts the harness's own pytest runner reports a failing session as a failure.
 _HARNESS_TEST = """\
 import pytest
 
@@ -328,8 +303,7 @@ _EXIT_STATUS_LINE = "        return int(pytest_module.main(args, plugins=list(pl
 
 
 def _write_harness_project(root) -> str:
-    """A project holding its own copy of mutate4py, so the fork server, started in
-    it, runs that copy: the guarded file is one of the fork server's own modules."""
+    """Writes a project holding its own copy of mutate4py, so the fork server runs that copy."""
     shutil.copytree(_SRC_PACKAGE, root / "mutate4py", ignore=shutil.ignore_patterns("__pycache__", "*.manifest.json"))
     (root / "conftest.py").write_text("")
     (root / "tests").mkdir()
@@ -345,14 +319,12 @@ def test_a_target_that_is_a_fork_server_module_runs_each_mutant_in_a_fresh_inter
     assert _EXIT_STATUS_LINE in clean
     executor = _serial_executor(tmp_path, target)
     try:
-        assert executor.run(_ARGS, timeout=60.0) == "survived"
-        # Swapped into the child's own harness, this Mutant would report every
-        # pytest session as a pass, its own included: a false Survivor.
+        assert executor.run(_ARGS, timeout=60.0, control=False) == "survived"
         mutant = clean.replace(
             _EXIT_STATUS_LINE, "        return 0 * int(pytest_module.main(args, plugins=list(plugins)))\n"
         )
         open(target, "w").write(mutant)
-        assert executor.run(_ARGS, timeout=60.0) == "killed"
+        assert executor.run(_ARGS, timeout=60.0, control=False) == "killed"
         assert executor.describe().render() == "forking (fresh import 0, swap 0, fresh interpreter 2)"
     finally:
         _close(executor)
@@ -407,12 +379,11 @@ def _write_per_function_project(root, n: int) -> str:
     return src
 
 
-def _run_serial(root, src: str, monkeypatch, pytest_args=tuple(_ARGS)) -> tuple[int, str]:
+def _run_serial_without_bytecode_cache(root, src: str, monkeypatch, pytest_args=tuple(_ARGS)) -> tuple[int, str]:
     """run_mutations over calc.py, serially, each Site narrowed to its own test."""
     src_path = str(root / "calc.py")
     sites = discover_sites(src)
     contexts = {f"tests/test_calc.py::test_f{i}": [s.line] for i, s in enumerate(sites, 1)}
-    # A same-length Mutant written in the second the clean file compiled could load the stale .pyc.
     monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
     buf = io.StringIO()
     with redirect_stdout(buf):
@@ -433,7 +404,7 @@ def _run_serial(root, src: str, monkeypatch, pytest_args=tuple(_ARGS)) -> tuple[
 @pytest.mark.system
 def test_a_serial_run_narrows_each_mutant_and_forks_every_one_from_the_fork_server(tmp_path, monkeypatch):
     src = _write_per_function_project(tmp_path, 3)
-    rc, output = _run_serial(tmp_path, src, monkeypatch)
+    rc, output = _run_serial_without_bytecode_cache(tmp_path, src, monkeypatch)
     assert rc == 0, output
     assert "Test selection: narrowed 3, static 0" in output
     assert "Executor: forking (fresh import 3, swap 0, fresh interpreter 0)" in output
@@ -483,5 +454,4 @@ def test_a_measured_run_swaps_body_sites_and_scores_as_a_no_fork_run(tmp_path, m
     plain_rc, plain = _measured_run(plain_root, forking_requested=False)
 
     assert (rc, _report_counts(forked)) == (plain_rc, _report_counts(plain)), forked + plain
-    # add and scale are swapped; both Sites in _build_table, whose body ran at import, are not.
     assert "Executor: forking (fresh import 0, swap 2, fresh interpreter 2)" in forked

@@ -1,10 +1,4 @@
-"""Issue #101: the selection flags --since-last-run and --lines are removed.
-A default run already re-scores only the functions whose code changed (spec #89,
-the one Measurement), and a function is re-scored by editing it or by
---mutate-all. Each removed flag is refused at the CLI with exit 2 and a message
-naming it, the same refusal #99 and #100 give the coverage and test-context
-flags, and it is hidden from --help. The seam is `main()` with argv: the refusal
-and the help text are observed from outside the module that implements them."""
+"""--since-last-run and --lines are refused at the CLI with exit 2 and hidden from --help."""
 
 import sys
 
@@ -15,8 +9,7 @@ import mutate4py.__main__ as m
 
 @pytest.fixture(autouse=True)
 def no_measurement(monkeypatch, tmp_path):
-    """Every test here runs in tmp_path and runs no Measurement: a run from the
-    repo's cwd would run the repo's own suite in a nested session."""
+    """Every test here runs in tmp_path: from the repo's cwd it would recurse into this suite."""
     monkeypatch.chdir(tmp_path)
 
     def must_not_measure(**kwargs):

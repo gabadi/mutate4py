@@ -1,11 +1,4 @@
-"""Reading and writing dict-shaped JSON sidecar files.
-
-The Manifest keeps its state in a JSON file sitting beside the source file it
-describes (`<source>.py.manifest.json`, see `_manifest_storage.py`). This module
-is the file format alone and knows no schema, which is why it sits in
-`primitives`, where the Manifest layers reach it for free (see tach.toml's
-header).
-"""
+"""The JSON sidecar file format, schema-free: serialise, parse, read and write dict-shaped files."""
 
 import json
 import os
@@ -29,12 +22,7 @@ def parse_json_text(text: str) -> tuple[dict | None, bool]:
 
 
 def read_json_sidecar(path: str) -> tuple[dict | None, bool]:
-    """Read and parse path as a JSON sidecar file.
-
-    Missing file, parse failure, or valid-but-non-dict JSON => (None, False),
-    never an error: a sidecar is a cache of something derivable, so an
-    unusable one is a reason to redo the work, not to fail.
-    """
+    """Read path as a JSON sidecar: a missing, unparseable or non-dict file reads as (None, False)."""
     if not os.path.isfile(path):
         return None, False
     with open(path) as f:

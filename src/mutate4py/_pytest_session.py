@@ -1,10 +1,4 @@
-"""What a pytest run reads, located the way pytest locates it: collection roots, where the inifile
-search starts, and the directories whose conftest it loads.
-
-`_tests_fingerprint` hashes these inputs, and `_plugin_neutralisation` reads the conftests among them to
-see which plugins a run names. Both sit in `domain`, which may not import a sibling without a declared
-dependency, so the shared reading lives here in `primitives` (see tach.toml). Stdlib and `primitives` only.
-"""
+"""What a pytest run reads, located the way pytest locates it: collection roots, search starts and conftests."""
 
 import os
 import re
@@ -16,8 +10,6 @@ from mutate4py._py_tree import walkable_dirs
 
 __all__ = ["collection_roots", "conftest_chain", "pytest_start", "run_conftests"]
 
-# A flag that carries everything it needs: a bare switch, a value attached with `=`, or a value attached directly.
-# A flag outside this set and outside VALUE_OPTIONS may consume the next token, so the walk widens instead.
 _SELF_CONTAINED_FLAG = re.compile(r"-[vqsxl]+|--(lf|ff|pdb|trace|strict-markers|no-header)|--[\w-]+=.+|-[a-zA-Z].+")
 
 
@@ -32,35 +24,21 @@ def _is_classified_flag(token: str) -> bool:
 
 
 def collection_roots(cwd: str, tokens: list[str]) -> list[str]:
-    """Positional arguments, else configured testpaths, else the rootdir (here `cwd`).
-
-    A flag this reader cannot classify may take the next token as its value, so the
-    positional reading would be wrong. The walk then widens to the whole rootdir.
-    """
+    """Positional arguments, else configured testpaths, else `cwd`; `cwd` when a flag is unclassified."""
     if not all(_is_classified_flag(token) for token in flag_tokens(tokens)):
         return [cwd]
     return positional_roots(cwd, tokens) or configured_testpaths(cwd) or [cwd]
 
 
 def pytest_start(cwd: str, tokens: list[str]) -> str:
-    """Where pytest starts its inifile search: the common ancestor of the existing positional paths, else `cwd`.
-
-    `determine_setup` (findpaths.py:313) takes `get_common_ancestor` of the argument directories (:205-228,
-    :231-250), which is the invocation directory when no argument names an existing path.
-    """
+    """Where pytest starts its inifile search: the common ancestor of the existing positional paths, else `cwd`."""
     paths = [path for path in positional_roots(cwd, tokens) if os.path.exists(path)]
     directories = [path if os.path.isdir(path) else os.path.dirname(path) for path in paths]
     return os.path.commonpath(directories) if directories else cwd
 
 
 def conftest_chain(root: str, bounds: list[str] | None) -> list[str]:
-    """The directories above `root`, nearest first, whose conftest pytest loads.
-
-    pytest skips a directory only when it is strictly above `confcutdir` (`_is_in_confcutdir`,
-    config/__init__.py:682, :703-704). A bound at or below `root` therefore leaves no ancestor. A bound
-    beside the chain skips only the ancestors it shares with the chain that are strictly above it. With
-    several bounds, a directory is kept when any keeps it.
-    """
+    """The directories above `root`, nearest first, whose conftest pytest loads given the `bounds`."""
     directories = ancestors(os.path.dirname(os.path.abspath(root)))
     if not bounds:
         return directories
@@ -78,10 +56,7 @@ def _conftests_beneath(root: str) -> list[str]:
 
 
 def run_conftests(cwd: str, tokens: list[str], bounds: list[str] | None) -> list[str]:
-    """Every conftest.py the run may load: those above each collection root up to `bounds`, and those beneath it.
-
-    More than pytest loads, never fewer: a directory below a root is read whether or not collection reaches it.
-    """
+    """Every conftest.py the run may load: those above each collection root up to `bounds`, and those beneath it."""
     found: list[str] = []
     for root in collection_roots(cwd, tokens):
         found.extend(os.path.join(directory, "conftest.py") for directory in conftest_chain(root, bounds))

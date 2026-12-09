@@ -1,12 +1,4 @@
-"""Pure helpers for the parallel-workers acceptance steps.
-
-A scenario observes where the project's tests really run: a probe line at the top of
-every test appends the working directory, whether the worker tree exists, and whether
-the original source holds a Mutant. The Measurement runs every test once, in the
-original directory, before any worker exists: those are the first `tests` records;
-the rest are mutated runs.
-Unit tests: tests/test_parallel_workers_helpers.py.
-"""
+"""Pure helpers for the parallel-workers acceptance steps."""
 
 import os
 import re

@@ -1,15 +1,4 @@
-"""`just mutate` shows what a run decided and keeps this repo's Manifests in their sidecars (#110).
-
-Found verifying spec 89's AC-2 and AC-2b with the literal `just mutate <file>`:
-- src/ stores every Manifest as a sidecar, so a run without `--manifest-file` ignores the
-  sidecar (scoring the whole file as if it had no Manifest) and embeds a second Manifest
-  in the source;
-- a skipped run (no Measurement) prints no `Mutation Report`, so the recipe's filter
-  printed nothing, hiding the skipped line and the recorded Survivors behind exit 3.
-
-Seams: the justfile's own parse (`just --dump`), and the recipe's report filter run as
-bash over the lines mutate4py prints.
-"""
+"""`just mutate` prints the Mutation Report and keeps this repo's Manifests in their sidecars."""
 
 import json
 import re

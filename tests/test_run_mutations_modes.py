@@ -1,11 +1,4 @@
-"""Unit tests for run_mutations under alternate execution modes (F4 run loop).
-
-Split out of test_runner.py by testing concern (issue #38 gate 16): warning
-threshold handling, F6 serial-vs-parallel worker dispatch, and
-test-selection end-to-end behavior are all "run_mutations under a different
-execution mode or config" — a coherent concern distinct from the core serial
-system tests that stayed in test_runner.py.
-"""
+"""Unit tests for run_mutations under alternate execution modes: threshold, workers and selection."""
 
 import os
 import sys
@@ -22,9 +15,7 @@ from mutate4py._runner import RunMutationsRequest, run_mutations
 
 
 def _measured(src_path: str, source: str, reached_by: str = ""):
-    """The run's Measurement: every Site's line is reached by `reached_by`, a test
-    node id (the Site is narrowed), or by the Empty context "" (import-time only,
-    so the Site is static)."""
+    """A Measurement that reaches every Site by a test node id or by the Empty context."""
     lines = [s.line for s in discover_sites(source)]
     return measurement_for(os.path.abspath(src_path), {reached_by: lines}, wall=0.01)
 
@@ -33,9 +24,6 @@ def _write_test_calc(tmp_path) -> None:
     """The file the injected node ids name. The run's digest reads it, so it must exist."""
     (tmp_path / "tests").mkdir(exist_ok=True)
     (tmp_path / "tests" / "test_calc.py").write_text("def test_f():\n    assert True\n")
-
-
-# ── run_mutations: warning threshold ───────────────────────
 
 
 @pytest.mark.system
@@ -59,16 +47,13 @@ def test_run_mutations_warning_threshold_exceeded(tmp_path):
                 measurement=_measured(src_path, src),
                 pytest_args=pytest_args,
                 timeout_factor=10,
-                warning_threshold=0,  # any sites exceed this
+                warning_threshold=0,
                 cwd=str(tmp_path),
             )
         )
     output = buf.getvalue()
     assert rc == 3
     assert "Warning:" in output
-
-
-# ── F6 parallel workers — serial/parallel switch ──────────────────────────────
 
 
 def _make_multi_site_source(n_funcs: int) -> str:
@@ -113,9 +98,7 @@ def _run_with_capture(tmp_path, src_path, src, *, max_workers, pytest_args=None)
 
 
 def _stub_provision_with_interpreter(monkeypatch):
-    """Stand in for `uv venv` + `uv sync`: the Worker's <root>/.venv links to this
-    test's venv, so its interpreter starts and imports pytest. Provisioning itself
-    is not under test here; test_workers.py covers it."""
+    """Stands in for provisioning: the Worker's .venv links to this test's venv."""
     import mutate4py._workers as workers_mod
 
     def provision(root, required):
@@ -127,8 +110,7 @@ def _stub_provision_with_interpreter(monkeypatch):
 
 @pytest.fixture(scope="module")
 def static_serial_run(tmp_path_factory, nested_pytest_env_for_module):
-    """The one serial run of three static Sites (default max_workers) that the report
-    tests read: its return code and its stdout."""
+    """The one serial run of three static Sites, which the report tests read."""
     import io
     from contextlib import redirect_stdout
 
@@ -140,9 +122,7 @@ def static_serial_run(tmp_path_factory, nested_pytest_env_for_module):
 
 @pytest.fixture(scope="module")
 def parallel_three_site_run(tmp_path_factory, nested_pytest_env_for_module):
-    """The one parallel run of three Sites (max_workers=3, provisioning stubbed to this
-    test's venv) that the parallel-path tests read: its return code, its stdout, the
-    run's cwd and the target path."""
+    """The one parallel run of three Sites, which the parallel-path tests read."""
     tmp_path = tmp_path_factory.mktemp("parallel")
     src = _make_multi_site_source(3)
     src_path = str(tmp_path / "calc.py")
@@ -330,12 +310,8 @@ def test_parallel_path_original_file_restored(parallel_three_site_run):
     assert "mutate4py-manifest-begin" in final
 
 
-# ── test selection: the report line, from the Measurement ────────────────────
-
-
 def _run_selected(tmp_path, reached_by):
-    """Run three Sites through the real executor, the Measurement saying every one
-    is reached by `reached_by`: a node id narrows them, "" leaves them static."""
+    """Runs three Sites through the real executor, narrowed by a node id or left static."""
     src = _make_multi_site_source(3)
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:
@@ -358,8 +334,6 @@ def _run_selected(tmp_path, reached_by):
 
 @pytest.mark.system
 def test_report_counts_narrowed_selections(tmp_path, capsys):
-    # The node id must exist: this run uses the real executor, and a node id pytest
-    # can't find is the exit-4 usage-error abort issue #55 added, not a narrowed count.
     rc, _, _ = _run_selected(tmp_path, "tests/test_always_passes.py::test_ok")
     assert rc == 3
     assert "Test selection: narrowed 3, static 0" in capsys.readouterr().out
@@ -382,9 +356,6 @@ def test_test_selection_line_sits_after_uncovered_in_the_report(static_serial_ru
     assert report[5].startswith("Test selection: ")
 
 
-# ── injected executor: all three levers compose without a real fork/subprocess ─
-
-
 class _FakeExecutor:
     def __init__(self, status="killed"):
         self._status = status
@@ -401,19 +372,18 @@ class _FakeExecutor:
     def describe(self):
         return ExecutorDescription(mode="subprocess", reason="--no-fork")
 
+    def fresh_interpreter(self):
+        return self
+
+    def close(self):
+        pass
+
 
 @pytest.mark.unit
 def test_injected_executor_receives_narrowed_dispatch_and_is_never_primed(tmp_path, monkeypatch):
-    """RunMutationsRequest.executor bypasses executor preparation entirely: the
-    injected fake stands in for both the forking and subprocess paths, so this
-    proves per-site narrowed dispatch reaches run() without spawning any real
-    subprocess or fork(), and confirms run_mutations never (re-)primes a
-    caller-supplied executor."""
+    """RunMutationsRequest.executor is used as given: narrowed dispatch reaches run(), never primed."""
     import mutate4py._runner as runner_mod
 
-    # Dispatch-shape assertion below is exact; plugin neutralisation (issue 06)
-    # is orthogonal and depends on what's importable in whoever runs this, so
-    # it's pinned off here rather than made environment-dependent.
     monkeypatch.setattr(runner_mod, "neutralising_args", lambda *_, **__: [])
     _write_test_calc(tmp_path)
 
@@ -442,11 +412,9 @@ def test_injected_executor_receives_narrowed_dispatch_and_is_never_primed(tmp_pa
 
 @pytest.mark.unit
 def test_injected_executor_receives_static_dispatch(tmp_path, monkeypatch):
-    """A 'static' classification runs the full pytest_args, unnarrowed — same
-    injected-executor isolation as the narrowed case above."""
+    """A 'static' classification runs the full pytest_args, unnarrowed."""
     import mutate4py._runner as runner_mod
 
-    # See the matching note in the narrowed-dispatch test above.
     monkeypatch.setattr(runner_mod, "neutralising_args", lambda *_, **__: [])
 
     fake_executor = _FakeExecutor()
@@ -473,8 +441,7 @@ def test_injected_executor_receives_static_dispatch(tmp_path, monkeypatch):
 
 @pytest.mark.unit
 def test_a_dispatch_error_message_is_logged_and_the_run_returns_1(tmp_path, monkeypatch, caplog):
-    """An engine that fails before tallying (ExecutionOutcome.error_msg) prints
-    no report: the run logs the message and exits 1."""
+    """An ExecutionOutcome with error_msg prints no report: the run logs it and exits 1."""
     import logging
 
     import mutate4py._runner as runner_mod
@@ -506,16 +473,9 @@ def test_a_dispatch_error_message_is_logged_and_the_run_returns_1(tmp_path, monk
     assert "mutation worker failed: boom" in caplog.text
 
 
-# ── plugin neutralisation reaches every Mutant dispatch (issue 06) ───────────
-
-
 @pytest.mark.unit
 def test_neutralising_args_reach_every_mutant_dispatch(tmp_path, monkeypatch):
-    """The extra pytest args _select_and_prepare computes from
-    neutralising_args() must actually reach ctx.pytest_args, and from there
-    every Mutant's dispatch — not just get computed and discarded. Stubbed to
-    a fake flag rather than relying on which plugins happen to be importable
-    in whoever runs this."""
+    """The neutralising_args() extra args reach every Mutant's dispatch via ctx.pytest_args."""
     import mutate4py._runner as runner_mod
 
     asked_with = []
@@ -551,8 +511,7 @@ def test_neutralising_args_reach_every_mutant_dispatch(tmp_path, monkeypatch):
 
 @pytest.mark.unit
 def test_narrowing_and_parallel_workers_compose_in_one_run(tmp_path, monkeypatch, capsys):
-    """Narrowing from the Measurement and max_workers >= 2 both take effect in the
-    same run — no forced-serial fallback (issue 04b deleted that clamp)."""
+    """Narrowing and max_workers >= 2 take effect in the same run, with no forced-serial fallback."""
     import mutate4py._workers as workers_mod
 
     monkeypatch.setattr(workers_mod, "_provision_worker", lambda root, required: None)
@@ -587,13 +546,8 @@ def test_narrowing_and_parallel_workers_compose_in_one_run(tmp_path, monkeypatch
             assert "worker-" in line, f"Expected worker token, forced serial: {line}"
 
 
-# ── no tests collected / usage error (issue #55) ────
-
-
 def _run_with_abort_status(tmp_path, status):
-    """Run a single-site mutation with an injected executor forced to return
-    an abort status — reachable from a bare --pytest-args filter that deselects
-    every mutant."""
+    """A single-site run whose injected executor aborts, as a filter deselecting every mutant does."""
     fake_executor = _FakeExecutor(status=status)
     src = _make_multi_site_source(1)
     src_path = str(tmp_path / "calc.py")

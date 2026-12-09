@@ -1,10 +1,4 @@
-"""Unit tests for mutate4py._target_resolution (issue #38 gate 05).
-
-Assert on returned values and raised errors, not process exit and captured
-stdout — this module never calls sys.exit or print (that's the CLI
-adapter's job; see tests/test_main.py for adapter-level coverage of
-verbose reporting and exit codes).
-"""
+"""Unit tests for mutate4py._target_resolution, asserting on returned values and raised errors."""
 
 import os
 
@@ -33,9 +27,6 @@ def _make_pkg_tree(tmp_path) -> str:
     return str(d)
 
 
-# ── error types ────────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_pattern_no_match_error_carries_message_and_exit_code():
     exc = PatternNoMatchError("*.py")
@@ -55,9 +46,6 @@ def test_no_files_to_process_error_carries_message_and_exit_code():
     exc = NoFilesToProcessError()
     assert str(exc) == "no Python files to process."
     assert exc.exit_code == 2
-
-
-# ── _collect_py_files: kept/excluded bucketing ──────────────────────────────
 
 
 @pytest.mark.unit
@@ -85,13 +73,9 @@ def test_collect_py_files_ignores_non_py_files(tmp_path):
     assert result.excluded == []
 
 
-# ── multi-root union (issue #22): _collect_py_files also accepts a file root ──
-
-
 @pytest.mark.unit
 def test_collect_py_files_root_may_be_a_single_py_file(tmp_path):
-    """Issue #22 item 15's union formula calls _collect_py_files uniformly over
-    every resolved root, whether the root is a directory or a single file."""
+    """_collect_py_files takes a single-file root as well as a directory root."""
     p = tmp_path / "mod.py"
     p.write_text("x = 1\n")
     assert _collect_py_files(str(p)) == WalkResult(kept=[str(p)], excluded=[])
@@ -111,15 +95,6 @@ def test_collect_py_files_file_root_non_py_is_neither_kept_nor_excluded(tmp_path
     assert _collect_py_files(str(p)) == WalkResult(kept=[], excluded=[])
 
 
-# ── _collect_py_files: prune_dirs (issue #22 phase B review #3) ────────────────
-#
-# [tool.uv.workspace].exclude names real directories, not glob patterns.
-# prune_dirs matches them by path identity (realpath), not by re-encoding
-# the literal path as a glob string — a directory literally named
-# "some*dir" must not accidentally swallow a sibling "someXXXdir" the way
-# a synthesized f"{d}/**" glob pattern would.
-
-
 @pytest.mark.unit
 def test_collect_py_files_prune_dirs_skips_the_whole_subtree(tmp_path):
     d = tmp_path / "pkg"
@@ -132,9 +107,19 @@ def test_collect_py_files_prune_dirs_skips_the_whole_subtree(tmp_path):
 
 
 @pytest.mark.unit
+def test_collect_py_files_prune_dirs_are_not_listed_as_excluded(tmp_path):
+    d = tmp_path / "pkg"
+    vendor = d / "vendor"
+    vendor.mkdir(parents=True)
+    (d / "a.py").write_text("x = 1\n")
+    (vendor / "b.py").write_text("x = 2\n")
+    result = _collect_py_files(str(d), prune_dirs=[str(vendor)])
+    assert result.excluded == []
+
+
+@pytest.mark.unit
 def test_collect_py_files_prune_dirs_does_not_use_glob_matching(tmp_path):
-    """A pruned directory containing a glob metacharacter must not affect
-    an unrelated sibling whose name happens to match it as a pattern."""
+    """A pruned directory with a glob metacharacter must not affect a sibling that matches it as a pattern."""
     d = tmp_path / "pkg"
     starred = d / "some*dir"
     sibling = d / "someXXXdir"
@@ -154,9 +139,6 @@ def test_collect_py_files_prune_dirs_defaults_to_no_pruning(tmp_path):
     assert _collect_py_files(str(d)).kept == [str(d / "a.py")]
 
 
-# ── --exclude: collector filtering, one walk producing kept + excluded ─────────
-
-
 @pytest.mark.unit
 def test_collect_py_files_exclude_matches_nested_path(tmp_path):
     d = _make_pkg_tree(tmp_path)
@@ -171,7 +153,6 @@ def test_collect_py_files_exclude_matches_nested_path(tmp_path):
 def test_collect_py_files_exclude_patterns_union_not_intersect(tmp_path):
     d = _make_pkg_tree(tmp_path)
     result = _collect_py_files(d, ["**/__init__.py", "**/sub/*.py"])
-    # union: both patterns drop files, and a file matching only one is still dropped
     assert result.kept == [os.path.join(d, "mod.py")]
 
 
@@ -195,9 +176,7 @@ def test_collect_py_files_exclude_still_skips_pycache(tmp_path):
 
 @pytest.mark.unit
 def test_collect_py_files_single_walk_produces_kept_and_excluded_together(tmp_path):
-    """The old implementation walked the tree a second time (without
-    --exclude or prune_dirs applied) to discover what the first walk had
-    dropped. One call now returns both lists from a single walk."""
+    """One walk returns the kept and the excluded files together, not a second walk."""
     d = _make_pkg_tree(tmp_path)
     result = _collect_py_files(d, ["**/sub/deep.py"])
     assert set(result.kept) | set(result.excluded) == {
@@ -216,8 +195,7 @@ def test_is_excluded_is_case_sensitive():
 
 @pytest.mark.unit
 def test_is_excluded_single_star_does_not_cross_a_slash():
-    """New dialect (issue #22 item 5): '*' matches one segment; '**/' is
-    required to match at arbitrary depth, unlike the old fnmatch behavior."""
+    """'*' matches one path segment; '**/' is needed to match at arbitrary depth."""
     assert not _is_excluded("a/b/tests/mod.py", ["*/tests/*"])
     assert _is_excluded("a/b/tests/mod.py", ["**/tests/*"])
 
@@ -227,9 +205,6 @@ def test_is_target_py_file_requires_a_py_suffix():
     assert _is_target_py_file("pkg/mod.py", ())
     assert not _is_target_py_file("pkg/README.md", ())
     assert not _is_target_py_file("pkg/mod.py", ["*/mod.py"])
-
-
-# ── multi-root positionals (issue #22): _expand_roots ──────────────────────────
 
 
 @pytest.mark.unit
@@ -267,8 +242,7 @@ def test_expand_roots_glob_pattern_expands_to_matches(tmp_path):
 
 @pytest.mark.unit
 def test_expand_roots_glob_pattern_keeps_directories_and_py_only(tmp_path):
-    """Issue #22 item 6: a directory and .py files matched by a pattern
-    survive; a non-.py file matched by the same pattern is dropped silently."""
+    """A pattern keeps the directories and .py files it matches and drops other files silently."""
     d = tmp_path / "pkg"
     sub = d / "sub"
     sub.mkdir(parents=True)
@@ -303,9 +277,6 @@ def test_expand_roots_preserves_argument_order(tmp_path):
     first.write_text("x = 1\n")
     second.write_text("x = 2\n")
     assert _expand_roots([str(second), str(first)]) == [str(second), str(first)]
-
-
-# ── multi-root positionals (issue #22): dedup by realpath ──────────────────────
 
 
 @pytest.mark.unit

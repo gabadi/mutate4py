@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "module_hash": "97a2e4432c2d8be6c1e9c7d0dc984df4a9a3c776cb703167c8b5ef558e3c7c3a",
-  "source_sha256": "c887e035d1aa09bcc6046e0596dac831740901930c45a49abba9e0993edd6040",
+  "module_hash": "cf64b2b6f2428cbb05588dc6b21a01e6ad97bbeed9c8dbf0dd8a2ac0cb182a87",
+  "source_sha256": "01fe96348f401ec005ab6e811b5c9b5253b0641323834eaf31bc783d5c2540ec",
   "functions": [
     {
       "id": "class/SubprocessExecutor",
       "name": "SubprocessExecutor",
-      "line": 21,
-      "end_line": 46,
+      "line": 13,
+      "end_line": 41,
       "hash": "77f9d46c018db734364d3543389c8b17cc0ce766e35490eb69e16b60b89c77ef",
       "score": {
         "killed": 0,
@@ -16,13 +16,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
     },
     {
       "id": "func/SubprocessExecutor.__init__",
       "name": "__init__",
-      "line": 22,
-      "end_line": 25,
+      "line": 14,
+      "end_line": 17,
       "hash": "423875ff1852a658716d39ee3780ccabc0e48e2538a8121d370b3c6b60141957",
       "score": {
         "killed": 0,
@@ -31,13 +31,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
     },
     {
       "id": "func/SubprocessExecutor.prime",
       "name": "prime",
-      "line": 27,
-      "end_line": 28,
+      "line": 19,
+      "end_line": 20,
       "hash": "bcb854db40f6cbb816c5355e11c30391c297eda67586e644f1349efcdf3f8a01",
       "score": {
         "killed": 0,
@@ -46,13 +46,28 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+    },
+    {
+      "id": "func/SubprocessExecutor.close",
+      "name": "close",
+      "line": 22,
+      "end_line": 23,
+      "hash": "e0cb9293344578a3793691954d586f9007344c62ac4d0c268acded88bee85983",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
     },
     {
       "id": "func/SubprocessExecutor.describe",
       "name": "describe",
-      "line": 30,
-      "end_line": 31,
+      "line": 25,
+      "end_line": 26,
       "hash": "b25e38956a2752d3d64e5fc045dcd906fe48557cf1335306bd5031a5bc6ebf93",
       "score": {
         "killed": 0,
@@ -61,13 +76,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
     },
     {
       "id": "func/SubprocessExecutor.fresh_interpreter",
       "name": "fresh_interpreter",
-      "line": 33,
-      "end_line": 34,
+      "line": 28,
+      "end_line": 29,
       "hash": "e6febf19db251d77cc709a61ae757f5c989547646766b64357cb2a6fddd30574",
       "score": {
         "killed": 0,
@@ -76,29 +91,22 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
     },
     {
       "id": "func/SubprocessExecutor.run",
       "name": "run",
-      "line": 36,
-      "end_line": 46,
-      "hash": "e740280857c5ef9870e87e554028be932b76fa4a34db9a41d497ffe7cd2ec1fc",
+      "line": 31,
+      "end_line": 41,
+      "hash": "0dbc1b69cdb9acbb3971fd14c72615a04443f8126c3d3390f9e5c81d2b24b87c",
       "score": {
         "killed": 0,
-        "survived": 1,
+        "survived": 0,
         "uncovered": 0
       },
       "survivors": [],
-      "accepted": [
-        {
-          "line": 41,
-          "desc": "False -> True",
-          "reason": "this executor counts nothing, so it never reads the flag"
-        }
-      ],
-      "tests_digest": "1b69e67505301586f4a66be5b402081392e8edffd14c9725173aa52a3e47ebaf"
+      "accepted": [],
+      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
     }
-  ],
-  "tests_fingerprint": "cbf5e43b095b8d37a686182df6e665c038f959cfad322098fafde582c58f5ead"
+  ]
 }

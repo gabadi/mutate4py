@@ -1,17 +1,4 @@
-"""Parallel worker engine (--max-workers >= 2, sites >= 2).
-
-Each Worker is an isolated tree copy of the working directory with its own
-uv venv (ADR 0015), and owns exactly one primed Executor — forking when
-eligible, subprocess otherwise — chosen by that Worker's own subprocess
-(`_worker_server.py`) at startup and held for the Worker's whole run. A
-Mutant is dispatched over `_worker_protocol`'s request/response pipe; the
-cost this design exists to avoid is a fresh `pytest` process per Mutant.
-
-Per-site test-context narrowing (`_test_dispatch.plan_mutant`) is planned by
-the orchestrator, once per Site, before dispatch; each Worker runs the plan it
-is handed. Narrowing composes with parallel Workers exactly as it does with the
-serial loop — neither path may special-case the other.
-"""
+"""Parallel worker engine (--max-workers >= 2, sites >= 2): one primed Executor per Worker tree copy."""
 
 import dataclasses
 import os
@@ -24,6 +11,7 @@ from typing import Callable
 from mutate4py._discovery import Site, apply_mutant
 from mutate4py._executor import Executor, MutantTiming
 from mutate4py._plugin_neutralisation import disabled_plugin_args
+from mutate4py._selection_outcome import SelectionSource
 from mutate4py._state_folder import ensure_state_folder
 from mutate4py._worker_results import (
     ParallelRunResult,
@@ -46,7 +34,6 @@ from mutate4py._test_dispatch import (
 from mutate4py._worker_lifecycle import (
     ParallelRunError,
     WorkerFailureError,
-    _close_worker_executor,
     _describe_worker_executor,
     _prime_worker_executor,
 )
@@ -63,8 +50,7 @@ __all__ = ["ParallelRunError", "ParallelRunRequest", "ParallelRunResult", "Worke
 
 @dataclasses.dataclass
 class SiteAssignment:
-    """One (site, worker) pairing, the MutantPlan built for that Site, and its
-    position in the overall progress count."""
+    """One (site, worker) pairing with its MutantPlan and its position in the overall progress count."""
 
     worker_idx: int
     site: Site
@@ -77,8 +63,7 @@ class SiteAssignment:
 
 @dataclasses.dataclass
 class WorkerRunSettings:
-    """Shared across every mutant run within one parallel dispatch. Holds no
-    selection or timeout input: each SiteAssignment already carries its plan."""
+    """Shared across every mutant run within one parallel dispatch; each SiteAssignment carries its plan."""
 
     clean_source: str
     on_result: Callable
@@ -97,31 +82,25 @@ class ParallelRunRequest:
     timeout_policy: TimeoutPolicy
     max_workers: int
     on_result: Callable
-    selection_source: object = None
+    selection_source: SelectionSource | None = None
     abs_source_path: str = ""
     forking_requested: bool = True
     positionals: tuple[str, ...] = ()
-    ran_at_import: frozenset[int] = frozenset()  # the guarded file's, for swap mode
+    ran_at_import: frozenset[int] = frozenset()
     confirmation: SurvivorConfirmation | None = None
-    # Test-injection seam: when set, every Worker shares this one
-    # Executor instead of provisioning a real WorkerProcessExecutor — makes
-    # narrowed/static dispatch, per-Worker Site assignment, and
-    # primed-once-serves-many assertable without forking or spawning anything.
-    executor: Executor | None = None
+    injected_executor: Executor | None = None
 
 
 @dataclasses.dataclass
 class _WorkerDispatchPlan:
-    """Everything one call to _dispatch_worker_groups needs, bundled to keep
-    that call under ruff's positional-argument ceiling."""
+    """Everything one call to _dispatch_worker_groups needs."""
 
     by_worker: dict[int, list[tuple[int, Site, int]]]
     worker_roots: list[str]
     executors: list[Executor]
     source_rel: str
     total: int
-    # plans[site_idx - 1] is the MutantPlan for that Site; site_idx counts from 1.
-    plans: list[MutantPlan]
+    plans: dict[int, MutantPlan]
     settings: WorkerRunSettings
     n_workers: int
 
@@ -147,16 +126,7 @@ def _provision_worker_executors(
     injected_executor: Executor | None,
     source_root: str,
 ) -> list[Executor]:
-    """One Executor per worker root: the shared injected fake when supplied
-    (tests), a real per-Worker subprocess proxy otherwise.
-
-    Each real proxy gets a distinct worker_id ("gw1", "gw2", ...) so
-    pytest-django gives every Worker its own test database instead of
-    colliding. Numbered from 1, matching `worker_roots`' own
-    "worker-1", "worker-2", ... naming (`_provision_workers`) and the CLI
-    progress line's `worker-{worker_idx}` — not pytest-xdist's 0-based "gw0"
-    convention, which would leave the two identifiers for one Worker off by
-    one and defeat the point of a human-readable suffix on disk."""
+    """One Executor per worker root: the shared injected fake when supplied, else a real Worker proxy."""
     if injected_executor is not None:
         return [injected_executor for _ in worker_roots]
     return [
@@ -171,8 +141,7 @@ def _provision_worker_executors(
 
 
 def _run_one_site(assignment: SiteAssignment, executor: Executor, settings: WorkerRunSettings) -> dict:
-    """Mutate the worker copy, dispatch this site's MutantPlan to executor.run(),
-    restore, call on_result, return the result dict."""
+    """Mutate the worker copy, run this site's MutantPlan on the executor, restore, and return the result."""
     plan = assignment.plan
     with open(assignment.worker_file_path) as f:
         original_source = f.read()
@@ -188,9 +157,8 @@ def _run_one_site(assignment: SiteAssignment, executor: Executor, settings: Work
 
     try:
         started = time.monotonic()
-        status = executor.run(plan.args, plan.timeout)
+        status = executor.run(plan.args, plan.timeout, control=False)
         seconds = time.monotonic() - started
-        # Raises before a tally: a Mutant pytest never exercised must not count as `killed` (issue #55).
         target = ControlTarget(assignment.worker_file_path, settings.clean_source, executor, settings.abs_source_path)
         status = settings.controls.settle(status, plan, assignment.site, target)
     except WorkerProcessError as e:
@@ -224,7 +192,6 @@ def _provision_workers(run_root: str, n_workers: int, real_cwd: str) -> list[str
         worker_root = os.path.join(run_root, f"worker-{k}")
         _copy_tree(real_cwd, worker_root)
         _provision_worker(worker_root, required)
-        # The mutate4py package dir: the Worker's only route to mutate4py (no orchestrator site-packages).
         try:
             _link_import_root(worker_root, os.path.dirname(os.path.abspath(__file__)))
         except (OSError, subprocess.CalledProcessError) as e:
@@ -250,11 +217,7 @@ def _confirm_worker_survivors(
 
 
 def _dispatch_worker_groups(plan: _WorkerDispatchPlan) -> list[WorkerGroupOutcome]:
-    """Prime each Worker's executor once, describe it, run its whole assignment
-    sequentially (same file path), confirm its Survivors when the plan asks, then
-    close it — the executor is alive from priming to the end of that Worker's
-    share of the run. Workers dispatch across plan.n_workers threads. Returns,
-    ordered by Worker index, the outcome of each Worker that ran Mutants."""
+    """Run each Worker's assignments on its own primed executor across threads, ordered by Worker index."""
     short_fail = os.environ.get("_MUTATE4PY_TEST_WORKER_SHORT_RESULT") == "1"
 
     def _run_worker_group(worker_idx: int, assignments: list[tuple[int, Site, int]]) -> WorkerGroupOutcome:
@@ -273,7 +236,7 @@ def _dispatch_worker_groups(plan: _WorkerDispatchPlan) -> list[WorkerGroupOutcom
                         total=plan.total,
                         worker_root=worker_root,
                         worker_file_path=worker_file_path,
-                        plan=plan.plans[site_idx - 1],
+                        plan=plan.plans[site_idx],
                     ),
                     executor,
                     plan.settings,
@@ -288,7 +251,7 @@ def _dispatch_worker_groups(plan: _WorkerDispatchPlan) -> list[WorkerGroupOutcom
                     worker_results, executor, worker_file_path, plan.settings
                 )
         finally:
-            _close_worker_executor(executor)
+            executor.close()
         return outcome
 
     outcomes: dict[int, WorkerGroupOutcome] = {}
@@ -338,28 +301,14 @@ def _collected_results(groups: list[WorkerGroupOutcome], expected: int) -> list[
 
 
 def run_parallel(request: ParallelRunRequest) -> ParallelRunResult:
-    """Run sites in parallel across max_workers isolated Workers, each owning
-    exactly one primed Executor for the whole run.
-
-    on_result(result_dict) is called from worker threads as each site finishes —
-    callers use this to print progress lines in arrival order.
-
-    Returns a ParallelRunResult: counts and survivors sorted by stable site index,
-    selection_counts (None unless a selection source is in play), the Mutants'
-    timing, and the combined description of the Workers that ran Mutants.
-    Raises WorkerFailureError on write/restore/dispatch failure.
-    Raises ParallelRunError if collected results != selected site count.
-    A NoTestsCollectedError (case 4) propagates uncaught.
-    """
+    """Run the selected sites across isolated Workers, each owning one primed Executor for the whole run."""
     real_cwd, source_rel = _locate_source(request)
     selected_sites = request.selected_sites
     n_workers = min(request.max_workers, len(selected_sites))
     run_root = os.path.join(ensure_state_folder(real_cwd), "workers", f"run-{os.getpid()}-{time.monotonic_ns()}")
 
     try:
-        # Planned before any Worker is provisioned, so a selection disagreement
-        # aborts the run before a single Mutant is dispatched.
-        plans = plan_sites(selected_sites, _plan_inputs(request))
+        plans = dict(enumerate(plan_sites(selected_sites, _plan_inputs(request)), start=1))
         worker_roots = _provision_workers(run_root, n_workers, real_cwd)
         by_worker = _assign_sites_to_workers(selected_sites, n_workers)
         executors = _provision_worker_executors(
@@ -370,7 +319,7 @@ def run_parallel(request: ParallelRunRequest) -> ParallelRunResult:
                 prime_args=tuple(disabled_plugin_args(request.pytest_args)),
                 ran_at_import=request.ran_at_import,
             ),
-            injected_executor=request.executor,
+            injected_executor=request.injected_executor,
             source_root=real_cwd,
         )
         groups = _dispatch_worker_groups(

@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""Persistent runner adapter for gherkin-mutator.
-
-Reads newline-delimited JSON jobs from stdin; for each job runs the generated
-acceptance entrypoint against the mutated feature JSON; writes JSON responses
-to stdout.
-
-Protocol (from APS mutator-spec.md):
-  input:  {"id": "m1", "feature_json": "<path>", "generated_dir": "<dir>",
-            "work_dir": "<dir>", "timeout": "30s"}
-  output: {"id": "m1", "outcome": "test_failure|test_success|infrastructure_error",
-            "output": "<text>", "error": "", "duration": <nanoseconds>}
-"""
+"""Persistent runner adapter for gherkin-mutator."""
 
 import json
 import os
@@ -23,10 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 
 def _default_timeout_s() -> float:
-    # The gherkin-mutator never sends a per-job timeout, so this default governs
-    # every mutation. A single full entrypoint run takes ~20s uncontended; under
-    # the mutator's concurrent workers (and batched features) it runs much longer,
-    # so keep this well above that. Override with RUNNER_TIMEOUT (seconds).
     return float(os.environ.get("RUNNER_TIMEOUT", "300"))
 
 
@@ -107,16 +92,7 @@ def _run_job(job: dict) -> dict:
 
 
 def _stem_from_feature_json(feature_json: str, generated_dir: str = "") -> str:
-    """Derive acceptance entrypoint stem from the mutated feature JSON path.
-
-    Mutator places the JSON at: <work_dir>/mutations/<id>/feature.json
-    The generated dir holds: <feature_stem>_acceptance.py
-
-    Strategy:
-    1. Read feature_path from the JSON IR (present in parsed IR, absent in mutated JSONs).
-    2. Read the feature name from the mutated JSON and match it against APS metadata
-       entries to find the canonical feature_path → stem.
-    """
+    """Derive acceptance entrypoint stem from the mutated feature JSON path."""
     feature_name = None
     try:
         with open(feature_json) as f:
@@ -129,7 +105,6 @@ def _stem_from_feature_json(feature_json: str, generated_dir: str = "") -> str:
     except Exception:
         pass
 
-    # Mutated JSON has no feature_path — match by feature name against metadata.
     if generated_dir:
         metadata_dir = os.path.join(generated_dir, "metadata")
         if os.path.isdir(metadata_dir):
@@ -143,7 +118,6 @@ def _stem_from_feature_json(feature_json: str, generated_dir: str = "") -> str:
                     stem = os.path.basename(fp).replace(".feature", "")
                     if not stem:
                         continue
-                    # Match if feature name appears in the parsed IR for this stem.
                     ir_path = meta.get("ir_path", "")
                     if feature_name and ir_path and os.path.isfile(ir_path):
                         with open(ir_path) as f:

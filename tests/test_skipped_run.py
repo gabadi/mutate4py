@@ -1,8 +1,4 @@
-"""Unit tests for the report of a run that skips its Measurement (design 89 §5b).
-
-The skipped run prints the skipped Measurement line, the Survivors its stored Manifests record, and
-the Time line, and exits as a scored run would for those Survivors. It prints no Mutation Report.
-"""
+"""Unit tests for the report of a run that skips its Measurement."""
 
 import os
 

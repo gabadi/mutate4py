@@ -1,8 +1,4 @@
-"""Report formatting for the run loop: line-returning formatters plus the two
-scan-path report builders. The run loop (`_runner.py`) logs these lines at
-its own edge; nothing here logs except `_on_parallel_result`, which is
-itself just a formatting call wrapped for use as a worker-thread callback.
-"""
+"""Report formatting for the run loop: line-returning formatters and the two scan-path report builders."""
 
 import dataclasses
 import logging
@@ -93,36 +89,26 @@ def _on_parallel_result(result: dict) -> None:
     _logger.info(_parallel_progress_line(result))
 
 
-# Overhead at or above this share of the Baseline's own duration means a
-# Mutant spends more of its run on fixed cost than on the tests it exists to
-# run — the threshold, not the measured value, is what tests pin.
 _OVERHEAD_HINT_RATIO = 0.5
 
 
 @dataclasses.dataclass(frozen=True)
 class OverheadInfo:
-    """Per-Mutant overhead paired with the Baseline duration it was measured
-    alongside — bundled into one param so _mutation_report_lines stays at
-    the project's 5-argument cap."""
+    """Per-Mutant overhead with the Baseline duration it was measured alongside, bundled as one parameter."""
 
     overhead_duration: float
     baseline_duration: float
 
 
 def overhead_info(overhead_duration: float | None, baseline_duration: float | None) -> OverheadInfo | None:
-    """Pair a run's Per-Mutant overhead with its Baseline, or None when the run
-    reports no overhead of its own — a run handed a Measurement leaves the
-    overhead line to its batch, which prints it once for every file.
-    """
+    """Pair a run's Per-Mutant overhead with its Baseline, or None when the run reports none of its own."""
     if overhead_duration is None:
         return None
     return OverheadInfo(overhead_duration, baseline_duration)
 
 
 def _overhead_report_lines(overhead_duration: float, baseline_duration: float) -> list[str]:
-    """The per-Mutant overhead line, plus a plugin-audit hint once overhead
-    reaches _OVERHEAD_HINT_RATIO of the Baseline it was measured alongside.
-    """
+    """The per-Mutant overhead line, plus a plugin-audit hint when overhead is high against the Baseline."""
     lines = [f"Per-Mutant overhead: {overhead_duration:.2f}s"]
     if baseline_duration > 0 and overhead_duration / baseline_duration >= _OVERHEAD_HINT_RATIO:
         lines.append(
@@ -133,11 +119,7 @@ def _overhead_report_lines(overhead_duration: float, baseline_duration: float) -
 
 
 def measurement_lines(measurement: Measurement) -> list[str]:
-    """The Measurement line, plus the coverage.py core note when the core is the slow pytrace one.
-
-    Opens with a blank line so the Survivors block above it ends there: the
-    Measurement's wall time varies run to run and is not part of that block.
-    """
+    """The Measurement line, plus the coverage.py core note when the core is the slow pytrace one."""
     lines = ["", f"Measurement: {measurement.wall:.2f}s, {measurement.tests} tests, core {measurement.core}"]
     if measurement.note is not None:
         lines.append(measurement.note)
@@ -145,8 +127,7 @@ def measurement_lines(measurement: Measurement) -> list[str]:
 
 
 def batch_summary_lines(measurement: Measurement, timing: MutantTiming, wall: float) -> list[str]:
-    """A directory run's closing lines: the Measurement and Per-Mutant overhead, then the Time line
-    summed over every file and the run's total wall time (Measurement included), printed once."""
+    """A directory run's closing lines: the Measurement, the Per-Mutant overhead, the Time line and the Wall line."""
     return [
         *measurement_lines(measurement),
         *_overhead_report_lines(measurement.per_mutant_overhead, measurement.wall),
@@ -248,10 +229,7 @@ def _closing_block_lines(path: str, unaccepted: list[Site], accepted: list[tuple
 
 
 def _recorded_block_lines(recorded: list[tuple[str, dict]]) -> list[str]:
-    """The survivors a skipped function kept from the Manifest, apart from this run's Survivors (#106).
-
-    Each entry is (function id, {"line", "desc"}). Empty when none.
-    """
+    """The survivors a skipped function kept from the Manifest, apart from this run's Survivors."""
     if not recorded:
         return []
     lines = ["", "Recorded survivors (function unchanged, not re-run):"]
@@ -273,16 +251,7 @@ def _workers_header_lines(max_workers: int, *, use_parallel: bool, n_selected: i
 
 
 def _scan_manifest_state(path: str, source: str, *, manifest_file: bool) -> tuple[list[Site], int, bool]:
-    """Sites discovered on the manifest-stripped source, plus changed-site count
-    and manifest-exists.
-
-    changed_fn_ids (from the same per-function diff the real run selects with)
-    only ever contains named-function ids, so a site outside any function
-    never matches it — with no special case, a module-level-only file would
-    report Changed=0 even on an untracked first scan. Since "no manifest" means
-    nothing has a prior baseline to diff against, every site counts as changed
-    in that case; once a manifest exists, changed_fn_ids drives the real diff.
-    """
+    """Sites on the manifest-stripped source, with the changed-site count and whether a manifest exists."""
     loc = ManifestLocation(path=path, manifest_file=manifest_file)
     diff = _compute_manifest_diff(source, loc)
     sites = discover_sites(diff.clean_source)

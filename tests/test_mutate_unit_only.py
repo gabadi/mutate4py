@@ -1,13 +1,4 @@
-"""`just mutate` scores with unit tests only, and no test-context db (#98).
-
-The scored loop reads neither LCOV nor the test-context db: the Measurement is
-the Coverage gate and the narrowing source (#95, #96). The `mutate` recipe
-passes no coverage or test-context flag and selects tests with
-MUTATE_PYTEST_ARGS. The checks that a removed recipe or file stays removed were
-deleted along with those removals.
-
-Seams: the justfile's own parse (`just --dump`) and the CI workflow text.
-"""
+"""`just mutate` scores with unit tests only, and no test-context db."""
 
 import json
 import re
@@ -20,8 +11,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CI_YML = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 
-# Flags that tickets 10-12 (#99-#101) remove from mutate4py. Nothing in the
-# justfile may pass one to mutate4py after this ticket.
 REMOVED_MUTATE4PY_FLAGS = (
     "--lcov",
     "--cov-cmd",

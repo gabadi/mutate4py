@@ -7,18 +7,7 @@ from mutate4py._discovery import Site
 
 @dataclasses.dataclass(frozen=True)
 class ScoredRun:
-    """A run's Sites, coverage, selection and survivors, as the Manifest score block needs them.
-
-    full_selection is True only for a full-file run (no differential narrowing).
-    Apart from a changed function (hash changed, tests digest changed or Unscored), only such a run may
-    score a function with no covered Site: a narrowed run never tested it, so the function's recorded
-    score must stay as it was.
-
-    recorded_survivors holds the (function id, line, desc) survivors the Manifest recorded before this run.
-    changed_fn_ids holds the functions the run re-scores: a run scores one even when no
-    covered Site reaches it. A changed function's stored score is stale, and an Unscored one has none, so
-    leaving it unscored would cost a second run before the skip returns.
-    """
+    """A run's Sites, coverage, selection and survivors, as the Manifest score block needs them."""
 
     all_sites: list[Site]
     covered_lines: set[int]
@@ -38,14 +27,7 @@ class ScoredRun:
         return [(s, self.markers[s.line]) for s in self.survivors if s.line in self.markers]
 
     def function_scores(self, function_ids: list[str]) -> dict[str, dict]:
-        """Score block per named function id.
-
-        A function is skipped when any of its covered Sites was not selected: it was only
-        partly tested, so its old score is not replaced. A function with no covered Site is
-        skipped too, unless the run is a full-file run. A narrowed run also skips a function whose recorded
-        survivor has an uncovered Site. Module-level Sites (function_id "")
-        are never looked up, because function_ids holds only named ids.
-        """
+        """Score block per named function id, leaving out the functions this run may not rescore."""
         selected = set(self.selected_sites)
         scores = {}
         for fid in function_ids:
@@ -74,17 +56,13 @@ class ScoredRun:
         }
 
     def _skipped(self, fid: str, covered: list[Site], selected: set[Site]) -> bool:
-        """Partly selected functions are skipped; so is one with no covered Site, unless the run is
-        a full-file run or the function is changed (its hash moved, or it is Unscored)."""
+        """Whether `fid` is skipped: partly selected, or uncovered unless the run is full-file or `fid` changed."""
         if not covered:
             return not (self.full_selection or fid in self.changed_fn_ids)
         return not all(s in selected for s in covered)
 
     def _lost_recorded_survivor(self, fid: str) -> bool:
-        """A narrowed run skips a function whose recorded survivor has an uncovered Site.
-
-        The Site matches the survivor on (line, desc). A full-file run retests every Site, so it never skips here.
-        """
+        """A narrowed run skips a function whose recorded survivor has an uncovered Site."""
         if self.full_selection:
             return False
         return any(

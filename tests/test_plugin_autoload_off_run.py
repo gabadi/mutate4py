@@ -1,14 +1,4 @@
-"""A scored run whose child pytest does or does not load pytest-cov (#127).
-
-`--no-cov` is a pytest usage error unless pytest-cov is loaded in the pytest that receives it, and a
-pytest-cov that is loaded but not told `--no-cov` pauses the Measurement's collector, which scores every
-Mutant Uncovered with exit 0. So mutate4py drops the switch only when the child provably does not load
-the plugin, and keeps it whenever a source it reads names the plugin.
-
-Each test drives the real CLI in a throwaway project. The environment is built from the helpers the
-other nested-pytest tests use (acceptance/steps/nested_pytest_helpers.py), with PYTEST_ADDOPTS cleared
-so that the only thing that can load pytest-cov is what the test names.
-"""
+"""A scored run keeps `--no-cov` unless its child pytest provably does not load pytest-cov."""
 
 import os
 import subprocess
@@ -20,7 +10,6 @@ from acceptance.steps.nested_pytest_helpers import ADDOPTS, AUTOLOAD_SWITCH, nes
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
-# Every relational mutant of `a > b` is killed by these assertions, so the scored run has no Survivor.
 _SRC = "def f(a, b):\n    return a > b\n"
 _TESTS = "from calc import f\n\n\ndef test_f():\n    assert f(2, 1)\n    assert not f(1, 2)\n    assert not f(1, 1)\n"
 

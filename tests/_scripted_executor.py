@@ -1,13 +1,10 @@
-"""A test Executor that answers each run from a script, shared by the serial loop's tests (test_execution.py)
-and the Worker's (test_workers.py)."""
+"""A test Executor that answers each run from a script, shared by the serial loop and Worker tests."""
 
 from mutate4py._executor import ExecutorDescription
 
 
 class ScriptedExecutor:
-    """Answers each run with the next scripted status and records, for each run, its argv and timeout, whether
-    it was a Control run, and the text of the guarded file at the moment the run starts: what a Mutant or a
-    Control run would have seen."""
+    """Answers each run with the next scripted status and records its argv, timeout, flag and file text."""
 
     def __init__(self, path, statuses):
         self._path = path

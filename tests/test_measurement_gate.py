@@ -1,12 +1,4 @@
-"""The Measurement is the Coverage gate on a run given no coverage flag.
-
-A run with none of --cov-cmd, --lcov or --reuse-coverage takes its covered
-lines from the Measurement, Empty context included, instead of from a coverage
-file. The tests that inject a Measurement build it from in-memory coverage data
-(see `_measurement_helpers`); the tests that measure for real run pytest on a
-small project under the run's cwd. Report text is asserted through caplog,
-because the run's report blocks go through logging.
-"""
+"""The Measurement is the Coverage gate on a run given no coverage flag."""
 
 import argparse
 import io
@@ -25,11 +17,8 @@ from mutate4py._measurement import measurement_from
 from mutate4py._runner import RunMutationsRequest, run_mutations
 from mutate4py._test_dispatch import NO_TESTS_HINT
 
-# One mutation site, on line 2.
 SRC = "def f(a, b):\n    return a > b\n"
 
-# Records every test node id the session starts, once each, to the file named by
-# $MUTATE4PY_FIXTURE_RAN, so a test can count how many sessions ran the suite.
 FIXTURE_CONFTEST = """\
 import os
 
@@ -41,8 +30,7 @@ def pytest_runtest_logstart(nodeid, location):
 
 
 class _FakeExecutor:
-    """Stands in for the forking and subprocess executors: records every
-    Mutant dispatched and reports each one killed."""
+    """Stands in for the forking and subprocess executors, reporting every dispatched Mutant killed."""
 
     def __init__(self) -> None:
         self.calls: list[list[str]] = []
@@ -58,6 +46,9 @@ class _FakeExecutor:
     def describe(self) -> ExecutorDescription:
         return ExecutorDescription(mode="subprocess", reason="--no-fork")
 
+    def fresh_interpreter(self):
+        return self
+
 
 def _write_source(tmp_path) -> str:
     src_path = str(tmp_path / "calc.py")
@@ -67,8 +58,7 @@ def _write_source(tmp_path) -> str:
 
 
 def _measured_test(tmp_path, src_path: str):
-    """A Measurement in which one test reached line 2. The test file is on disk, as a collected file
-    is: the run's digest of the function reads it (#105)."""
+    """A Measurement in which one test reaches line 2, with its test file on disk."""
     test_file = tmp_path / "tests" / "test_calc.py"
     test_file.parent.mkdir(exist_ok=True)
     test_file.write_text("def test_gt():\n    assert True\n")
@@ -216,17 +206,12 @@ class _SurvivingExecutor(_FakeExecutor):
 
 @pytest.mark.system
 def test_the_measurement_line_is_set_apart_from_the_survivors_block(tmp_path, caplog, monkeypatch):
-    """A reader of the Survivors block stops at the first blank line, so the
-    Measurement line, whose wall time varies run to run, must not follow it directly."""
-    import mutate4py._execution as execution_mod
+    """The Measurement line is set apart from the Survivors block by a blank line."""
 
     caplog.set_level(logging.INFO)
     src_path = _write_source(tmp_path)
     measurement = _measured_test(tmp_path, src_path)
     monkeypatch.setattr("mutate4py._runner.measure_in_scratch", lambda **kwargs: measurement)
-    # The Survivor is confirmed with the full set in a fresh interpreter; this tmp project has no tests,
-    # so the confirmation executor is stubbed to let the Survivor stand.
-    monkeypatch.setattr(execution_mod, "SubprocessExecutor", lambda cwd, guarded_path: _SurvivingExecutor())
 
     rc, _ = _run_without_coverage_flags(tmp_path, src_path, None, _SurvivingExecutor())
 

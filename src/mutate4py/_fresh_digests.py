@@ -1,8 +1,4 @@
-"""The fresh tests digest of every function in a measured source file (#105).
-
-A scored run records these on the Manifest's function entries. The Measurement
-supplies the reach; the rule for what a digest covers is in _tests_digest.
-"""
+"""Fresh tests digest of every function in a measured source file, keyed by function id."""
 
 import os
 

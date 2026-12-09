@@ -9,9 +9,6 @@ from mutate4py._site_selection import (
 import pytest
 
 
-# ── _sites_in_run_scope ───────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_a_full_run_has_every_site_in_scope():
     sites = [_make_site(0, 1, "func/f"), _make_site(1, 2, "func/g"), _make_site(2, 3, "")]
@@ -22,9 +19,6 @@ def test_a_full_run_has_every_site_in_scope():
 def test_a_differential_run_has_only_the_sites_of_the_changed_functions_in_scope():
     sites = [_make_site(0, 1, "func/f"), _make_site(1, 2, "func/g"), _make_site(2, 3, "")]
     assert _sites_in_run_scope(sites, {"func/g"}, differential=True) == [sites[1]]
-
-
-# ── _select_sites ─────────────────────────────────────────────────────────────
 
 
 def _make_site(index, line, fid="func/f") -> Site:
@@ -62,7 +56,7 @@ def test_select_sites_differential_filters_unchanged():
 @pytest.mark.unit
 def test_select_sites_uncovered_excluded():
     sites = [_make_site(0, 1, "func/f"), _make_site(1, 2, "func/g")]
-    covered = {1}  # line 2 uncovered
+    covered = {1}
     _, selected = _select_sites(sites, covered, set(), differential=False)
     assert len(selected) == 1
     assert selected[0].line == 1
@@ -75,9 +69,6 @@ def test_select_sites_differential_keeps_covered_sites_of_changed_function_only(
     covered_sites, selected = _select_sites(sites, {1, 3}, {"func/f"}, differential=True)
     assert [s.line for s in covered_sites] == [1, 3]
     assert [s.line for s in selected] == [1]
-
-
-# ── _should_run_parallel boundary conditions ──────────────────────────────────
 
 
 @pytest.mark.unit

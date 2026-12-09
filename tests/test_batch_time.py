@@ -1,9 +1,4 @@
-"""A directory run's closing summary sums every file's Time line and prints the run's total wall time.
-
-The run takes its executors from fakes and its Measurement from in-memory
-coverage data, so no pytest session runs; report text is asserted through
-caplog, because the run's report blocks go through logging.
-"""
+"""A directory run's closing summary sums every file's Time line and prints the run's total wall time."""
 
 import logging
 import os
@@ -39,6 +34,9 @@ class _StatusExecutor:
 
     def describe(self) -> ExecutorDescription:
         return ExecutorDescription(mode="subprocess", reason="--no-fork")
+
+    def fresh_interpreter(self):
+        return self
 
 
 def _two_file_project(tmp_path) -> list[str]:
@@ -88,7 +86,7 @@ def test_a_directory_run_sums_the_time_line_across_its_files_and_prints_the_wall
 
     assert exc.value.code == 0
     time_lines = [ln for ln in caplog.text.splitlines() if ln.startswith("Time:")]
-    assert len(time_lines) == 3  # one per file, then the batch's
+    assert len(time_lines) == len(files) + 1
     assert [TIME_LINE.fullmatch(ln).groups() for ln in time_lines] == [
         ("0", "1", "0", "0"),
         ("0", "1", "0", "0"),

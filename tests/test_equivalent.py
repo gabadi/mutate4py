@@ -1,8 +1,4 @@
-"""Tests for the equivalent marker: the parser and its effect on a re-run.
-
-The marker is a comment `# mutate4py: equivalent <reason>` on the mutated line.
-Only COMMENT tokens count, so the text inside a string never does.
-"""
+"""Tests for the equivalent marker parser and its effect on a re-run."""
 
 import pytest
 

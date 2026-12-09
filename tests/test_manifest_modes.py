@@ -1,9 +1,4 @@
-"""Unit tests for the no-run Manifest modes with score keys (_manifest_modes.py).
-
-Covers --check-manifest's survivor gate and unscored note, and
---update-manifest's idempotence and score dropping. Each test runs in both
-storages where the behaviour is storage-independent.
-"""
+"""Unit tests for the no-run Manifest modes with score keys (_manifest_modes.py)."""
 
 import logging
 
@@ -64,9 +59,6 @@ def _read_source(path):
         return f.read()
 
 
-# ── --check-manifest: survivor gate ─────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_check_manifest_fails_on_recorded_survivor_even_when_sha_matches(tmp_path):
     path = str(tmp_path / "calc.py")
@@ -87,9 +79,6 @@ def test_check_manifest_names_file_function_and_survivor(tmp_path, caplog):
 
     assert "Manifest has survivors: " + path in caplog.text
     assert "line 2 a > b -> a >= b func/f" in caplog.text
-
-
-# ── --check-manifest: unscored note ─────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -120,9 +109,6 @@ def test_check_manifest_no_unscored_suffix_when_scored(tmp_path, caplog):
     assert rc == 0
     assert "Manifest current: " + path in caplog.text
     assert "(unscored)" not in caplog.text
-
-
-# ── --check-manifest: accepted survivor whose marker was removed ────────
 
 
 @pytest.mark.unit
@@ -161,7 +147,6 @@ def test_check_manifest_fails_when_accepted_marker_removed_after_update(tmp_path
         },
         "func/g": {"score": _G_SCORE, "survivors": [], "accepted": []},
     }
-    # An update rewrites source_sha256 from the unmarked source but keeps the recorded reason.
     manifest = _apply_scores(build_manifest(SRC), accepted_scores)
     _store(path, SRC, manifest, manifest_file)
 
@@ -171,9 +156,6 @@ def test_check_manifest_fails_when_accepted_marker_removed_after_update(tmp_path
     messages = [r.getMessage() for r in caplog.records]
     assert rc == 1
     assert "  func/f: an accepted survivor's equivalent marker was removed or changed" in messages
-
-
-# ── --update-manifest: idempotence and score dropping ───────────────────
 
 
 @pytest.mark.unit
@@ -250,9 +232,6 @@ def _seed(path, clean):
     with open(path, "w") as f:
         f.write(clean)
     return clean
-
-
-# ── --check-manifest: tests digests are not checked (#106) ──────────────
 
 
 @pytest.mark.unit

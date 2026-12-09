@@ -22,11 +22,7 @@ def test_is_popular_boundary():
 
 
 def test_calc_thresholds_hold_alongside_a_database_write():
-    """Covers calc.py's two thresholds from a test that touches the database.
-
-    A narrowed Mutant runs only the tests that cover its line, so without a
-    DB-using test on calc.py the per-Worker test databases are never created.
-    """
+    """Covers calc.py's thresholds from a DB-using test, so per-Worker test databases get created."""
     Question.objects.create(text="q", votes=10)
     assert is_adult(18) is True
     assert is_senior(65) is True

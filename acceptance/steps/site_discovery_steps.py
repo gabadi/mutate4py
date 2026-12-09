@@ -45,7 +45,6 @@ _CONSTRUCT_SOURCES = {
     "1": "x = 1",
     "not a": "x = not a",
     "-a": "x = -a",
-    # excluded
     "a += b": "a += b",
     "a -= b": "a -= b",
     "a / b": "x = a / b",
@@ -107,7 +106,7 @@ def given_candidate_construct(m, params):
 
 @step(r"the file is scanned")
 def when_scanned(m, params):
-    pass  # scan already done in Given steps
+    pass
 
 
 @step(r"the total mutation sites is (\d+)")
@@ -152,8 +151,6 @@ def _write_n_site_file(n: int) -> None:
 
 @step(r"a Python file containing (\d+) mutation sites? and no embedded manifest")
 def given_file_with_n_sites(m, params):
-    # Fixture size comes from the `built` column, kept separate from the `total`
-    # column asserted on the scan output, so mutating either literal is caught.
     _write_n_site_file(int(params.get("built") or m.group(1)))
 
 
@@ -175,13 +172,9 @@ def when_scanned_with_threshold(m, params):
 
 @step(r'the warning line is "(.*)"')
 def then_warning_line_is(m, params):
-    # The feature's literal line is compared with what mutate4py really printed.
     expected = params.get("warning") if "warning" in params else m.group(1)
     assert ctx.cli_result.returncode == 0, f"the scan failed:\n{ctx.cli_result.stdout}\n{ctx.cli_result.stderr}"
     assert_warning_line(ctx.cli_result.stdout, expected)
-
-
-# CLI-based step handlers (scenarios 4 and 6)
 
 
 @step(r'the command "mutate4py <file> --scan" is run')
@@ -193,7 +186,6 @@ def when_cli_scan(m, params):
 def then_cli_output_line(m, params):
     line = params.get("output_line") if "output_line" in params else m.group(1)
     line = line.replace("<total>", str(ctx.total))
-    # Expand <file> to actual path
     line = line.replace("<file>", ctx.source_path or "")
     assert line in ctx.cli_result.stdout, (
         f"expected line {line!r} in stdout:\n{ctx.cli_result.stdout}"
@@ -202,7 +194,7 @@ def then_cli_output_line(m, params):
 
 @step(r"no test command is run")
 def then_no_test_cmd(m, params):
-    pass  # --scan is read-only; no test infrastructure to check
+    pass
 
 
 @step(r"the file is left unchanged")
@@ -232,9 +224,6 @@ def then_usage_error(m, params):
 @step(r"no mutation scan block is printed")
 def then_no_scan_block_main(m, params):
     assert_no_scan_block(ctx.cli_result)
-
-
-# Committed fixtures: scanned from a scratch copy beside a real test, so "runs no tests" is observed
 
 
 def _scan_in_place(path: str) -> subprocess.CompletedProcess:

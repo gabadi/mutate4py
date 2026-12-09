@@ -8,8 +8,7 @@ import pytest
 
 
 def _stub_child(monkeypatch, *, returncode: int = 0, error: BaseException | None = None) -> None:
-    """Answer the child-process boundary (subprocess.run) without starting a process: the child exits with
-    `returncode`, or the run raises `error`."""
+    """Stub subprocess.run: the child exits with `returncode`, or the run raises `error`."""
 
     def fake_run(argv, **kwargs):
         if error is not None:
@@ -21,9 +20,7 @@ def _stub_child(monkeypatch, *, returncode: int = 0, error: BaseException | None
 
 @pytest.mark.unit
 def test_run_argv_passes_env(monkeypatch):
-    """env is the child's whole environment: a probe var present only there is seen (issue #81).
-
-    The child is stubbed: it exits 0 only when PROBE is in the env handed to subprocess.run."""
+    """env is the child's whole environment: a probe var present only there is seen (issue #81)."""
 
     def fake_run(argv, **kwargs):
         return subprocess.CompletedProcess(argv, 0 if kwargs["env"].get("PROBE") == "yes" else 1)
@@ -84,8 +81,7 @@ def test_classify_exit_code_four_is_usage_error():
 @pytest.mark.unit
 @pytest.mark.parametrize("exit_code", [2, 3, 70, 137])
 def test_classify_exit_code_any_other_exit_is_errored(exit_code):
-    """Only pytest exit 0 (all passed) and 1 (a test failed) show that tests ran. Exit 2 (interrupted),
-    exit 3 (internal error) and any other code say nothing of it, so they are neither survived nor killed."""
+    """Only pytest exits 0 and 1 show that tests ran; any other exit code is errored, not survived or killed."""
     assert classify_exit_code(exit_code) == "errored"
 
 
@@ -114,10 +110,7 @@ def test_run_argv_uses_cwd(tmp_path):
 
 @pytest.mark.system
 def test_run_argv_capture_output_does_not_leak(capfd):
-    """stdout/stderr from the command are captured by run_argv, not written to this process's fds.
-
-    capfd, not capsys: the child writes straight to fd 1 and fd 2, which capsys (sys.stdout only) never sees.
-    """
+    """Child stdout and stderr are captured, not leaked to this process's fds (capfd, not capsys)."""
     run_argv(["sh", "-c", "echo SHOULD_NOT_APPEAR; echo SHOULD_NOT_APPEAR >&2"], "/tmp", timeout=5.0)
     captured = capfd.readouterr()
     assert "SHOULD_NOT_APPEAR" not in captured.out
@@ -126,16 +119,14 @@ def test_run_argv_capture_output_does_not_leak(capfd):
 
 @pytest.mark.unit
 def test_run_argv_unresolvable_program_is_errored(monkeypatch):
-    """No shell means a missing argv[0] raises OSError instead of a shell's graceful nonzero exit;
-    run_argv must still classify it, not crash. No pytest ran, so it is not a kill."""
+    """With no shell, a missing argv[0] raises OSError; run_argv still classifies it as errored, not a kill."""
     _stub_child(monkeypatch, error=FileNotFoundError(2, "No such file or directory", "no-such-program-xyz"))
     assert run_argv(["no-such-program-xyz"], "/tmp", timeout=5.0) == "errored"
 
 
 @pytest.mark.unit
 def test_run_argv_hands_cwd_timeout_and_captured_output_to_the_child(monkeypatch):
-    """The child's stdout and stderr are captured (not left on this process's fds), and it runs in `cwd`
-    under `timeout`. The child is stubbed, so the kwargs handed to subprocess.run are what is asserted."""
+    """run_argv hands cwd, timeout and captured output to subprocess.run; the child is stubbed out."""
     seen = {}
 
     def fake_run(argv, **kwargs):

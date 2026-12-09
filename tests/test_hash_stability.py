@@ -1,19 +1,4 @@
-"""Pinned-digest corpus guarding manifest hash stability across CPython versions.
-
-`build_manifest` hashes `ast.unparse` output, and `ast.unparse` is not a frozen
-contract between CPython minors. When two machines run different minors and
-`ast.unparse` renders a construct differently, they disagree on that unit's hash
-— so `--check-manifest` fails on one and passes on the other for byte-identical
-source. `test_manifest.py` compares hashes *relatively* (same hash before and
-after a reformat, which holds on any single interpreter); these pin the
-*absolute* digest, so drift shows up as a failure naming the exact construct.
-
-Every fixture is a module containing exactly one function, so `ast.unparse` of
-the module and of the function node produce the same text and therefore the same
-digest — one pinned value covers both `module_hash` and the function hash.
-
-Every digest below was produced by running `build_manifest`, none by hand.
-"""
+"""Pinned-digest corpus guarding manifest hash stability across CPython versions."""
 
 import sys
 
@@ -29,12 +14,7 @@ def _hashes(src: str) -> tuple[str, str]:
     return manifest["module_hash"], fn["hash"]
 
 
-# ── Version-stable corpus ─────────────────────────────────────────────────────
-#
-# Constructs whose `ast.unparse` rendering is identical on CPython 3.11 through
-# 3.15, verified by running this corpus under all five. name -> (source, digest).
-
-STABLE_CORPUS: dict[str, tuple[str, str]] = {
+STABLE_3_11_TO_3_15_CORPUS: dict[str, tuple[str, str]] = {
     "annotations_and_defaults": (
         "def f(a: int = 1, /, b: 'str' = '', *c: int, d: list[int] | None = None, "
         "**e: object) -> dict[str, int]:\n    return {}\n",
@@ -196,25 +176,15 @@ STABLE_CORPUS: dict[str, tuple[str, str]] = {
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("name", sorted(STABLE_CORPUS))
+@pytest.mark.parametrize("name", sorted(STABLE_3_11_TO_3_15_CORPUS))
 def test_stable_corpus_digest_is_pinned(name):
-    src, expected = STABLE_CORPUS[name]
+    src, expected = STABLE_3_11_TO_3_15_CORPUS[name]
     assert _hashes(src) == (expected, expected)
 
 
-# ── Known cross-version divergence ────────────────────────────────────────────
-#
-# PEP 701 let f-strings reuse the enclosing quote character inside replacement
-# fields. On 3.12 and 3.13 `ast.unparse` emits that form — f'{d['k']}' — while
-# 3.11 predates it and 3.14 reverted to escaping — f"{d['k']}" — so 3.11/3.14/3.15
-# agree with each other and disagree with 3.12/3.13. Any function containing such
-# an f-string hashes differently depending on the interpreter. That is a real
-# defect in the hash's version-stability, pinned here rather than papered over, so
-# the split stays visible and a *third* rendering fails loudly.
-
 _QUOTE_REUSE_MINORS = {(3, 12), (3, 13)}
 
-QUOTE_REUSE_CORPUS: dict[str, tuple[str, str, str]] = {
+PEP701_QUOTE_REUSE_CORPUS: dict[str, tuple[str, str, str]] = {
     "fstring_nested_fstring": (
         "def f(x):\n    return f\"{f'{x}'}\"\n",
         "90f1c2b933491b8f7fee64a6618f10cbeb18775ccc3c4ea55f6ccca6a2962a28",
@@ -229,15 +199,15 @@ QUOTE_REUSE_CORPUS: dict[str, tuple[str, str, str]] = {
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("name", sorted(QUOTE_REUSE_CORPUS))
+@pytest.mark.parametrize("name", sorted(PEP701_QUOTE_REUSE_CORPUS))
 def test_quote_reuse_corpus_digest_is_pinned_per_minor(name):
-    src, reuse_digest, escaped_digest = QUOTE_REUSE_CORPUS[name]
+    src, reuse_digest, escaped_digest = PEP701_QUOTE_REUSE_CORPUS[name]
     expected = reuse_digest if sys.version_info[:2] in _QUOTE_REUSE_MINORS else escaped_digest
     assert _hashes(src) == (expected, expected)
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("name", sorted(QUOTE_REUSE_CORPUS))
+@pytest.mark.parametrize("name", sorted(PEP701_QUOTE_REUSE_CORPUS))
 def test_quote_reuse_corpus_genuinely_diverges(name):
-    _, reuse_digest, escaped_digest = QUOTE_REUSE_CORPUS[name]
+    _, reuse_digest, escaped_digest = PEP701_QUOTE_REUSE_CORPUS[name]
     assert reuse_digest != escaped_digest

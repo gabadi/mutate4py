@@ -1,11 +1,4 @@
-"""Unit tests for CLI dispatch and execution (_dispatch.py, issue #38 gate 11).
-
-Tests that directly call/import the moved dispatch-cluster functions live
-here. Tests that only reach the same behavior indirectly through
-`mutate4py.__main__.main()` or the CLI subprocess helpers stay in
-test_main.py — those exercise the CLI entry point end-to-end, not this
-module's internals in isolation.
-"""
+"""Unit tests for the CLI dispatch and execution functions in _dispatch.py."""
 
 import os
 
@@ -24,9 +17,6 @@ def _make_pkg_tree(tmp_path) -> str:
     return str(d)
 
 
-# ── _run_scan direct unit tests ───────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_run_scan_no_coverage(tmp_path, capsys):
     import argparse
@@ -43,17 +33,6 @@ def test_run_scan_no_coverage(tmp_path, capsys):
     _run_scan(args, str(src_file), src_file.read_text())
     out = capsys.readouterr().out
     assert "Total mutation sites: 1" in out
-
-
-# ── _run_on_file: CLI-args → run_mutations wiring ─────────────────────────────
-#
-# Gap found via coverage.py arc data: nothing in the suite exercises the
-# non-scan/non-manifest branch of _run_on_file (the code that maps a parsed
-# argparse.Namespace onto run_mutations' kwargs for the directory-mode
-# per-file dispatch path). A mutant dropping a field from the request would
-# go undetected.
-# run_mutations' own behavior is already covered directly in test_runner.py;
-# this section is only about proving the wiring is correct.
 
 
 @pytest.mark.unit
@@ -126,12 +105,8 @@ def test_run_on_file_forking_requested_false_when_disabled(monkeypatch):
     assert captured["request"].forking_requested is False
 
 
-# ── Mutant-killing gap tests: _load_source / _run_scan ─────────────────────────
-
-
 @pytest.mark.unit
 def test_load_source_missing_file_exits_2(tmp_path):
-    # mutant_6,_7: sys.exit(2) on missing file
     from mutate4py._dispatch import _load_source
 
     with pytest.raises(SystemExit) as exc:
@@ -141,7 +116,6 @@ def test_load_source_missing_file_exits_2(tmp_path):
 
 @pytest.mark.unit
 def test_load_source_error_on_stderr(tmp_path, capsys):
-    # mutant_2,3,4,5: print(f"error: {exc}", file=sys.stderr)
     from mutate4py._dispatch import _load_source
 
     with pytest.raises(SystemExit):
@@ -152,7 +126,6 @@ def test_load_source_error_on_stderr(tmp_path, capsys):
 
 @pytest.mark.unit
 def test_run_scan_output_newline_separated(tmp_path, capsys):
-    # mutant_28,_36: print("\n".join(lines)) — output lines are newline-separated
     import argparse
 
     from mutate4py._dispatch import _run_scan
@@ -168,14 +141,11 @@ def test_run_scan_output_newline_separated(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "Mutation scan:" in out
     assert "Total mutation sites:" in out
-    # Lines are separated by newlines (not spaces, tabs, etc.)
     assert "\n" in out
 
 
 @pytest.mark.unit
 def test_run_scan_passes_args_file_path(tmp_path, capsys):
-    # mutant_28: scan_report(None, ...) vs scan_report(path, ...)
-    # Path in header must match the path argument
     import argparse
 
     from mutate4py._dispatch import _run_scan
@@ -194,7 +164,6 @@ def test_run_scan_passes_args_file_path(tmp_path, capsys):
 
 @pytest.mark.unit
 def test_run_scan_separator_is_newline_not_other_string(tmp_path, capsys):
-    # mutant_36: "XX\nXX".join(lines) vs "\n".join(lines)
     import argparse
 
     from mutate4py._dispatch import _run_scan
@@ -209,12 +178,8 @@ def test_run_scan_separator_is_newline_not_other_string(tmp_path, capsys):
     _run_scan(args, str(src_file), src_file.read_text())
     out = capsys.readouterr().out
     assert "XX" not in out
-    # Output must have each label on its own line
     for label in ["Mutation scan:", "Total mutation sites:"]:
         assert label in out
-
-
-# ── _parse_pytest_args ──────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -258,9 +223,6 @@ def test_parse_pytest_args_malformed_quoting_exits_2(capsys):
     assert "--pytest-args" in err
 
 
-# ── --exclude: dispatch-level reporting and exits ─────────────────────────────
-
-
 @pytest.mark.unit
 def test_report_excluded_prints_one_line_per_file(capsys):
     from mutate4py._dispatch import _report_excluded
@@ -282,8 +244,20 @@ def test_collect_union_files_single_root_returns_survivors(tmp_path):
     from mutate4py._dispatch import _collect_union_files
 
     d = _make_pkg_tree(tmp_path)
-    args = make_args(file=d, exclude=["**/sub/*.py"])
-    assert _collect_union_files(args, [d]) == [
+    args = make_args(exclude=["**/sub/*.py"])
+    assert _collect_union_files(args, [d], ()) == [
+        os.path.join(d, "__init__.py"),
+        os.path.join(d, "mod.py"),
+    ]
+
+
+@pytest.mark.unit
+def test_collect_union_files_skips_the_given_prune_dirs(tmp_path):
+    from mutate4py._dispatch import _collect_union_files
+
+    d = _make_pkg_tree(tmp_path)
+    args = make_args()
+    assert _collect_union_files(args, [d], (os.path.join(d, "sub"),)) == [
         os.path.join(d, "__init__.py"),
         os.path.join(d, "mod.py"),
     ]
@@ -295,9 +269,9 @@ def test_collect_union_files_single_root_raises_when_all_excluded(tmp_path):
     from mutate4py._target_resolution import NoFilesToProcessError
 
     d = _make_pkg_tree(tmp_path)
-    args = make_args(file=d, exclude=["**/*.py"])
+    args = make_args(exclude=["**/*.py"])
     with pytest.raises(NoFilesToProcessError):
-        _collect_union_files(args, [d])
+        _collect_union_files(args, [d], ())
 
 
 @pytest.mark.unit
@@ -306,9 +280,9 @@ def test_collect_union_files_single_root_verbose_reports_before_raising(tmp_path
     from mutate4py._target_resolution import NoFilesToProcessError
 
     d = _make_pkg_tree(tmp_path)
-    args = make_args(file=d, exclude=["**/*.py"], verbose=True)
+    args = make_args(exclude=["**/*.py"], verbose=True)
     with pytest.raises(NoFilesToProcessError):
-        _collect_union_files(args, [d])
+        _collect_union_files(args, [d], ())
     assert capsys.readouterr().out.count("Excluded: ") == 4
 
 
@@ -316,8 +290,8 @@ def test_collect_union_files_single_root_verbose_reports_before_raising(tmp_path
 def test_raise_if_target_excluded_returns_when_no_match(tmp_path):
     from mutate4py._dispatch import _raise_if_target_excluded
 
-    args = make_args(file="pkg/mod.py", exclude=["*/other.py"])
-    _raise_if_target_excluded(args)  # must not raise
+    args = make_args(exclude=["*/other.py"])
+    _raise_if_target_excluded(args, "pkg/mod.py")
 
 
 @pytest.mark.unit
@@ -325,9 +299,9 @@ def test_raise_if_target_excluded_raises_on_match(capsys):
     from mutate4py._dispatch import _raise_if_target_excluded
     from mutate4py._target_resolution import NoFilesToProcessError
 
-    args = make_args(file="pkg/mod.py", exclude=["*/mod.py"])
+    args = make_args(exclude=["*/mod.py"])
     with pytest.raises(NoFilesToProcessError):
-        _raise_if_target_excluded(args)
+        _raise_if_target_excluded(args, "pkg/mod.py")
     assert capsys.readouterr().out == ""
 
 
@@ -336,13 +310,10 @@ def test_raise_if_target_excluded_verbose_names_the_target(capsys):
     from mutate4py._dispatch import _raise_if_target_excluded
     from mutate4py._target_resolution import NoFilesToProcessError
 
-    args = make_args(file="pkg/mod.py", exclude=["*/mod.py"], verbose=True)
+    args = make_args(exclude=["*/mod.py"], verbose=True)
     with pytest.raises(NoFilesToProcessError):
-        _raise_if_target_excluded(args)
+        _raise_if_target_excluded(args, "pkg/mod.py")
     assert capsys.readouterr().out == "Excluded: pkg/mod.py\n"
-
-
-# ── batch exit-code aggregation ───────────────────────────────────────────────
 
 
 def _run_batch(monkeypatch, codes):
@@ -380,12 +351,8 @@ def _run_batch(monkeypatch, codes):
     ],
 )
 def test_run_files_and_exit_reports_worst_code(monkeypatch, codes, expected):
-    """The batch exit code is the highest-severity per-file code (2 > 1 > 0),
-    not a boolean collapse, and is order-independent."""
+    """The batch exit code is the highest-severity per-file code (2 > 1 > 0)."""
     assert _run_batch(monkeypatch, codes) == expected
-
-
-# ── unparseable files never stop the batch (issue #35) ────────────────────────
 
 
 @pytest.mark.unit
@@ -484,9 +451,7 @@ def test_run_files_and_exit_no_parse_failure_summary_when_all_parse(monkeypatch,
 def test_run_files_and_exit_syntax_error_worst_code_wins_either_order(
     monkeypatch,
 ):
-    """A run failure (1) elsewhere in the batch neither masks nor is masked by
-    a parse failure (2) — worst code always wins, regardless of which file the
-    loop reaches first."""
+    """A run failure (1) and a parse failure (2) in one batch: the worst code wins in either order."""
     import mutate4py._dispatch as m
 
     def fake_run_on_file(args, py_file, source, cwd, batch=None):
@@ -505,9 +470,6 @@ def test_run_files_and_exit_syntax_error_worst_code_wins_either_order(
 
 @pytest.mark.unit
 def test_run_on_file_propagates_syntax_error(monkeypatch):
-    """_run_on_file itself lets SyntaxError propagate — it's _dispatch (one of
-    its callers) that catches and reports it (issue #35), so this stays a
-    plain mode dispatch instead of duplicating the catch at every mode."""
     import mutate4py._dispatch as m
 
     def fake_run_mutations(request):
@@ -518,9 +480,6 @@ def test_run_on_file_propagates_syntax_error(monkeypatch):
 
     with pytest.raises(SyntaxError):
         m._run_on_file(args, "mod.py", "def f(:\n", os.getcwd())
-
-
-# ── multi-root positionals (issue #22): _collect_union_files (direct unit) ─────
 
 
 @pytest.mark.unit
@@ -534,7 +493,7 @@ def test_collect_union_files_unions_and_dedups_across_roots(tmp_path):
     (a_dir / "a.py").write_text("x = 1\n")
     (b_dir / "b.py").write_text("x = 2\n")
     args = make_args(exclude=None, verbose=False)
-    files = _collect_union_files(args, [str(a_dir), str(b_dir), str(a_dir)])
+    files = _collect_union_files(args, [str(a_dir), str(b_dir), str(a_dir)], ())
     assert files == [str(a_dir / "a.py"), str(b_dir / "b.py")]
 
 
@@ -549,7 +508,7 @@ def test_collect_union_files_raises_when_the_whole_union_is_empty(tmp_path):
     b_dir.mkdir()
     args = make_args(exclude=None, verbose=False)
     with pytest.raises(NoFilesToProcessError):
-        _collect_union_files(args, [str(a_dir), str(b_dir)])
+        _collect_union_files(args, [str(a_dir), str(b_dir)], ())
 
 
 @pytest.mark.unit
@@ -563,6 +522,33 @@ def test_collect_union_files_verbose_reports_excluded_per_root(tmp_path, capsys)
     (a_dir / "a.py").write_text("x = 1\n")
     (b_dir / "b.py").write_text("x = 2\n")
     args = make_args(exclude=["**/b.py"], verbose=True)
-    files = _collect_union_files(args, [str(a_dir), str(b_dir)])
+    files = _collect_union_files(args, [str(a_dir), str(b_dir)], ())
     assert files == [str(a_dir / "a.py")]
     assert f"Excluded: {b_dir / 'b.py'}" in capsys.readouterr().out
+
+
+@pytest.mark.unit
+def test_collect_union_files_single_root_dedups_symlink_aliases(tmp_path):
+    from mutate4py._dispatch import _collect_union_files
+
+    d = _make_pkg_tree(tmp_path)
+    os.symlink(os.path.join(d, "mod.py"), os.path.join(d, "alias.py"))
+    files = _collect_union_files(make_args(), [d], ())
+    mod_real = os.path.realpath(os.path.join(d, "mod.py"))
+    assert [os.path.realpath(f) for f in files].count(mod_real) == 1
+    assert len(files) == 4
+
+
+@pytest.mark.unit
+def test_dispatch_missing_target_reports_unreadable_before_excluded(monkeypatch, capsys):
+    import mutate4py._dispatch as m
+
+    monkeypatch.setattr(m, "check_run_env", lambda *a: None)
+    monkeypatch.setattr(m, "_resolve_roots", lambda args: (["missing/mod.py"], ()))
+    args = make_args(exclude=["*/mod.py"])
+    with pytest.raises(SystemExit) as exc:
+        m._dispatch(args)
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert "missing/mod.py" in captured.err
+    assert "Excluded" not in captured.out

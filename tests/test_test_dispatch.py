@@ -1,12 +1,4 @@
-"""Unit tests for the per-Mutant dispatch planning of `_test_dispatch`.
-
-`plan_mutant` is pure but for the node id file check: given a Site, the run's pytest args, the run's
-explicit positional path args, the optional selection source, the source path and a TimeoutPolicy, it
-returns the MutantPlan (argv, timeout, selection) that both the serial loop and the parallel Workers
-dispatch. Expected values are literals, so the assertions cannot be satisfied by recomputing what the
-code computes. `ControlRuns.settle` decides what a Mutant that ends in pytest exit 4 or 5 is, with the
-Control run it makes on the original code.
-"""
+"""Unit tests for the per-Mutant dispatch planning of `_test_dispatch`."""
 
 import pytest
 
@@ -30,10 +22,7 @@ GT = "tests/test_calc.py::test_gt"
 
 
 def _budget_of(node_ids):
-    """The Mutant's own tests budget 2.0 s; the full test set (None) budgets 5.0 s.
-
-    Any other node-id set is a bug in the planner, so it budgets a sentinel 99.0.
-    """
+    """A Mutant's own tests budget 2.0 s, the full test set 5.0 s, and any other node-id set a sentinel 99.0."""
     if node_ids is None:
         return 5.0
     return 2.0 if node_ids == frozenset({GT}) else 99.0
@@ -183,8 +172,7 @@ def test_plan_uncovered_line_runs_full_args_tallied_as_static(project):
 @pytest.mark.unit
 @pytest.mark.parametrize("outcome", ["something-new", "under-listed", "line-absent", "file-absent"])
 def test_plan_unrecognized_outcome_raises(outcome, project):
-    """No outcome may fall through to a full-suite run counted as narrowed. The retired
-    db outcomes (under-listed, line-absent, file-absent) are unrecognized now, so they refuse too."""
+    """No outcome falls through to a full-suite run counted as narrowed; retired db outcomes refuse too."""
     with pytest.raises(ValueError, match="unrecognized selection outcome") as excinfo:
         _plan(project, _FakeSelectionSource(outcome, rootdir=project), pytest_args=())
     assert f"{SRC}:2" in str(excinfo.value)
@@ -215,11 +203,11 @@ def test_plan_timeout_adds_the_per_mutant_overhead_to_the_budget(project):
 @pytest.mark.parametrize(
     "factor, min_timeout, budget, overhead, expected",
     [
-        (3.0, 1.0, 2.0, 0.0, 6.0),  # factor x budget above the floor
-        (3.0, 10.0, 2.0, 0.0, 10.0),  # floor above factor x budget
-        (2.5, 0.0, 4.0, 0.0, 10.0),  # no floor, factor x budget alone
-        (3.0, 1.0, 2.0, 0.9, 6.9),  # overhead added on top of the factor term
-        (3.0, 10.0, 2.0, 0.9, 10.9),  # overhead added on top of the floor
+        pytest.param(3.0, 1.0, 2.0, 0.0, 6.0, id="product-above-floor"),
+        pytest.param(3.0, 10.0, 2.0, 0.0, 10.0, id="floor-above-product"),
+        pytest.param(2.5, 0.0, 4.0, 0.0, 10.0, id="no-floor"),
+        pytest.param(3.0, 1.0, 2.0, 0.9, 6.9, id="overhead-on-product"),
+        pytest.param(3.0, 10.0, 2.0, 0.9, 10.9, id="overhead-on-floor"),
     ],
 )
 def test_plan_timeout_is_floored_factor_times_budget_plus_overhead(factor, min_timeout, budget, overhead, expected):
@@ -343,15 +331,11 @@ def test_plan_static_line_naming_no_importing_test_checks_no_path_and_runs_the_f
     )
 
 
-# -- The Control run: a Mutant that ends in pytest exit 4 or 5 ---------------------------------
-
 _PLAN = MutantPlan(args=["-q", GT], timeout=6.0, selection="narrowed")
 
 
 def _settle(tmp_path, status, control_answers=(), controls=None, plan=_PLAN):
-    """Settle `status` for the one Site of _one_site() against a file that holds the Mutant's source.
-
-    Returns (what settle gave, the executor, which records each Control run: argv, timeout and source)."""
+    """Settle `status` for the one Site of _one_site() against a file holding the Mutant's source."""
     path = tmp_path / "calc.py"
     path.write_text("mutated\n")
     executor = ScriptedExecutor(str(path), control_answers)
@@ -370,8 +354,7 @@ def test_settle_leaves_a_classification_that_is_not_exit_4_or_5_alone_and_runs_n
 
 @pytest.mark.unit
 def test_settle_counts_a_mutant_that_ends_abnormally_as_killed_and_runs_no_control(tmp_path):
-    """Exit 2 or 3, a signal, a pytest that did not start: the Executor says `errored`. For a Mutant
-    that is a kill, and it is no exit 4 or 5 that a Control run must explain."""
+    """An errored Executor status (exit 2 or 3, a signal, a pytest that did not start) needs no Control run."""
     settled, executor = _settle(tmp_path, "errored")
     assert settled == "killed"
     assert executor.calls == []
@@ -381,8 +364,7 @@ def test_settle_counts_a_mutant_that_ends_abnormally_as_killed_and_runs_no_contr
 @pytest.mark.parametrize("status", ["usage-error", "no-tests-collected"])
 @pytest.mark.parametrize("control", ["survived", "killed"])
 def test_settle_kills_a_mutant_whose_control_run_ran_tests(tmp_path, status, control):
-    """The same argv ran tests on the original code, so the Mutant broke the run: it is killed.
-    The Control run puts the original source back first, then runs the plan as planned."""
+    """A Control run that ran tests on the original code makes the Mutant's exit 4 or 5 a kill."""
     settled, executor = _settle(tmp_path, status, [control])
     assert settled == "killed"
     assert executor.calls == [(["-q", GT], 6.0)]
@@ -402,8 +384,7 @@ _CONTROL_ENDS = [
 @pytest.mark.parametrize("status", ["usage-error", "no-tests-collected"])
 @pytest.mark.parametrize(("control", "ended"), _CONTROL_ENDS)
 def test_settle_aborts_and_says_what_the_control_run_gave_when_it_ran_no_test(tmp_path, status, control, ended):
-    """A Control run on the original code ran, and its end shows no test ran. The abort names the Site,
-    says a Control run on the original code ran, and says how it ended."""
+    """A Control run that ran no test aborts, naming the Site and how the Control run ended."""
     with pytest.raises(NoTestsCollectedError) as excinfo:
         _settle(tmp_path, status, [control])
     message = str(excinfo.value)
@@ -414,8 +395,7 @@ def test_settle_aborts_and_says_what_the_control_run_gave_when_it_ran_no_test(tm
 @pytest.mark.unit
 @pytest.mark.parametrize("control", ["timeout", "errored"])
 def test_settle_does_not_blame_the_args_when_the_control_run_proved_nothing(tmp_path, control):
-    """A Control run that timed out or crashed says nothing of the args. The abort says so, instead of
-    leaving only the Mutant's own exit, which tells the user to check --pytest-args for a fine argv."""
+    """A Control run that timed out or crashed aborts without blaming --pytest-args for the Mutant's exit."""
     with pytest.raises(NoTestsCollectedError, match="did not show whether the args or the Mutant caused"):
         _settle(tmp_path, "usage-error", [control])
 
@@ -437,8 +417,7 @@ def test_settle_keeps_the_hint_of_the_exit_the_mutant_ended_in(tmp_path):
 
 @pytest.mark.unit
 def test_settle_clears_no_argv_on_a_control_run_that_proved_nothing(tmp_path):
-    """With a bad argv, one Control run that ended in a signal must not clear the argv: every later
-    exit 4 of it would be scored killed while no test ran, a false win."""
+    """A signal-ended Control run must not clear a bad argv, or later exit 4s score killed falsely."""
     controls = ControlRuns()
 
     for answer in ["errored", "usage-error"]:

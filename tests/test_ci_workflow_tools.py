@@ -1,8 +1,4 @@
-"""CI installs drywall and gherkin-parser through `just install-tools` (#112).
-
-CI and local runs must read one set of pins. The pins live in the justfile, so
-ci.yml may not restate them, and it may not carry its own download or build.
-"""
+"""CI installs drywall and gherkin-parser through `just install-tools`, the one place the pins live."""
 
 import re
 from pathlib import Path

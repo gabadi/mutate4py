@@ -1,14 +1,4 @@
-"""The record one Measurement session writes, and the pure logic behind it.
-
-`_measure_plugin` runs inside the user's pytest session and must stay thin:
-it is boundary code no Mutant run measures. Everything it decides — the core
-name, how a test's phases add up, which test a fixture setup is charged to,
-which loaded modules are test helpers — lives here instead, where unit tests
-reach it. `_measurement` reads the same record back, so the format has exactly
-one definition.
-
-No dependencies: the plugin imports this module from inside the session.
-"""
+"""The record one Measurement session writes, and the pure logic that builds and reads it."""
 
 import json
 import os
@@ -36,9 +26,7 @@ _CONFTEST = "conftest.py"
 
 
 def core_from_sys_info(sys_info: Iterable[tuple[str, object]]) -> str:
-    """The core coverage.py is actually running, from `Coverage.sys_info()`.
-
-    An unknown tracer name is returned as given, so a refusal can name it."""
+    """The core coverage.py is running, from `Coverage.sys_info()`; an unknown tracer name is passed through."""
     tracer = str(dict(sys_info).get("core"))
     return _TRACER_CORES.get(tracer, tracer)
 
@@ -67,8 +55,7 @@ class Timing:
 
 @dataclass(frozen=True)
 class FixtureSetup:
-    """One fixture setup pytest actually ran, charged to the node id of the test
-    that was running when it happened."""
+    """One fixture setup pytest ran, charged to the node id of the test running at the time."""
 
     fixture: str
     scope: str
@@ -98,7 +85,6 @@ class SessionFacts:
     plugin_files: tuple[str, ...]
     module_files: tuple[str, ...]
     test_files: tuple[str, ...]
-    # Files of the items pytest deselected (`-m`, `-k`): test modules too, never helpers.
     deselected_files: tuple[str, ...] = ()
     imports: tuple[ImportEdge, ...] = ()
     module_paths: dict[str, str] = field(default_factory=dict)

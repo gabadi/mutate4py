@@ -1,11 +1,4 @@
-"""A Mutant that breaks the module at import is killed, on every Executor (ADR 0018).
-
-The conftest imports the module under test. A Mutant that raises at import fails that import, so
-pytest exits 4 ("ImportError while loading conftest") before it runs a test. The Mutant caused
-that exit: the same argv runs tests on the original code. These tests run real Measurements and real
-Executors, on the forking executor and on `--no-fork`, and pin that the Mutant is killed and the run
-goes on. A pytest argv that is itself bad must still abort the run, on both Executors.
-"""
+"""A Mutant that breaks the module at import is killed, on every Executor (ADR 0018)."""
 
 import os
 import re
@@ -24,6 +17,7 @@ _EXECUTORS = pytest.mark.parametrize(
     ids=["forking", "no-fork"],
 )
 _BOTH_EXECUTORS = pytest.mark.parametrize("forking_requested", [True, False], ids=["forking", "no-fork"])
+_SLOW_STARTUP_MIN_TIMEOUT = 30.0
 
 
 def _source_on_disk(path) -> str:
@@ -38,8 +32,7 @@ def _request(root, source, **extra) -> RunMutationsRequest:
         source=source,
         pytest_args=list(_ARGS),
         timeout_factor=10,
-        # A slow start-up must never turn the Mutant into a timeout: the exit is what these tests pin.
-        min_timeout=extra.pop("min_timeout", 30.0),
+        min_timeout=extra.pop("min_timeout", _SLOW_STARTUP_MIN_TIMEOUT),
         warning_threshold=1000,
         cwd=str(root),
         **extra,
@@ -58,14 +51,12 @@ def test_a_mutant_that_breaks_the_module_at_import_is_killed_and_the_run_goes_on
 
     out = capsys.readouterr().out
     assert rc == 0, out
-    # Lines 1 and 2 raise KeyError at import; line 6 is an ordinary Mutant the test kills.
     assert "Killed: 3" in out
     assert "Survived: 0" in out
     assert executor_line in out
     if forking_requested:
-        # Three Mutants ran, and the Control run beside them is no Mutant: the counts add up to three.
-        counts = re.search(r"fresh import (\d+), swap (\d+), fresh interpreter (\d+)", out)
-        assert sum(int(n) for n in counts.groups()) == 3, out
+        mutant_runs = re.search(r"fresh import (\d+), swap (\d+), fresh interpreter (\d+)", out)
+        assert sum(int(n) for n in mutant_runs.groups()) == 3, out
     assert _source_on_disk(src_path) == source
 
 

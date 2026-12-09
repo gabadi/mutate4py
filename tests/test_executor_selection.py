@@ -1,11 +1,4 @@
-"""Unit tests for executor selection (_executor_selection.py).
-
-Moved from test_run_prep.py (issue 04b): _run_prep.py collapsed once its
-_forking_eligible guard was deleted outright (eligibility no longer excludes
-a parallel run) and _prepare_executor moved to execution_backends, where
-both the single-Worker path and each parallel Worker's own subprocess can
-reach it.
-"""
+"""Unit tests for executor selection (_executor_selection.py)."""
 
 import dataclasses
 import importlib.util
@@ -15,12 +8,7 @@ import pytest
 
 from mutate4py._executor_selection import ForkingOptions, _prepare_executor, select_executor
 
-# This repo's own environment has tach, a fork-unsafe plugin: an in-process
-# prime that does not block it gets the subprocess executor.
-_NO_TACH = ("-p", "no:tach")
-
-
-# ── select_executor ───────────────────────────────────────────────────────
+_BLOCK_FORK_UNSAFE_TACH = ("-p", "no:tach")
 
 
 @pytest.mark.unit
@@ -43,9 +31,6 @@ def test_select_executor_prepares_one_for_a_serial_run(tmp_path):
         guarded_path=str(tmp_path / "x.py"),
     )
     assert isinstance(chosen, SubprocessExecutor)
-
-
-# ── _prepare_executor ─────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -111,15 +96,14 @@ def test_prepare_executor_returns_forking_executor_when_requested_and_available(
         requested=True,
         cwd=str(tmp_path),
         guarded_path=str(tmp_path / "not_imported.py"),
-        forking=ForkingOptions(prime_args=tuple(_NO_TACH)),
+        forking=ForkingOptions(prime_args=tuple(_BLOCK_FORK_UNSAFE_TACH)),
     )
     assert isinstance(executor, ForkingExecutor)
 
 
 @pytest.mark.system
 def test_prepare_executor_forks_for_a_target_already_imported(tmp_path, monkeypatch):
-    """A target this process already imported is a harness file, run in a fresh
-    interpreter per Mutant: no whole-run fallback to the subprocess executor."""
+    """An already-imported target still forks: each Mutant runs in a fresh interpreter."""
     import types
 
     from mutate4py._forking_executor import ForkingExecutor
@@ -132,16 +116,17 @@ def test_prepare_executor_forks_for_a_target_already_imported(tmp_path, monkeypa
     monkeypatch.setitem(sys.modules, "imported", fake_module)
 
     executor = _prepare_executor(
-        requested=True, cwd=str(tmp_path), guarded_path=str(target), forking=ForkingOptions(prime_args=tuple(_NO_TACH))
+        requested=True,
+        cwd=str(tmp_path),
+        guarded_path=str(target),
+        forking=ForkingOptions(prime_args=tuple(_BLOCK_FORK_UNSAFE_TACH)),
     )
     assert isinstance(executor, ForkingExecutor)
 
 
 @pytest.mark.system
 def test_prepare_executor_does_not_import_subprocess_module_when_forking_succeeds(tmp_path, monkeypatch):
-    """Self-scanning a leaf module that only the subprocess executor needs
-    must keep the forking fast path: when forking succeeds, the subprocess
-    executor's module must never be imported."""
+    """When forking succeeds, the subprocess executor's module is never imported."""
     import mutate4py
 
     monkeypatch.delitem(sys.modules, "mutate4py._subprocess_executor", raising=False)
@@ -151,7 +136,7 @@ def test_prepare_executor_does_not_import_subprocess_module_when_forking_succeed
         requested=True,
         cwd=str(tmp_path),
         guarded_path=str(tmp_path / "not_imported.py"),
-        forking=ForkingOptions(prime_args=tuple(_NO_TACH)),
+        forking=ForkingOptions(prime_args=tuple(_BLOCK_FORK_UNSAFE_TACH)),
     )
     assert "mutate4py._subprocess_executor" not in sys.modules
 
@@ -160,12 +145,6 @@ def test_prepare_executor_does_not_import_subprocess_module_when_forking_succeed
 def test_prepare_executor_imports_subprocess_module_when_falling_back(tmp_path, monkeypatch):
     import mutate4py
 
-    # The parent package caches its submodule as an attribute on import,
-    # independent of sys.modules; deleting only the sys.modules entry would
-    # leave that attribute pointing at whatever this test re-imports,
-    # desyncing later `import mutate4py._subprocess_executor as x` lookups
-    # (which resolve through the package attribute, not sys.modules) from
-    # the module every other test already holds a reference to.
     monkeypatch.delitem(sys.modules, "mutate4py._subprocess_executor", raising=False)
     monkeypatch.delattr(mutate4py, "_subprocess_executor", raising=False)
     _prepare_executor(requested=False, cwd=str(tmp_path), guarded_path=str(tmp_path / "x.py"))

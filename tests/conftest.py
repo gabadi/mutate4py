@@ -1,12 +1,4 @@
-"""Every test must carry exactly one of @pytest.mark.{unit,system}
-(see pyproject.toml for what each means) as its OWN decorator -- not inherited
-from a module- or class-level `pytestmark` default. A default would let a new
-test silently satisfy this check without anyone ever deciding its category,
-which is the one thing this gate exists to force. The category itself is a
-human/model call -- not derived from timing -- but a test that skips the call
-entirely is failed here, with its measured duration and a duration-based
-suggestion attached to *that* failure, so the fix stays visible right where the
-test broke rather than as a separate, easy-to-ignore report."""
+"""Fail any test that does not carry exactly one own @pytest.mark.unit or @pytest.mark.system decorator."""
 
 import logging
 import multiprocessing.process
@@ -20,20 +12,10 @@ import pytest
 
 from acceptance.steps.nested_pytest_helpers import ADDOPTS, AUTOLOAD_SWITCH, nested_pytest_env
 
-from ._digest_project import digest_project  # noqa: F401  (pytest fixture, shared by the digest tests)
+from ._digest_project import digest_project  # noqa: F401
 
 _CATEGORY_MARKERS = ("unit", "system")
 _SYSTEM_THRESHOLD_SECONDS = 0.5
-
-# A system test's nested pytest runs (mutate4py's measurement and executors) load
-# only the plugins they name, not every pytest11 entry point in the environment.
-# The environment is built by the same helper acceptance uses, so the flags are
-# spelt once (`-p pytest_cov`) and a PYTEST_ADDOPTS that names the plugin already
-# is not given it twice. Every child reads this variable, worker venvs included,
-# so the fixture projects pin pytest-cov in their dependency groups, and a test
-# that needs another plugin names it through its own fixture (issue #124, step 6).
-# Set per test, so it reaches only the children a system test spawns, never the
-# outer run or the unit suite.
 
 
 def _set_nested_env(patch: pytest.MonkeyPatch) -> None:
@@ -66,17 +48,12 @@ def _package_logger_level_survives_the_test():
 
 @pytest.fixture
 def nested_pytest_loads_tach(monkeypatch):
-    """For a test whose nested pytest must register tach, the fork-unsafe plugin
-    the executor tests exist to detect. Autoload is off, so tach is named here."""
+    """Name the fork-unsafe tach plugin for a test whose nested pytest must register it."""
     existing = os.environ.get("PYTEST_ADDOPTS", "")
     monkeypatch.setenv("PYTEST_ADDOPTS", f"{existing} -p tach.pytest_plugin".strip())
 
 
-# tests/fixtures/** are sample projects other tests spawn as isolated pytest
-# subprocesses (e.g. the django_project that test_django_workers_integration.py
-# runs) -- they are fixture data, not part of this suite, and were never meant
-# to carry a category marker.
-_FIXTURES_DIR = Path(__file__).parent / "fixtures"
+_SAMPLE_PROJECTS_DIR = Path(__file__).parent / "fixtures"
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -88,7 +65,7 @@ def pytest_runtest_makereport(item, call):
     if report.outcome == "failed":
         return
     try:
-        item.path.relative_to(_FIXTURES_DIR)
+        item.path.relative_to(_SAMPLE_PROJECTS_DIR)
         return
     except ValueError:
         pass
@@ -106,14 +83,6 @@ def pytest_runtest_makereport(item, call):
     )
 
 
-# --- Unit tests run in-process (ADR 0030) -----------------------------------
-#
-# A `unit` test may not create a process. The guard is installed around the test
-# call only: fixture setup and teardown are not guarded, and a `system` test is
-# not guarded at all. A refusal fails the test and names the call site. A refusal
-# the test swallows still fails it, because the hook checks the refusal list once
-# the call returns.
-
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _PROCESS_ENTRY_POINTS = (
     (subprocess, "Popen", "subprocess.Popen (run, call, check_output)"),
@@ -129,8 +98,7 @@ def _process_entry_points():
 
 
 def _call_site(frame) -> str:
-    """The innermost frame, walking out from `frame`, that is this repo's code: not the
-    stdlib, not .venv, not this conftest. Falls back to `frame` itself."""
+    """The innermost frame, walking out from `frame`, that is this repo's code; falls back to `frame` itself."""
     start = frame
     while frame is not None:
         filename = frame.f_code.co_filename
@@ -159,9 +127,7 @@ def _refusal(nodeid: str, label: str, refusals: list[str], original):
 
 @contextmanager
 def _no_process_creation(nodeid: str):
-    """Make every process entry point refuse until the block exits, then restore them.
-
-    Yields the refusal list so the caller can fail the test even if the test swallowed the refusal."""
+    """Make every process entry point refuse until the block exits, yielding the refusal list."""
     refusals: list[str] = []
     entry_points = _process_entry_points()
     saved = [(owner, attr, getattr(owner, attr)) for owner, attr, _label in entry_points]
@@ -198,10 +164,7 @@ def _restore_leaked_refusals():
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_teardown(item, nextitem):
-    """A test that monkeypatches an entry point during its call makes monkeypatch record the
-    refusal as the value to restore. Its teardown runs after the call hook has put the originals
-    back, and reinstalls the refusal for the rest of the session. So once teardown is done, put
-    the originals back again wherever a refusal remains."""
+    """Put back the original entry points that a test's monkeypatch left holding a refusal."""
     try:
         return (yield)
     finally:

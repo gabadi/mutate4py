@@ -4,9 +4,6 @@ from mutate4py._manifest_storage import read_sidecar_manifest, write_sidecar_man
 import pytest
 
 
-# ── read_sidecar_manifest / write_sidecar_manifest (sidecar file IO) ──────────
-
-
 @pytest.mark.unit
 def test_read_sidecar_manifest_missing_file_returns_none_false(tmp_path):
     p = tmp_path / "mod.py"
@@ -22,9 +19,7 @@ def test_read_sidecar_manifest_invalid_json_returns_none_false(tmp_path):
 
 @pytest.mark.unit
 def test_read_sidecar_manifest_non_dict_json_returns_none_false(tmp_path):
-    """Valid JSON that isn't an object (e.g. a hand-corrupted sidecar) must not
-    be treated as a real manifest — it should read as missing so the next
-    --update-manifest overwrites it with a fresh one."""
+    """A sidecar holding JSON that is not an object reads as missing, so --update-manifest overwrites it."""
     p = tmp_path / "mod.py"
     (tmp_path / "mod.py.manifest.json").write_text("[1, 2, 3]")
     assert read_sidecar_manifest(str(p)) == (None, False)

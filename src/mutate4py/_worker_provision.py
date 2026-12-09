@@ -1,8 +1,4 @@
-"""Worker tree provisioning: the filesystem and uv mechanics behind one
-Worker's isolated copy (ADR 0015). `_workers.py` owns the orchestration and
-the failure taxonomy; this module only copies, provisions the venv, and links
-the import root.
-"""
+"""Worker tree provisioning: the filesystem and uv mechanics behind one Worker's copy (ADR 0015)."""
 
 import importlib.metadata
 import json
@@ -25,8 +21,7 @@ _SKIP_ENTRIES = {
 
 
 def _copy_tree(src_dir: str, dst_dir: str) -> None:
-    """Copy src_dir to dst_dir, skipping _SKIP_ENTRIES at any level.
-    A symlink is recreated, never followed (#79); see _symlink_target."""
+    """Copy src_dir to dst_dir, skipping _SKIP_ENTRIES at any level; symlinks are recreated, not followed."""
 
     def copy(src: str, dst: str) -> None:
         os.makedirs(dst, exist_ok=True)
@@ -45,9 +40,7 @@ def _copy_tree(src_dir: str, dst_dir: str) -> None:
 
 
 def _symlink_target(link_path: str, root: str) -> str:
-    """Where a Worker copy of link_path points: relative when the target is inside
-    root, so it resolves into the Worker's own copy; absolute otherwise, because the
-    Worker tree sits deeper than the original and a relative `../x` would miss."""
+    """Where a Worker copy of link_path points: relative inside root, absolute outside it."""
     target = os.path.realpath(link_path)
     real_root = os.path.realpath(root)
     if os.path.commonpath([target, real_root]) == real_root:
@@ -61,13 +54,7 @@ def _import_root_for(worker_root: str) -> str:
 
 
 def _link_import_root(worker_root: str, package_dir: str) -> str:
-    """Link the orchestrator's package as `mutate4py` in a symlink-only import root, and
-    point the Worker venv at it through a `.pth` in its site-packages; return the root.
-
-    A `.pth` is read after the venv's own entries, so the editable install's
-    `_<name>.pth` wins: in a dogfood run the project's own mutate4py is imported, not the
-    orchestrator's original. The import root supplies mutate4py only where the venv has
-    none. It is deliberately not on PYTHONPATH, which would shadow the project's copy."""
+    """Link the orchestrator's package into a symlink-only import root; a .pth points the venv at it."""
     import_root = _import_root_for(worker_root)
     os.makedirs(import_root)
     os.symlink(package_dir, os.path.join(import_root, "mutate4py"))
@@ -89,9 +76,7 @@ _DISTRIBUTIONS_PROBE = (
 
 
 def check_worker_distributions(worker_root: str, required: frozenset[str]) -> None:
-    """Refuse a Worker venv missing a distribution the project environment holds.
-    `uv sync` installs default groups only, so without this check the Baseline and the
-    Mutants could run under different dependencies. An empty `required` skips the probe."""
+    """Refuse a Worker venv missing a distribution the project environment holds; empty skips the probe."""
     if not required:
         return
     try:
@@ -114,13 +99,7 @@ def check_worker_distributions(worker_root: str, required: frozenset[str]) -> No
 
 
 def _provision_venv(worker_root: str, required: frozenset[str]) -> None:
-    """Run uv venv + uv sync in the Worker copy, pinned to the orchestrator's interpreter
-    (as before M1), then check its interpreter's version and its distributions.
-
-    Raises subprocess.CalledProcessError or OSError (uv missing) from the uv
-    steps, and WorkerProcessError from the checks; `_workers` restates each as a
-    WorkerFailureError.
-    """
+    """Run uv venv and uv sync pinned to the orchestrator's interpreter, then check the Worker venv."""
     for cmd in (["uv", "venv", "--python", sys.executable], ["uv", "sync", "--python", sys.executable]):
         subprocess.run(cmd, cwd=worker_root, capture_output=True, text=True, check=True)
     check_worker_python(worker_root)
@@ -128,9 +107,7 @@ def _provision_venv(worker_root: str, required: frozenset[str]) -> None:
 
 
 def _required_worker_distributions(real_cwd: str) -> frozenset[str]:
-    """The distributions every Worker venv must hold: the project environment's
-    when the orchestrator runs under that `.venv`, else none (mutate4py's own venv, as in
-    the parallel-workers-15 acceptance scenario). mutate4py itself is never required."""
+    """The distributions every Worker venv must hold: the project environment's when run under its .venv."""
     if os.path.realpath(sys.prefix) != os.path.realpath(os.path.join(real_cwd, ".venv")):
         return frozenset()
     names = {d.metadata["Name"].lower().replace("_", "-") for d in importlib.metadata.distributions()}

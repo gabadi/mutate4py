@@ -7,9 +7,6 @@ from mutate4py._source_loading import _finalize_source
 import pytest
 
 
-# ── _finalize_source manifest content ────────────────────────────────────────
-
-
 class _CleanScoredRunStub:
     """Stands in for ScoredRun: every named function scored clean in this run."""
 
@@ -263,3 +260,52 @@ def test_finalize_source_without_write_manifest_writes_no_footer_in_embed_mode_w
     src, written = _embedded_footer_run(tmp_path, existing_manifest=None)
 
     assert written == src
+
+
+@pytest.mark.unit
+def test_apply_digest_changes_adds_the_functions_whose_tests_digest_moved_to_the_changed_set(monkeypatch):
+    from mutate4py import _source_loading
+    from mutate4py._source_loading import LoadedSource, apply_digest_changes
+
+    monkeypatch.setattr(_source_loading, "functions_with_changed_digest", lambda manifest, fresh: {"func/f"})
+    loaded = LoadedSource(
+        source="",
+        clean_source="",
+        existing_manifest=None,
+        manifest_exists=True,
+        changed_fn_ids={"func/g"},
+        all_sites=[],
+        changed_count=0,
+    )
+
+    apply_digest_changes(loaded, {"func/f": "new"})
+
+    assert loaded.changed_fn_ids == {"func/f", "func/g"}
+
+
+@pytest.mark.unit
+def test_run_setup_fingerprints_the_source_after_the_backup_restore_and_before_any_mutant_is_written(
+    tmp_path, monkeypatch
+):
+    from mutate4py import _source_loading
+    from mutate4py._source_loading import _prepare_run_setup
+
+    clean = "def f(a, b):\n    return a > b\n"
+    mutant = "def f(a, b):\n    return a >= b\n"
+    src_path = str(tmp_path / "calc.py")
+    with open(src_path, "w") as f:
+        f.write(mutant)
+    with open(src_path + ".bak", "w") as f:
+        f.write(clean)
+    seen_by_fingerprint = []
+
+    def fingerprint(cwd, pytest_args):
+        with open(src_path) as f:
+            seen_by_fingerprint.append(f.read())
+        return "fp"
+
+    monkeypatch.setattr(_source_loading, "tests_fingerprint", fingerprint)
+
+    _prepare_run_setup(path=src_path, source=mutant, manifest_file=False, cwd=str(tmp_path), pytest_args=[])
+
+    assert seen_by_fingerprint == [clean]

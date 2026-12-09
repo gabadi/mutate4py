@@ -1,22 +1,4 @@
-"""Worker-process entry point for parallel dispatch: a JSON-lines
-request/response server over stdin/stdout.
-
-Spawned once per Worker by `_worker_protocol.WorkerProcessExecutor` — never
-imported by orchestrator code — and stays alive for the Worker's whole run:
-one primed Executor per Worker answering one `run()` request per line, not a
-fresh subprocess per Mutant. Keep it that way; the priming cost is the whole
-reason this process exists.
-
-The spawn runs under the Worker's own provisioned interpreter
-(`<worker_root>/.venv/bin/python`), so the pytest this process drives, and the
-plugin kill switches computed here, are the Worker venv's. `mutate4py` itself
-is reached through a symlink-only import root on PYTHONPATH, so the
-orchestrator's site-packages never leak into the Worker.
-
-`MUTATE4PY_WORKER_ID` is set in this process's environment rather than passed
-per request, because a forked child inherits it for free; see
-`_django_worker_plugin` for what reads it back and why.
-"""
+"""Worker-process entry point for parallel dispatch: a JSON-lines request/response server over stdio."""
 
 import dataclasses
 import functools
@@ -49,13 +31,7 @@ class WorkerServerArgs:
 
 
 def parse_worker_argv(argv: list[str]) -> WorkerServerArgs:
-    """Read back what `_worker_protocol.worker_server_argv` encoded.
-
-    The worker_id slot is optional and may be present but empty (that is how
-    the encoder spells "this Worker has no id"); both spellings decode to None.
-    The ran-at-import slot is likewise optional, empty meaning no lines.
-    Everything after it is the prime args.
-    """
+    """Read back what `_worker_protocol.worker_server_argv` encoded; an empty worker_id slot is None."""
     return WorkerServerArgs(
         cwd=argv[0],
         guarded_path=argv[1],
@@ -71,17 +47,14 @@ def _decode_lines(slot: str) -> frozenset[int]:
 
 
 def worker_environ_updates(worker_id: str | None) -> dict[str, str]:
-    """The environment entries this Worker's forked children must inherit;
-    empty for a Worker with no id. See the module docstring for why this
-    travels in the environment rather than per request."""
+    """The environment entries this Worker's forked children inherit; empty for a Worker with no id."""
     if worker_id is None:
         return {}
     return {"MUTATE4PY_WORKER_ID": worker_id}
 
 
 def _worker_plugin_args(worker_id: str | None) -> list[str]:
-    """The Django worker plugin every dispatch from this Worker carries (only for
-    a Worker with an id: its plugin reads the id from the environment)."""
+    """The Django worker plugin args for a Worker with an id; its plugin reads the id from the environment."""
     return list(_DJANGO_WORKER_PLUGIN_ARGS) if worker_id is not None else []
 
 
@@ -93,12 +66,7 @@ def _serve(
     plugin_args: Sequence[str],
     neutralise: Callable[[Sequence[str]], Sequence[str]],
 ) -> None:
-    """Answer one request per non-empty line until instream closes: a describe
-    request with the executor's description, anything else with a run() status.
-
-    Each dispatch gets the kill switches `neutralise` picks for its own args, computed
-    by this process's interpreter and environment, which run the pytest they apply to,
-    then `plugin_args`."""
+    """Answer one JSON request per line until instream closes, with a describe or run() reply."""
     for line in instream:
         line = line.strip()
         if not line:
@@ -114,13 +82,12 @@ def _serve(
         outstream.flush()
 
 
-def main(argv: list[str]) -> None:
-    # mutate4py's package logger writes INFO records live to stdout (for CLI
-    # progress) — a Worker subprocess's stdout is this JSON-lines protocol
-    # instead, so any INFO log during executor selection (e.g. the
-    # forking-unavailable fallback note) would corrupt framing exactly like
-    # the unflushed-pytest-output bug already fixed for this protocol.
+def _keep_info_off_protocol_stdout() -> None:
     logging.getLogger("mutate4py").setLevel(logging.WARNING)
+
+
+def main(argv: list[str]) -> None:
+    _keep_info_off_protocol_stdout()
     args = parse_worker_argv(argv)
     os.environ.update(worker_environ_updates(args.worker_id))
     executor = _prepare_executor(

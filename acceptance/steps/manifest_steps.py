@@ -28,9 +28,18 @@ STEP_HANDLERS, step, run_step = make_registry()
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _FIXTURES_DIR = os.path.join(_REPO_ROOT, "acceptance", "fixtures")
 _BEGIN_MARKER = "# mutate4py-manifest-begin"
+_STALE_FIXTURE_FOOTER = (
+    "# mutate4py-manifest-begin\n"
+    '# {"version":1,"tested_at":"2026-06-26T05:00:00+00:00","module_hash":"0cda33bca5e69d6323'
+    '61a1bdd46fa5cdd77fb1e9852f38a8e93e1ab5ba0d7a88","functions":[{"id":"func/multiply","name'
+    '":"multiply","line":1,"end_line":2,"hash":"a7977e8f3bab7252898db6cde8d6470a0203721e034e8'
+    '97a3177ff2c6ffa91ea"},{"id":"func/divide","name":"divide","line":5,"end_line":6,"hash":"'
+    '55279b58e6f35083b2bf66e23e45a345480dbbe46c8f2d737fd695bca3193967"}]}'
+    "\n"
+    "# mutate4py-manifest-end\n"
+)
 _END_MARKER = "# mutate4py-manifest-end"
 
-# ── Source fixtures ────────────────────────────────────────────────────────────
 
 _DEFINITION_SOURCES = {
     "def foo": "def foo():\n    return 1\n",
@@ -38,21 +47,17 @@ _DEFINITION_SOURCES = {
     "class C with method m": "class C:\n    def m(self):\n        return 1\n",
 }
 
-# Edits for scenario-9 and scenario-12
 _BASE_FN_SRC = "def foo(a, b):\n    return a + b\n"
 
 _EDITED_SOURCES = {
     "reformatting whitespace": "def foo(a, b):\n    return  a + b\n",
     "editing a comment": "def foo(a, b):\n    # edited comment\n    return a + b\n",
-    # Rename an internal variable so the function id stays func/foo but hash changes
     "renaming the function": "def foo(x, y):\n    return x + y\n",
     "changing a numeric literal": "def foo(a, b):\n    return a + 2\n",
     "changing an operator": "def foo(a, b):\n    return a - b\n",
-    # for --update-manifest scenario-12
-    "nothing": None,  # no change
+    "nothing": None,
 }
 
-# footer fixtures for scenario-7
 _FOOTER_SOURCES = {
     "(no markers at all)": "x = 1\n",
     "# mutate4py-manifest-begin only, no end marker": ("x = 1\n# mutate4py-manifest-begin\n# {}\n"),
@@ -85,9 +90,7 @@ ctx = Context()
 
 
 def setup_copy(fixture_name: str) -> str:
-    """Copy a committed fixture into a scratch dir and point the scenario at the copy.
-
-    --update-manifest rewrites its file in place, so a scenario never runs against the committed fixture."""
+    """Copy a committed fixture into a scratch dir and point the scenario at the copy."""
     ctx.tmpdir = tempfile.mkdtemp(prefix="manifest_")
     ctx.source_path = os.path.join(ctx.tmpdir, fixture_name)
     shutil.copy2(os.path.join(_FIXTURES_DIR, fixture_name), ctx.source_path)
@@ -102,9 +105,6 @@ def _write_tmp(content: str) -> str:
     with open(path, "w") as f:
         f.write(content)
     return path
-
-
-# ── Given steps ────────────────────────────────────────────────────────────────
 
 
 @step(r"a Python source file with no embedded manifest")
@@ -211,7 +211,6 @@ def given_file_then_changed(m, params):
         new_src = "def foo(a, b):\n    return a - b\n"
     else:
         raise ValueError(f"unknown edit: {edit!r}")
-    # Re-embed manifest with new source (keep current manifest footer)
     manifest = build_manifest(ctx.source)
     ctx.embedded = embed_manifest(new_src, manifest)
     ctx.source_path = _write_tmp(ctx.embedded)
@@ -239,11 +238,10 @@ def given_copy_reformatted(m, params):
 def given_copy_with_stale_manifest(m, params):
     fixture = params.get("fixture") or m.group(1)
     path = setup_copy(fixture)
+    with open(path, "a") as f:
+        f.write("\n\n" + _STALE_FIXTURE_FOOTER)
     with open(path) as f:
         assert _BEGIN_MARKER in f.read(), f"fixture {fixture!r} has no manifest to be stale"
-
-
-# ── When steps ─────────────────────────────────────────────────────────────────
 
 
 @step(r"a manifest is embedded into the file")
@@ -276,9 +274,6 @@ def when_cli_update_manifest(m, params):
 @step(r'the command "mutate4py <missing> --update-manifest" is run')
 def when_cli_update_manifest_missing(m, params):
     ctx.cli_result = run_mutate4py(ctx.source_path, "--update-manifest")
-
-
-# ── Then steps ─────────────────────────────────────────────────────────────────
 
 
 @step(r'the file contains the line "(.+)"')
@@ -383,7 +378,6 @@ def then_exactly_one_begin(m, params):
 def then_body_identical(m, params):
     begin = ctx.embedded.index("# mutate4py-manifest-begin")
     body = ctx.embedded[:begin]
-    # body must not contain begin marker and must equal original source stripped of manifest
     original_begin = ctx.source.find("# mutate4py-manifest-begin")
     if original_begin != -1:
         expected_body = ctx.source[:original_begin]
@@ -428,7 +422,7 @@ def then_copy_has_single_footer(m, params):
 
 @step(r"no test command is run")
 def then_no_test_cmd(m, params):
-    pass  # --update-manifest is read-only w.r.t. test execution
+    pass
 
 
 @step(r'the file footer is "(.*)"')
@@ -455,7 +449,6 @@ def then_usage_error(m, params):
 
 @step(r"no manifest is written")
 def then_no_manifest_written(m, params):
-    # path doesn't exist, so nothing to check
     assert not os.path.exists(ctx.source_path), f"file unexpectedly exists: {ctx.source_path}"
 
 
@@ -469,7 +462,6 @@ def then_exit_status(m, params):
     expected = int(params.get("exit") or m.group(1))
     assert ctx.cli_result is not None, "no CLI result captured"
     assert_exit_status(ctx.cli_result.returncode, expected, ctx.cli_result.stdout)
-
 
 
 _SCORED_SOURCE = "def f(a, b):\n    return a > b\n"
@@ -549,17 +541,8 @@ def then_record_byte_identical(m, params):
     assert _project_read(_RECORD_PATH) == ctx.scored_record, "the fingerprint record changed"
 
 
-# ── Helpers ────────────────────────────────────────────────────────────────────
-
-
 def _parse_fn_spec(spec: str, *, allow_bare_ids: bool = True) -> dict | None:
-    """Parse 'none' or 'func/a:h1, func/b:h2' into a manifest dict.
-
-    allow_bare_ids=False rejects entries missing ':hash' instead of defaulting
-    to hash 'h0' — used for "previous" specs, where every real example always
-    carries an explicit hash, so a colon-less entry only ever means corrupted
-    input, not an intentional shorthand.
-    """
+    """Parse 'none' or 'func/a:h1, func/b:h2' into a manifest dict."""
     if spec.strip() == "none":
         return None
     functions = []

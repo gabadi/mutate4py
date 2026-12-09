@@ -1,22 +1,4 @@
-"""Module size guard: hand-rolled, not delegated to a linter.
-
-Ruff has no file-length rule and has declined to add one — the upstream
-Pylint `too-many-lines` tracking issue is marked out of scope as
-formatter-incompatible, and a complete implementation was submitted and
-closed unmerged. No linter anywhere counts top-level definitions per
-module. The existing gates (crap, coverage, dry) are all scoped below the
-file, so nothing stops a module from growing to hundreds of lines and dozens
-of definitions with every other gate green. Do not "simplify" this away by
-reaching for a ruff rule that does not exist.
-
-Two axes (physical lines, top-level definitions), one flat cap per axis,
-no per-file escape hatch. An earlier version of this guard (issue #38)
-ratcheted an exemption entry per over-cap file instead of enforcing the
-flat cap directly — that ratchet made raising a number in a committed
-table the cheapest green move for a growing file, cheaper than the
-extraction it was meant to force. Every file now measures against the
-flat cap only; if a file grows past it, shrink the file.
-"""
+"""Fail when a module exceeds one flat cap on physical lines or top-level definitions."""
 
 import ast
 from dataclasses import dataclass
@@ -45,10 +27,7 @@ def measure(path: Path) -> tuple[int, int]:
 
 
 def check_file(rel_path: str, path: Path, caps: Caps) -> str | None:
-    """Return a violation message for path, or None if it is clean.
-
-    rel_path is the name printed in violation messages.
-    """
+    """Return a violation message for path, or None if it is clean."""
     lines, defs = measure(path)
     if lines <= caps.max_lines and defs <= caps.max_defs:
         return None

@@ -1,9 +1,4 @@
-"""Unit tests for the exit-code table and batch severity (#76).
-
-Severity runs 2 > 1 > 3 > 0: a survivor (3) never masks a usage or parse
-error (2), and a failure (1) outranks a survivor. The batch tests drive
-_run_files_and_exit with a fake per-file runner; no subprocess runs.
-"""
+"""Unit tests for the exit-code table and batch severity (#76)."""
 
 import argparse
 
@@ -66,12 +61,8 @@ def test_scored_run_exit_code_zero_when_allowed():
     assert scored_run_exit_code(2, allow_survivors=True) == EXIT_OK
 
 
-# ── batch severity through _run_files_and_exit ───────────────────────────────
-
-
 def _batch_exit_code(monkeypatch, outcomes):
-    """Run _run_files_and_exit over files whose per-file outcome is an exit code,
-    or None for a file that fails to parse. Returns the SystemExit code."""
+    """Return the SystemExit code of a batch run where None marks a file that fails to parse."""
     import mutate4py._dispatch as dispatch
 
     def fake_run_on_file(args, py_file, source, cwd, measurement=None):

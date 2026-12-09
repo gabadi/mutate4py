@@ -45,9 +45,6 @@ from acceptance.steps.cli_surface_helpers import (
 )
 
 
-# ── split_flags ───────────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_split_flags_simple():
     assert split_flags("--scan") == ["--scan"]
@@ -63,9 +60,6 @@ def test_split_flags_quoted_value():
     assert split_flags('--pytest-args "-x -k foo"') == ["--pytest-args", "-x -k foo"]
 
 
-# ── default_source / REACHING_TEST ────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_default_source_is_nonempty():
     src = default_source()
@@ -76,9 +70,6 @@ def test_default_source_is_nonempty():
 def test_reaching_test_calls_the_default_sources_function():
     assert "import sample" in REACHING_TEST
     assert "sample.calc(2, 1)" in REACHING_TEST
-
-
-# ── single_flag_args ──────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -95,9 +86,6 @@ def test_single_flag_regular_adds_scan():
     assert "--scan" in args
     assert "--mutation-warning" in args
     assert "--allow-survivors" not in args
-
-
-# ── two_flag_args ─────────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -128,9 +116,6 @@ def test_two_flag_args_no_run_flag_never_gets_survivor_flag():
     assert "--allow-survivors" not in args
 
 
-# ── described_args ────────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_described_args_bogus_flag():
     args = described_args("a valid file with --bogus-flag", "s.py")
@@ -154,9 +139,6 @@ def test_described_args_nonexistent_path():
 def test_described_args_unknown_raises():
     with pytest.raises(NotImplementedError):
         described_args("unknown description", "s.py")
-
-
-# ── accepted_flags_args ───────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -195,9 +177,6 @@ def test_accepted_flags_unknown_raises():
         accepted_flags_args("--unknown-combo", "s.py")
 
 
-# ── require_result ────────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_require_result_none_raises():
     with pytest.raises(AssertionError):
@@ -208,9 +187,6 @@ def test_require_result_none_raises():
 def test_require_result_returns_value():
     obj = object()
     assert require_result(obj) is obj
-
-
-# ── assert_accepted ───────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -224,9 +200,6 @@ def test_assert_accepted_fails_on_nonzero():
         assert_accepted(1, "out", "err")
 
 
-# ── assert_usage_error ────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_assert_usage_error_passes_on_nonzero():
     assert_usage_error(2, "", "")
@@ -236,9 +209,6 @@ def test_assert_usage_error_passes_on_nonzero():
 def test_assert_usage_error_fails_on_zero():
     with pytest.raises(AssertionError):
         assert_usage_error(0, "out", "err")
-
-
-# ── assert_nonzero_exit ───────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -252,9 +222,6 @@ def test_assert_nonzero_exit_fails_on_zero():
         assert_nonzero_exit(0)
 
 
-# ── assert_zero_exit ──────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_assert_zero_exit_passes():
     assert_zero_exit(0, "")
@@ -264,9 +231,6 @@ def test_assert_zero_exit_passes():
 def test_assert_zero_exit_fails_on_nonzero():
     with pytest.raises(AssertionError):
         assert_zero_exit(1, "err")
-
-
-# ── assert_no_analysis ────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -286,9 +250,6 @@ def test_assert_no_analysis_fails_on_run():
         assert_no_analysis("Mutation run:")
 
 
-# ── assert_usage_printed ──────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_assert_usage_printed_with_usage():
     assert_usage_printed("usage: mutate4py ...")
@@ -305,9 +266,6 @@ def test_assert_usage_printed_fails_on_empty():
         assert_usage_printed("")
 
 
-# ── assert_usage_lists_max_workers ────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_assert_usage_lists_max_workers_passes():
     assert_usage_lists_max_workers("  --max-workers N  number of workers")
@@ -317,9 +275,6 @@ def test_assert_usage_lists_max_workers_passes():
 def test_assert_usage_lists_max_workers_fails():
     with pytest.raises(AssertionError):
         assert_usage_lists_max_workers("usage: mutate4py [options]")
-
-
-# ── assert_worker_count ───────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -360,9 +315,6 @@ def test_assert_worker_count_fails_when_the_run_reports_none():
         assert_worker_count("Total mutation sites: 1\n", "4", 0, "")
 
 
-# ── assert_dispatched_to ──────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_assert_dispatched_scan_passes():
     assert_dispatched_to("scan surface", 0, "Mutation scan: foo.py", "")
@@ -393,9 +345,6 @@ def test_assert_dispatched_run_loop_passes_on_output():
 def test_assert_dispatched_unknown_raises():
     with pytest.raises(NotImplementedError):
         assert_dispatched_to("unknown target", 0, "", "")
-
-
-# ── --exclude helpers ─────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -437,9 +386,6 @@ def test_assert_only_reported_fails_when_another_file_appears():
 def test_assert_only_reported_fails_when_nothing_is_reported():
     with pytest.raises(AssertionError):
         assert_only_reported("", "keep.py")
-
-
-# ── project env + baseline sentinel fixtures ─────────────────────────────────
 
 
 @pytest.mark.unit
@@ -523,9 +469,6 @@ def test_assert_no_baseline_run_fails_when_marker_present(tmp_path):
         assert_no_baseline_run(str(marker))
 
 
-# ── running-interpreter run, literal resolution, baseline marker ─────────────
-
-
 @pytest.mark.unit
 def test_run_with_running_interpreter_runs_mutate4py_module_in_cwd(monkeypatch, tmp_path):
     calls = []
@@ -540,7 +483,6 @@ def test_run_with_running_interpreter_runs_mutate4py_module_in_cwd(monkeypatch, 
     assert argv == [sys.executable, "-m", "mutate4py", "--scan"]
     env = kwargs.pop("env")
     assert kwargs == {"capture_output": True, "text": True, "cwd": str(tmp_path)}
-    # The baseline pytest it may start loads no plugin but the ones acceptance names.
     assert env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] == "1"
 
 
@@ -557,12 +499,15 @@ def test_assert_baseline_run_fails_when_marker_absent(tmp_path):
         assert_baseline_run(str(tmp_path / "baseline_ran"))
 
 
-# ── rejected invocations ──────────────────────────────────────────────────────
+@pytest.mark.unit
+def test_rejected_args_pairs_a_removed_flag_with_no_pytest_args():
+    assert rejected_args("--mutate-all", "s.py") == ["s.py", "--mutate-all"]
 
 
 @pytest.mark.unit
-def test_rejected_args_pairs_a_removed_flag_with_a_scored_run():
-    assert rejected_args("--mutate-all", "s.py") == ["s.py", "--pytest-args", "", "--mutate-all"]
+@pytest.mark.parametrize("flag", ["--lines 7", "--since-last-run", "--mutate-all"])
+def test_rejected_args_removed_flags_carry_no_empty_pytest_args(flag):
+    assert "--pytest-args" not in rejected_args(flag, "s.py")
 
 
 @pytest.mark.unit

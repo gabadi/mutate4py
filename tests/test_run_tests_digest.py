@@ -1,10 +1,4 @@
-"""A scored run records each scored function's tests digest in the Manifest (#105).
-
-These runs take a real Measurement: pytest runs under coverage on a small
-project in the run's cwd, so the digest is built from the reach a real session
-recorded. Mutants are reported killed by a fake executor, so every function is
-scored clean and no test has to tell mutants apart.
-"""
+"""A scored run records each scored function's tests digest in the Manifest."""
 
 import io
 import json
@@ -19,7 +13,6 @@ from ._worker_fakes_helpers import FakeExecutor
 from mutate4py._runner import RunMutationsRequest, run_mutations
 
 SRC = "def f(a, b):\n    return a > b\n"
-# Imports the function, so its one Site is reached by a real test.
 TEST_CALC = "from calc import f\n\n\ndef test_gt():\n    assert f(2, 1) is True\n"
 
 
@@ -91,8 +84,7 @@ def _forget_digests(src_path: str, *, manifest_file: bool) -> None:
 def test_a_scored_run_records_the_tests_digest_and_an_unchanged_function_without_one_gains_it_on_rerun(
     tmp_path, manifest_file
 ):
-    """One scored run records the function's tests digest (#105). Its Manifest is then stored as
-    a 0.2.x run left it, and the rerun, which does not rescore the unchanged function, gives it one."""
+    """A rerun over a 0.2.x Manifest gives the unchanged function its tests digest."""
     src_path = _write_project(tmp_path)
     first_executor = FakeExecutor("killed")
 
@@ -118,8 +110,6 @@ def test_a_scored_run_records_the_tests_digest_and_an_unchanged_function_without
 ACCEPTANCE_STEPS = "STEP = 'first'\n"
 OUTSIDE_HELPER = "VALUE = 'first'\n"
 CALC_SUPPORT = "LABEL = 'first'\n"
-# Imports all three helpers, so each one is among the session's modules. Only the support module
-# under tests/ may enter the digest: the acceptance helper and the file at rootdir must stay out.
 TEST_CALC_WITH_HELPERS = (
     "from acceptance import steps\n"
     "from outside_helper import VALUE\n"
@@ -202,15 +192,10 @@ def test_a_digestless_entry_adopts_a_test_root_change_as_its_digest_without_resc
     assert second["tests_digest"] != first["tests_digest"]
 
 
-# ── #106: a stored digest that changes re-scores its function; the skip rule ──
-
-# Two functions, each reached by its own test file, so a test can tell which
-# FunctionIDs a run re-scored from the per-Mutant progress lines.
 TWO_FUNCTIONS = "def f(a, b):\n    return a > b\n\n\ndef g(a, b):\n    return a > b\n"
 TEST_F = "from calc import f\n\n\ndef test_f():\n    assert f(2, 1) is True\n"
 TEST_G = "from calc import g\n\n\ndef test_g():\n    assert g(2, 1) is True\n"
 TEST_UNRELATED = "def test_unrelated():\n    assert 1 + 1 == 2\n"
-# Imports both functions and calls neither: its reach is the two def lines only.
 TEST_IMPORT_ONLY = "from calc import f, g\n\n\ndef test_nothing():\n    pass\n"
 _PROGRESS_FID = re.compile(r"^\[\d+/\d+\] \S+ line \d+ .*: (\S+)$")
 
@@ -419,8 +404,6 @@ def test_recorded_survivors_of_a_skipped_function_print_apart_and_count_toward_t
     caplog.set_level(logging.INFO)
     src_path = _write_two_function_project(tmp_path)
     _run(src_path, FakeExecutor("survived"), manifest_file=False)
-    # Editing g's body moves its hash, so g is re-scored and f, unchanged, is skipped.
-    # The edit goes into the file as it stands, so the Manifest footer run 1 wrote survives it.
     with open(src_path) as f:
         current = f.read()
     with open(src_path, "w") as f:

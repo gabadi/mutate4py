@@ -1,7 +1,4 @@
-"""Runner wiring for a run handed a Measurement (issue #96): a narrowed Mutant
-keeps the Measurement's positional args, and the timeout policy budgets the
-full set as the Measurement's ALL plus the measured Per-Mutant overhead.
-"""
+"""Runner wiring for a run handed a Measurement: narrowed Mutants and the timeout budget."""
 
 import pytest
 
@@ -74,7 +71,6 @@ def test_the_timeout_policy_budgets_the_full_set_as_all_and_adds_the_measured_ov
 
     policy = _prepare_baseline_and_executor(request, setup, measurement, [], use_parallel=False).timeout_policy
 
-    # max(1.0, 3.0 x 2.0) + 0.5 for both the full set and one Mutant's own tests.
     assert policy.timeout_for(None) == 6.5
     assert policy.timeout_for(frozenset({"tests/test_calc.py::test_gt"})) == 6.5
     assert budgeted == [ALL, frozenset({"tests/test_calc.py::test_gt"})]
@@ -241,13 +237,13 @@ def test_a_run_report_prints_its_time_and_executor_lines_between_the_mutation_re
 class _CallerOwnedExecutor:
     """Stands in for an executor the caller already owns and primed: any use here fails the test."""
 
-    def prime(self):  # pragma: no cover - the run must never re-prime it
+    def prime(self):  # pragma: no cover
         raise AssertionError("a caller-supplied executor must not be re-primed")
 
-    def run(self, args, timeout, *, control=False):  # pragma: no cover - never dispatched here
+    def run(self, args, timeout, *, control=False):  # pragma: no cover
         raise AssertionError("must not dispatch")
 
-    def describe(self):  # pragma: no cover - never described here
+    def describe(self):  # pragma: no cover
         raise AssertionError("must not describe")
 
 
@@ -312,3 +308,30 @@ def test_a_parallel_run_selects_the_executor_a_serial_run_selects(tmp_path, monk
             "ran_at_import": frozenset({4}),
         }
     ]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("use_parallel", "expected_pytest_args"),
+    [(True, ["tests/"]), (False, ["tests/", "--no-cov"])],
+)
+def test_a_parallel_run_leaves_the_kill_switches_to_its_workers_and_confirms_with_them(
+    use_parallel, expected_pytest_args
+):
+    from types import SimpleNamespace
+
+    from mutate4py._runner import SelectionOutcome, _mutant_exec_ctx
+
+    request = SimpleNamespace(
+        path="calc.py", cwd="/proj", pytest_args=["tests/"], forking_requested=True, executor=None
+    )
+    outcome = SelectionOutcome(
+        executor="the run's executor",
+        use_parallel=use_parallel,
+        mutant_pytest_args=["tests/", "--no-cov"],
+        measurement=SimpleNamespace(positional_args=(), empty_lines=lambda path: frozenset()),
+    )
+
+    ctx = _mutant_exec_ctx(request, outcome)
+
+    assert (ctx.pytest_args, ctx.full_test_args) == (expected_pytest_args, ["tests/", "--no-cov"])

@@ -1,7 +1,4 @@
-"""Source loading for the run loop: backup rescue, manifest diffing against the
-prior run, and site discovery on the stripped source — everything that must
-happen before coverage acquisition and site selection can start.
-"""
+"""Source loading for the run loop: backup rescue, manifest diffing and site discovery on the stripped source."""
 
 import dataclasses
 import logging
@@ -56,17 +53,7 @@ class ManifestDiff(NamedTuple):
 
 
 def _compute_manifest_diff(source: str, loc: ManifestLocation) -> ManifestDiff:
-    """Strip manifest, discover sites, diff.
-
-    changed_fn_ids also holds every function with recorded survivors and no tests
-    digest: such a function is not current, so the next default run retries it
-    even when its hash is unchanged. It also holds every function whose accepted
-    survivor lost its marker, and every Unscored function, which a
-    default run scores. The "Changed mutation sites" count includes those Sites too.
-    A run scores a changed function even when no covered Site reaches it. Functions whose
-    stored tests digest changed join changed_fn_ids later, once the Measurement has run
-    (apply_digest_changes).
-    """
+    """Strip the manifest, discover the sites and diff them against the stored one into the changed set."""
     clean_source = strip_manifest(source)
     existing_manifest, manifest_exists = _read_existing_manifest(source, loc)
     current_manifest = build_manifest(clean_source)
@@ -100,7 +87,7 @@ def _function_scores(scored_run: ScoredRun | None, candidate_manifest: dict) -> 
     return scored_run.function_scores([fn["id"] for fn in candidate_manifest["functions"]])
 
 
-def _finalize_source(  # noqa: PLR0913 - keeps the positional contract tests/test_source_loading.py relies on
+def _finalize_source(  # noqa: PLR0913
     clean_source: str,
     bak_path: str,
     loc: ManifestLocation,
@@ -113,11 +100,6 @@ def _finalize_source(  # noqa: PLR0913 - keeps the positional contract tests/tes
     write_manifest: bool = True,
     original_source: str | None = None,
 ) -> dict | None:
-    # Unlike update_manifest, the write can't be skipped outright: a run with
-    # selected sites leaves the last-tested mutant on disk (the per-site loop
-    # never reverts), so clean_source must always be restored. Only the
-    # manifest choice is conditional — reusing existing_manifest keeps the
-    # written bytes identical to what's already on disk when nothing changed.
     candidate_manifest = build_manifest(clean_source)
     scores = _function_scores(scored_run, candidate_manifest)
     manifest_to_embed = existing_manifest
@@ -172,11 +154,7 @@ def _changed_site_count(all_sites: list[Site], changed_fn_ids: set[str]) -> int:
 
 
 def apply_digest_changes(loaded: LoadedSource, fresh_digests: dict[str, str]) -> None:
-    """Add the functions whose stored tests digest this run's Measurement no longer matches (#106).
-
-    Called after the Measurement and before any Site is selected, so the added functions are
-    selected like any changed function. The changed Site count is updated to match.
-    """
+    """Add the functions whose stored tests digest the Measurement no longer matches to the changed set."""
     changed = functions_with_changed_digest(loaded.existing_manifest, fresh_digests)
     if not changed:
         return
@@ -199,6 +177,5 @@ def _prepare_run_setup(*, path: str, source: str, manifest_file: bool, cwd: str,
     bak_path = os.path.join(source_dir, os.path.basename(path) + ".bak")
     loc = ManifestLocation(path=path, manifest_file=manifest_file)
     loaded = _load_clean_source(bak_path, source, loc)
-    # After the backup restore, and before any Mutant is written: the fingerprint reads the source as it is restored.
     fingerprint = tests_fingerprint(cwd, shlex.join(pytest_args))
     return RunSetup(bak_path=bak_path, loc=loc, loaded=loaded, fingerprint=fingerprint)

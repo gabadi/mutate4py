@@ -1,15 +1,9 @@
-"""Pure helpers for coverage acceptance step files.
-
-A run measures coverage itself (ADR 0027), so the scenarios build real pytest
-projects. The fixture texts and assertions live here, with unit tests in
-tests/test_coverage_helpers.py.
-"""
+"""Pure helpers for coverage acceptance step files."""
 
 import os
 
 REMOVED_FLAG_MESSAGE = "removed in 0.3.0: the run measures coverage itself"
 
-# Each coverage or test-context flag removed in 0.3.0, keyed by its feature row, as the tokens that supply it.
 REMOVED_FLAG_TOKENS = {
     "--cov-cmd CMD": ["--cov-cmd", "true"],
     "--lcov cov.info": ["--lcov", "cov.info"],
@@ -18,17 +12,12 @@ REMOVED_FLAG_TOKENS = {
     "--build-test-contexts OUT": ["--build-test-contexts", "out.coverage"],
 }
 
-# A conftest.py that imports the module while pytest loads it. Its lines run before
-# any test starts, so they are recorded under the Empty context.
 IMPORTING_CONFTEST = "import sample  # noqa: F401\n"
 
-# A module whose only site is a module-level line: it runs when the module is imported.
 IMPORT_TIME_SOURCE = "A = 3\nB = A + 1\n"
 
-# A function whose comparison is on line 2 of a two-armed branch.
 HALF_TAKEN_BRANCH_SOURCE = "def f1(a, b):\n    if a > b:\n        return 1\n    return 0\n"
 
-# Takes only the arm where the comparison is false: the other arm never runs.
 HALF_TAKEN_BRANCH_TEST = "import sample\n\n\ndef test_one_arm():\n    assert sample.f1(0, 1) == 0\n"
 
 PASSING_TEST = "def test_qa():\n    pass\n"

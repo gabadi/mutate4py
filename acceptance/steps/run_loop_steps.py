@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 from acceptance.steps.cli_surface_helpers import assert_exit_status, mark_site_lines, survivor_flag
 from acceptance.steps.run_loop_helpers import (
     FAILING_TEST_BODY,
-    ROOT_CONFTEST,
+    ROOT_PYTEST_INI,
     SAMPLE_MODULE,
     compare_source,
     function_names,
@@ -96,17 +96,13 @@ def _set_tests(body: str) -> None:
     _write_test(ctx.test_script, body)
 
 
-# ── Background ────────────────────────────────────────────────────────────────
-
-
 @step(r"a Python source file with covered mutation sites")
 def given_source_with_covered_sites(m, params):
     _reset_ctx()
     d = _ensure_tmpdir()
     ctx.src_path = os.path.join(d, f"{SAMPLE_MODULE}.py")
     _write_default_source(ctx.src_path)
-    # An empty conftest.py puts the project root on sys.path for the tests.
-    _write_test(os.path.join(d, "conftest.py"), ROOT_CONFTEST)
+    _write_test(os.path.join(d, "pytest.ini"), ROOT_PYTEST_INI)
 
 
 @step(r"a baseline test command that passes")
@@ -115,16 +111,11 @@ def given_baseline_passes(m, params):
     tests_dir = os.path.join(d, "tests")
     os.makedirs(tests_dir, exist_ok=True)
     ctx.test_script = os.path.join(tests_dir, "test_qa.py")
-    # By default the tests reach the site and check nothing; outcome steps override
     _set_tests(reaching_test_body(SAMPLE_MODULE, ["calc"]))
-
-
-# ── Given steps ───────────────────────────────────────────────────────────────
 
 
 _OUTCOME_FOR_RUN = {"exit nonzero": "kill", "exit zero": "survive", "exceed timeout": "timeout"}
 
-# The mutant timeout is max(min-timeout, factor x baseline); a short floor keeps timeout scenarios quick.
 _FAST_TIMEOUT_ARGS = ["--timeout-factor", "1", "--min-timeout", "0.1"]
 
 
@@ -160,7 +151,6 @@ def given_uncovered_sites(m, params):
     n = int(params.get("uncovered") or m.group(1))
     if n == 0:
         return
-    # Functions no test calls: their sites are never reached by the Measurement.
     with open(ctx.src_path, "a") as f:
         f.write(uncalled_source(n, 1))
 
@@ -172,7 +162,6 @@ def given_single_site_line7(m, params):
     fid = params.get("func/calc") or m.group(1)
     orig = params.get("a > b") or m.group(2)
     mutant = params.get("a >= b") or m.group(3)
-    # Build source with exactly one site on line 7 in function func/calc
     source = textwrap.dedent("""\
         # line 1
         # line 2
@@ -200,7 +189,6 @@ def given_baseline_fails(m, params):
 def given_manifest_state(m, params):
     has = params.get("has") or m.group(1)
     if has == "has":
-        # Embed a manifest into the source
         import sys as _sys
 
         _sys.path.insert(0, os.path.join(REPO_ROOT, "src"))
@@ -246,20 +234,16 @@ def given_at_least_one_uncovered(m, params):
 
     with open(ctx.src_path) as f:
         src = f.read()
-    # Extract any existing manifest before modifying
     existing_manifest, had_manifest = extract_manifest(src)
     clean = strip_manifest(src)
-    # Append uncovered function to the clean body
     extra = "def uncov(a, b):\n    return a > b\n"
     new_clean = clean + extra
-    # Re-embed manifest if it existed
     if had_manifest and existing_manifest is not None:
         new_src = embed_manifest(new_clean, existing_manifest)
     else:
         new_src = new_clean
     with open(ctx.src_path, "w") as f:
         f.write(new_src)
-    # No test calls the extra function, so its site is uncovered
 
 
 @step(r'the file has "([^"]*)" total mutation sites')
@@ -268,7 +252,6 @@ def given_total_sites(m, params):
     source, _ = compare_source(n)
     with open(ctx.src_path, "w") as f:
         f.write(source)
-    # The warning counts every site, reached or not; nothing calls these, so no mutant runs.
     _set_tests("def test_qa():\n    pass\n")
 
 
@@ -281,19 +264,14 @@ def given_warning_threshold(m, params):
 @step(r'a "\.mutate4py\.bak" file exists from a previous interrupted run')
 def given_bak_exists(m, params):
     bak_path = ctx.src_path + ".bak"
-    # bak holds the clean source
     with open(ctx.src_path) as f:
         clean = f.read()
     with open(bak_path, "w") as f:
         f.write(clean)
-    # Source currently has a mutant spliced in (simulates interruption)
     with open(ctx.src_path, "w") as f:
         f.write(clean.replace("a > b", "a >= b"))
     ctx.bak_exists_setup = True
     ctx.expected_body = clean
-
-
-# ── When steps ────────────────────────────────────────────────────────────────
 
 
 @step(r"I run mutate4py mutating that file")
@@ -304,14 +282,9 @@ def when_run(m, params):
             ctx.expected_body = strip_manifest(f.read())
     args = [ctx.src_path, "--pytest-args", "tests"]
     args += ctx.extra_cli_args + ctx.timeout_args
-    # Scored runs exit 3 on an unaccepted survivor. Only the survivor-gate
-    # scenario runs without --allow-survivors; the rest assert exit 0 for other reasons.
     if not ctx.survivor_gate_under_test:
         args += survivor_flag(args)
     ctx.cli_result = _run_mutate4py(d, *args)
-
-
-# ── Then steps ────────────────────────────────────────────────────────────────
 
 
 @step(r'the progress line for that mutant shows status "([^"]*)"')
@@ -423,11 +396,8 @@ def then_run_differential(m, params):
     is_diff = params.get("isDifferential") or m.group(1)
     stdout = ctx.cli_result.stdout
     if is_diff == "is":
-        # Differential: Changed mutation sites should be less than Total if no changes
-        # Or: Selected should be 0 if no functions changed
         assert "Selected mutation sites:" in stdout
     else:
-        # Non-differential: all covered sites selected
         assert "Selected mutation sites:" in stdout
 
 
@@ -436,13 +406,11 @@ def then_only_selected(m, params):
     selected = params.get("selected") or m.group(1)
     stdout = ctx.cli_result.stdout
     if selected == "changed-function":
-        # In differential mode, if nothing changed, selected = 0
         lines = [
             l for l in stdout.splitlines() if l.startswith("Selected mutation sites:")
         ]
         assert lines, f"No 'Selected mutation sites:' line in:\n{stdout}"
     elif selected == "all-covered":
-        # Non-differential: selected >= 0
         assert "Selected mutation sites:" in stdout
 
 
@@ -491,7 +459,6 @@ def then_warning_conditional(m, params):
 def then_source_restored(m, params):
     with open(ctx.src_path) as f:
         content = f.read()
-    # Byte for byte: the body above the manifest footer is what it was before the run.
     assert strip_manifest(content) == ctx.expected_body, (
         f"source body differs from the pre-run body:\n{strip_manifest(content)!r}\n!=\n{ctx.expected_body!r}"
     )
@@ -526,9 +493,6 @@ def then_source_matches_backup(m, params):
     assert strip_manifest(content) == ctx.expected_body, (
         f"source body is not the backup body:\n{strip_manifest(content)!r}\n!=\n{ctx.expected_body!r}"
     )
-
-
-# ── Survivor gate: the sidecar records survivors ─────────────────────────
 
 
 def _sidecar_functions() -> list[dict]:

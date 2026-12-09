@@ -1,5 +1,4 @@
-"""Unit tests for _pytest_inifile.py: a `--confcutdir` pytest takes from addopts leaves the conftest walk unbounded,
-and `config_addopts` reads the addopts pytest may take from its configuration."""
+"""Unit tests for _pytest_inifile.py: the conftest walk bounds and the addopts it reads."""
 
 import shlex
 
@@ -120,9 +119,6 @@ def test_pytest_addopts_without_confcutdir_keeps_the_bound(tmp_path, monkeypatch
 def test_an_inifile_addopts_that_cannot_be_read_leave_the_bound(tmp_path, name, content):
     (tmp_path / name).write_text(content)
     assert conftest_bounds(str(tmp_path), [], [str(tmp_path)]) == [str(tmp_path)]
-
-
-# -- config_addopts -------------------------------------------------------------
 
 
 def _addopts(cwd, tokens, starts):

@@ -26,7 +26,7 @@ from acceptance.steps.coverage_helpers import (
     step_param,
 )
 from acceptance.steps.run_loop_helpers import (
-    ROOT_CONFTEST,
+    ROOT_PYTEST_INI,
     SAMPLE_MODULE,
     compare_source,
     reaching_test_body,
@@ -81,20 +81,13 @@ class Context:
 ctx = Context()
 
 
-# ── Background ────────────────────────────────────────────────────────────────
-
-
 @step(r"a pytest project whose module has three comparison sites in functions f1, f2 and f3")
 def given_three_site_project(m, params):
     ctx.reset()
     source, _ = compare_source(3)
     ctx.write(f"{SAMPLE_MODULE}.py", source)
-    # An empty conftest.py puts the project root on sys.path for the tests.
-    ctx.write("conftest.py", ROOT_CONFTEST)
+    ctx.write("pytest.ini", ROOT_PYTEST_INI)
     ctx.write("tests/test_qa.py", PASSING_TEST)
-
-
-# ── Given steps ───────────────────────────────────────────────────────────────
 
 
 @step(r'the tests call "([^"]*)"')
@@ -131,9 +124,6 @@ def given_caller_core(m, params):
     ctx.env["COVERAGE_CORE"] = step_param(m, params, "core")
 
 
-# ── When steps ────────────────────────────────────────────────────────────────
-
-
 @step(r"I run mutate4py on that source with its tests")
 def when_run_with_tests(m, params):
     ctx.run(ctx.source_path, "--pytest-args", "tests", "--allow-survivors")
@@ -148,9 +138,6 @@ def when_run_with_removed_flag(m, params):
 @step(r"I scan that source")
 def when_scan(m, params):
     ctx.run(ctx.source_path, "--scan")
-
-
-# ── Then steps ────────────────────────────────────────────────────────────────
 
 
 @step(r'the output line "([^"]+)" is printed')

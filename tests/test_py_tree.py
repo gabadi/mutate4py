@@ -11,8 +11,7 @@ def test_walkable_dirs_sorts_and_drops_pycache():
 
 @pytest.mark.unit
 def test_walkable_dirs_prunes_dot_dirs_venv_and_node_modules():
-    """Issue #22 item 13: applies to ALL directory-mode walks, not just
-    autodiscovered ones. build/ and dist/ are deliberately NOT pruned."""
+    """Prunes dot dirs, venv and node_modules; build/ and dist/ are deliberately kept."""
     assert walkable_dirs(["sub", ".git", ".venv", "venv", "node_modules", "build", "dist"]) == [
         "build",
         "dist",

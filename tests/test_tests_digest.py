@@ -66,7 +66,6 @@ def test_test_file_reaching_no_covered_site_line_does_not_change_the_digest(tmp_
 def test_definition_and_decorator_lines_never_add_a_test_file(tmp_path):
     test_def = _write(tmp_path, "tests/test_def.py", "def test_def():\n    pass\n")
     test_body = _write(tmp_path, "tests/test_body.py", "def test_body():\n    assert handler()\n")
-    # test_def reaches line 1 (the def/decorator line of handler); only the body Site line 3 is covered.
     reach = {SRC: {1: frozenset({test_def}), 3: frozenset({test_body})}}
     inputs = _inputs(tmp_path, reach=reach, all_tests=[test_def, test_body])
     before = function_digest(inputs, UNIT, frozenset({3}), frozenset())

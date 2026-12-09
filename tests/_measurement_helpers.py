@@ -1,10 +1,4 @@
-"""Builders for an in-memory Measurement, so run-level tests can state the
-coverage a session would have recorded without running pytest.
-
-`measurement_for` indexes CoverageData built with `no_disk=True` through the
-same `measurement_from` the real session uses, so a test that injects one
-exercises the gate and the report exactly as a measured run does.
-"""
+"""Builders for an in-memory Measurement, so run-level tests need not run pytest."""
 
 import os
 
@@ -36,9 +30,7 @@ def record_for(**overrides) -> MeasureRecord:
 
 
 def _record_naming_its_test_files(path: str, lines_by_context: dict[str, list[int]], collected: int) -> MeasureRecord:
-    """The record a session would hold for these contexts: rootdir is the source's directory (the
-    project root in these tests), and each node id's test file is listed as collected. The digest
-    reads every listed file, so each one must exist on disk."""
+    """The record a session would hold for these contexts; each listed test file must exist on disk."""
     rootdir = os.path.dirname(path)
     test_files = sorted({os.path.join(rootdir, context.split("::")[0]) for context in lines_by_context if context})
     return record_for(collected=collected, rootdir=rootdir, test_files=tuple(test_files))
@@ -52,12 +44,7 @@ def measurement_for(
     collected: int = 1,
     record: MeasureRecord | None = None,
 ) -> Measurement:
-    """A Measurement in which `path`'s lines were reached under each context.
-
-    The Empty context is spelled "" (import-time lines); any other key is a
-    test node id, whose test file the default record lists as collected.
-    `record` replaces the default record when a test needs the session's
-    conftests, support modules or a rootdir of its own."""
+    """A Measurement in which `path`'s lines were reached under each context."""
     data = CoverageData(no_disk=True)
     try:
         for context, lines in lines_by_context.items():

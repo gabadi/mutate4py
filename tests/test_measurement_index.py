@@ -1,7 +1,4 @@
-"""The Measurement built from one session's coverage data and record.
-
-Drives the pure builder behind `measure()` with an in-memory CoverageData, so
-each case states its contexts directly instead of arranging a pytest run."""
+"""Builds the Measurement from one session's in-memory coverage data and record."""
 
 import pytest
 from coverage import CoverageData
@@ -394,9 +391,6 @@ def test_a_pytrace_core_proceeds_with_a_note():
 
     assert m.core == "pytrace"
     assert "pytrace" in m.note
-
-
-# --- The session's exit status: the Measurement is the Baseline --------------
 
 
 @pytest.mark.unit

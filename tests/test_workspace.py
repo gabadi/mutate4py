@@ -1,9 +1,4 @@
-"""Unit tests for uv workspace autodiscovery (issue #22 items 3, 8-12).
-
-Test seam: unit level on the resolution functions (_find_pyproject,
-_discover_workspace_roots, _workspace_exclude_dirs). CLI-level exit
-codes/messages are covered separately in tests/test_main.py.
-"""
+"""Unit tests for uv workspace autodiscovery on the resolution functions, not the CLI."""
 
 import os
 
@@ -37,9 +32,6 @@ def _package_pyproject(name: str = "pkg") -> str:
     return f'[project]\nname = "{name}"\nversion = "0.1.0"\n'
 
 
-# ── _find_pyproject: the ancestor climb ────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_find_pyproject_finds_it_in_the_starting_directory(tmp_path):
     _write(tmp_path / "pyproject.toml", _workspace_pyproject())
@@ -55,15 +47,12 @@ def test_find_pyproject_climbs_to_the_nearest_ancestor(tmp_path):
 
 
 @pytest.mark.unit
-def test_find_pyproject_returns_none_when_none_exists_upward(tmp_path):
-    # tmp_path is deep under the OS temp root; none of its real ancestors
-    # (temp dir, /, etc.) carry a pyproject.toml in a normal environment.
+def test_find_pyproject_returns_none_when_none_exists_upward(tmp_path, monkeypatch):
+    real_isfile = os.path.isfile
+    monkeypatch.setattr(os.path, "isfile", lambda path: str(path).startswith(str(tmp_path)) and real_isfile(path))
     isolated = tmp_path / "isolated"
     isolated.mkdir()
     assert _find_pyproject(str(isolated)) is None
-
-
-# ── _discover_workspace_roots: single-root and multi-member workspaces ─────────
 
 
 @pytest.mark.unit
@@ -115,7 +104,6 @@ def test_member_matched_by_glob_without_pyproject_is_skipped_silently(tmp_path, 
     missing_one.mkdir(parents=True)
     _write(ws / "pyproject.toml", _workspace_pyproject(members=["pkgs/*"]))
     _write(has_one / "pyproject.toml", _package_pyproject())
-    # "missing" has no pyproject.toml at all.
     monkeypatch.chdir(ws)
     assert _discover_workspace_roots() == [str(ws), str(has_one)]
 
@@ -126,12 +114,9 @@ def test_member_declaring_its_own_workspace_table_is_included_normally(tmp_path,
     member = ws / "pkgs" / "a"
     member.mkdir(parents=True)
     _write(ws / "pyproject.toml", _workspace_pyproject(members=["pkgs/*"]))
-    _write(member / "pyproject.toml", _workspace_pyproject())  # its own table
+    _write(member / "pyproject.toml", _workspace_pyproject())
     monkeypatch.chdir(ws)
     assert _discover_workspace_roots() == [str(ws), str(member)]
-
-
-# ── [tool.uv.workspace].exclude: prunes both the member list and the walk ──────
 
 
 @pytest.mark.unit
@@ -161,9 +146,6 @@ def test_workspace_exclude_dirs_resolves_relative_to_the_workspace_root(tmp_path
     assert _workspace_exclude_dirs() == [str(vendor)]
 
 
-# ── members resolve against the workspace root, not cwd (review point 1) ───────
-
-
 @pytest.mark.unit
 def test_members_glob_resolves_against_workspace_root_not_cwd(tmp_path, monkeypatch):
     ws = tmp_path / "ws"
@@ -176,14 +158,8 @@ def test_members_glob_resolves_against_workspace_root_not_cwd(tmp_path, monkeypa
     _write(ws / "pyproject.toml", _workspace_pyproject(members=["pkgs/*"]))
     _write(a / "pyproject.toml", _package_pyproject("a"))
     _write(b / "pyproject.toml", _package_pyproject("b"))
-    # cwd is a workspace subdirectory that is NOT the workspace root; if
-    # members were (wrongly) resolved against cwd, "pkgs/*" would match
-    # nothing from here.
     monkeypatch.chdir(other)
     assert _discover_workspace_roots() == [str(ws), str(a), str(b)]
-
-
-# ── the ancestor climb stops at the FIRST pyproject.toml (review point 2) ──────
 
 
 @pytest.mark.unit
@@ -192,10 +168,7 @@ def test_climb_stops_at_first_pyproject_toml_even_without_a_workspace_table(tmp_
     member = outer / "member"
     member.mkdir(parents=True)
     _write(outer / "pyproject.toml", _workspace_pyproject(members=["member"]))
-    _write(member / "pyproject.toml", _package_pyproject())  # no workspace table
-    # Running from inside the member finds the member's OWN pyproject.toml
-    # first and must error there, not keep climbing to the real workspace
-    # root above it (mirrors uv's find_workspace).
+    _write(member / "pyproject.toml", _package_pyproject())
     monkeypatch.chdir(member)
     with pytest.raises(SystemExit) as exc:
         _discover_workspace_roots()
@@ -203,9 +176,6 @@ def test_climb_stops_at_first_pyproject_toml_even_without_a_workspace_table(tmp_
     err = capsys.readouterr().err
     assert str(member / "pyproject.toml") in err
     assert "[tool.uv.workspace]" in err
-
-
-# ── error messages (item 12): two distinct, path-naming cases ──────────────────
 
 
 @pytest.mark.unit
@@ -235,9 +205,6 @@ def test_pyproject_without_workspace_table_names_that_path(tmp_path, monkeypatch
     assert "[tool.uv.workspace]" in err
 
 
-# ── ordering: workspace root first, then members (item 15) ─────────────────────
-
-
 @pytest.mark.unit
 def test_roots_start_with_the_workspace_root(tmp_path, monkeypatch):
     ws = tmp_path / "ws"
@@ -251,14 +218,11 @@ def test_roots_start_with_the_workspace_root(tmp_path, monkeypatch):
     assert os.path.abspath(roots[0]) == roots[0]
 
 
-# ── malformed / unreadable pyproject.toml: exit 2, not a crash (review #1) ─────
-
-
 @pytest.mark.unit
 def test_malformed_toml_exits_2_naming_the_file(tmp_path, monkeypatch, capsys):
     ws = tmp_path / "ws"
     ws.mkdir()
-    _write(ws / "pyproject.toml", "[tool.uv.workspace\n")  # unclosed table header
+    _write(ws / "pyproject.toml", "[tool.uv.workspace\n")
     monkeypatch.chdir(ws)
     with pytest.raises(SystemExit) as exc:
         _discover_workspace_roots()
@@ -282,10 +246,7 @@ def test_unreadable_pyproject_exits_2_naming_the_file(tmp_path, monkeypatch, cap
         err = capsys.readouterr().err
         assert str(p) in err
     finally:
-        p.chmod(0o644)  # restore so tmp_path cleanup can remove it
-
-
-# ── members/exclude must be a list of strings (review #1c, #2) ─────────────────
+        p.chmod(0o644)
 
 
 @pytest.mark.unit
@@ -304,8 +265,6 @@ def test_members_with_a_non_string_element_exits_2(tmp_path, monkeypatch, capsys
 
 @pytest.mark.unit
 def test_members_as_a_bare_string_exits_2_instead_of_iterating_characters(tmp_path, monkeypatch, capsys):
-    """TOML permits `members = "pkgs/*"` (a bare string); Python would
-    silently iterate it character-by-character if not validated."""
     ws = tmp_path / "ws"
     ws.mkdir()
     _write(ws / "pyproject.toml", '[tool.uv.workspace]\nmembers = "pkgs/*"\n')
@@ -330,9 +289,6 @@ def test_exclude_with_a_non_string_element_exits_2(tmp_path, monkeypatch, capsys
     assert "exclude" in err
 
 
-# ── symlink loop under a `**` member pattern: dedup by realpath (review #4) ────
-
-
 @pytest.mark.unit
 def test_resolve_dirs_dedups_a_symlink_loop_by_realpath(tmp_path, monkeypatch):
     ws = tmp_path / "ws"
@@ -340,16 +296,11 @@ def test_resolve_dirs_dedups_a_symlink_loop_by_realpath(tmp_path, monkeypatch):
     a = pkgs / "a"
     a.mkdir(parents=True)
     _write(a / "pyproject.toml", _package_pyproject("a"))
-    # A symlink cycle inside "a" that glob's recursive "**" would otherwise
-    # walk into repeatedly, rediscovering "a" itself many times over.
     (a / "loop").symlink_to(a, target_is_directory=True)
     _write(ws / "pyproject.toml", _workspace_pyproject(members=["pkgs/**"]))
     monkeypatch.chdir(ws)
     roots = _discover_workspace_roots()
     assert roots.count(str(a)) == 1
-
-
-# ── ".." in a members glob: normalized, not blocked (review #5) ────────────────
 
 
 @pytest.mark.unit

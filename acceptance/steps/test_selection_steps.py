@@ -19,12 +19,6 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
 def _run_mutate4py(cwd: str, *args: str) -> subprocess.CompletedProcess:
-    # --project REPO_ROOT pins resolution to this repo's own editable install
-    # (mirrors parallel_workers_steps.py::when_run_mutate4py): bare "uv run
-    # mutate4py" resolves against whatever project uv discovers from cwd, and
-    # since cwd here is a scratch tempdir outside the repo, it falls through
-    # to any globally `uv tool install`-ed mutate4py on PATH instead of the
-    # local dev build under test.
     return subprocess.run(
         ["uv", "run", "--project", REPO_ROOT, "python", "-m", "mutate4py"] + list(args),
         capture_output=True,
@@ -73,23 +67,14 @@ def _default_source() -> str:
 
 
 def _calls_body(calls: tuple[str, ...]) -> str:
-    """A test module whose test_dummy calls each named function on (2, 1), so the
-    run's Measurement covers their sites under test_dummy's own context."""
+    """A test module whose test_dummy calls each named function on (2, 1)."""
     body = "from sample import " + ", ".join(calls) + "\n\n\ndef test_dummy():\n"
     body += "".join(f"    {name}(2, 1)\n" for name in calls)
     return body
 
 
 def _write_uv_project_files(d: str) -> None:
-    """A minimal uv project whose dev group declares pytest, so a real
-    --max-workers run's per-Worker `uv sync` provisioning succeeds against
-    this tmpdir and the Worker venv can run pytest. Mirrors
-    parallel_workers_steps.py's _make_project_dir(), including no pre-made
-    uv.lock (it would not list pytest). The dev group also names pytest-cov: the
-    run's nested pytest loads it explicitly because autoload is off
-    (nested_pytest_helpers.py), so the Worker venv must have it. Only the composition scenario's
-    Worker copies need this; every other scenario here stays on the serial
-    path and never shells out to uv."""
+    """Write a minimal uv project whose dev group declares pytest, so a Worker venv can run it."""
     with open(os.path.join(d, "pyproject.toml"), "w") as f:
         f.write(
             textwrap.dedent("""\
@@ -106,16 +91,7 @@ def _write_uv_project_files(d: str) -> None:
 
 
 def _write_arg_logging_fixture(cwd: str, log_path: str, test_body: str) -> None:
-    """A real pytest project whose conftest logs the exact args each pytest run
-    received, one line per invocation (mirrors the old shell stand-in's
-    `echo "ARGS:[$*]"`), next to the given test_dummy.py body.
-
-    The hook fires even when a given node ID doesn't exist. It reads
-    `config.invocation_params.args`, not `sys.argv`: the forking executor runs
-    each mutant via an in-process `pytest.main(args)` call in a forked child,
-    which never touches the parent (mutate4py CLI) process's `sys.argv` — only
-    `invocation_params.args` reflects the actual per-call args pytest was
-    invoked with, correctly under both the forking and subprocess executors."""
+    """A real pytest project whose conftest logs each run's `config.invocation_params.args`, one line per run."""
     conftest_body = (
         "def pytest_configure(config):\n"
         f"    with open({log_path!r}, 'a') as f:\n"
@@ -132,12 +108,7 @@ def _confirmation_runs() -> int:
 
 
 def _logged_runs() -> list[str]:
-    """Every logged invocation's argv in run order, with issue 06's neutralising_args() flags
-    (e.g. `--no-cov`) filtered out: this feature's own presence is covered by
-    test_plugin_neutralisation.py, and test-selection's assertions are about which
-    test file/nodeids get appended, an orthogonal concern that would otherwise fail
-    whenever pytest-cov happens to be installed in the environment running these
-    acceptance steps."""
+    """Every logged invocation's argv in run order, without the flags neutralising_args() adds."""
     if not os.path.isfile(ctx.log_path):
         return []
     with open(ctx.log_path) as f:
@@ -151,8 +122,7 @@ def _logged_runs() -> list[str]:
 
 
 def _split_runs() -> tuple[list[str], list[str]]:
-    """The logged runs before the Survivor confirmation runs, and the confirmation
-    runs themselves (the report's Time line says how many of the last ones there are)."""
+    """Split the logged runs into those before the Survivor confirmation runs and the confirmation runs."""
     runs = _logged_runs()
     cut = len(runs) - _confirmation_runs()
     return runs[:cut], runs[cut:]
@@ -162,9 +132,6 @@ def _mutant_run() -> str:
     """The argv of the last Mutant run: the last logged run before any confirmation run."""
     before, _ = _split_runs()
     return before[-1] if before else ""
-
-
-# ── Given steps ──────────────────────────────────────────────────────────────
 
 
 @step(r'a directory "([^"]*)" containing two Python files "([^"]*)" and "([^"]*)"')
@@ -190,8 +157,6 @@ def given_dir_files(m, params):
     good = os.path.join(ctx.dir_path, "a.py")
     with open(good, "w") as f:
         f.write("x = 1\n")
-    # Sorts after a.py; the batch keeps going past its parse failure (see
-    # _run_files_and_exit) but the aggregate exit code still reflects it.
     broken = os.path.join(ctx.dir_path, "b.py")
     with open(broken, "w") as f:
         f.write("def broken(:\n    pass\n")
@@ -236,11 +201,8 @@ def given_import_time_source(m, params):
     d = _ensure_tmpdir()
     ctx.src_path = os.path.join(d, "sample.py")
     with open(ctx.src_path, "w") as f:
-        # Two sites on one module-level line: the comparison and the constant 1.
         f.write("CHECK = 2 > 1\n")
     ctx.log_path = os.path.join(d, "invocations.log")
-    # Importing sample at collection time runs the module-level comparison outside
-    # any test, so the Measurement records its line under the empty context only.
     _write_arg_logging_fixture(
         d, ctx.log_path, "import sample\n\n\ndef test_dummy():\n    pass\n"
     )
@@ -278,9 +240,6 @@ def given_source_no_tests(m, params):
         f.write(_default_source())
 
 
-# ── When steps ───────────────────────────────────────────────────────────────
-
-
 @step(r"mutate4py is run on the directory in scan mode")
 def when_run_dir_scan(m, params):
     d = os.path.dirname(ctx.dir_path)
@@ -305,9 +264,6 @@ def when_run_with_workers(m, params):
     ctx.cli_result = _run_mutate4py(d, ctx.src_path, "--max-workers", "4")
 
 
-# ── Then steps ───────────────────────────────────────────────────────────────
-
-
 @step(r"the exit code is (\d+)")
 def then_exit_code(m, params):
     expected = int(params.get("code") or m.group(1))
@@ -326,7 +282,6 @@ def then_exit_nonzero(m, params):
 
 @step(r'the output contains "([^"]*)"')
 def then_output_contains(m, params):
-    # The no-tests error is logged on the single-file path's stdout, so search both streams.
     expected = params.get("text") or m.group(1)
     output = ctx.cli_result.stdout + ctx.cli_result.stderr
     assert expected in output, (

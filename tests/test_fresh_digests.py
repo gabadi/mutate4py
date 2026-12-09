@@ -1,9 +1,4 @@
-"""Unit tests for the fresh tests digest of each function in a measured file (_fresh_digests.py).
-
-Each test measures a real directory tree (tests/_digest_project.py) and changes one
-input on disk between two digests, so the expected values are the rule's own
-statement: which file change moves which function's digest.
-"""
+"""Unit tests for the fresh tests digest of each function in a measured file (_fresh_digests.py)."""
 
 import pytest
 
@@ -45,8 +40,7 @@ def test_digest_changes_when_a_test_reaching_the_function_changes(digest_project
 
 
 @pytest.mark.unit
-def test_static_site_digests_every_collected_test_file(digest_project):
-    # Line 2 was reached only at import time, so no named test reached it.
+def test_import_time_line_digests_every_collected_test_file(digest_project):
     measurement, src = _measured(digest_project, {"": [2], "tests/sub/test_more.py::test_g": [6]})
     before = fresh_digests(measurement, src, _CLEAN_CALC)
 

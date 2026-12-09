@@ -1,9 +1,4 @@
-"""Issue #100: the test-context db flags (--test-contexts, --build-test-contexts)
-are removed. Narrowing now comes from the one Measurement (spec #89), so each
-removed flag is refused at the CLI with exit 2 and a message naming it, the
-same refusal #99 gives the coverage flags. The seam is `main()` with argv: the
-refusal is observed from outside the module that implements it, and the
-isolated-session test-context modules are gone from the package."""
+"""--test-contexts and --build-test-contexts are refused at the CLI with exit 2, naming the flag."""
 
 import importlib.util
 import sys
@@ -15,8 +10,7 @@ import mutate4py.__main__ as m
 
 @pytest.fixture(autouse=True)
 def no_measurement(monkeypatch, tmp_path):
-    """Every test here runs in tmp_path and runs no Measurement: a run from the
-    repo's cwd would run the repo's own suite in a nested session."""
+    """Every test here runs in tmp_path: from the repo's cwd it would recurse into this suite."""
     monkeypatch.chdir(tmp_path)
 
     def must_not_measure(**kwargs):
@@ -57,7 +51,6 @@ def test_removed_test_context_flag_refused_before_any_measurement(tmp_path, monk
 
 @pytest.mark.unit
 def test_test_context_flag_refused_even_when_its_file_is_missing(tmp_path, monkeypatch, capsys):
-    # The removed flag is refused on its own, not reported as a missing db file.
     p = tmp_path / "s.py"
     p.write_text("x = a > b\n")
     monkeypatch.setattr(sys, "argv", ["mutate4py", str(p), "--test-contexts", "absent.coverage"])

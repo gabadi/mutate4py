@@ -1,9 +1,4 @@
-"""CLI flag validation: illegal-combination checks that run before dispatch.
-
-Each check raises `ValidationError` rather than exiting directly (mirrors
-`TargetResolutionError`'s shape) so `main()` can catch it alongside target
-resolution failures with a single except clause; the adapter owns the exit.
-"""
+"""CLI flag validation: illegal-combination checks that raise ValidationError before dispatch."""
 
 import argparse
 import glob
@@ -12,17 +7,13 @@ import sys
 
 
 class ValidationError(Exception):
-    """Base for CLI flag-validation failures; carries the message and the
-    process exit code the CLI adapter should use."""
+    """CLI flag-validation failure carrying the message and the exit code the adapter uses."""
 
     def __init__(self, message: str, exit_code: int = 2) -> None:
         super().__init__(message)
         self.exit_code = exit_code
 
 
-# The flags removed in 0.3.0 (spec #89): the run
-# measures coverage itself and re-scores only what changed, so each is refused rather
-# than silently ignored. The reason is the tail of the refusal message.
 _REMOVED_FLAGS = (
     ("--cov-cmd", "cov_cmd", "the run measures coverage itself"),
     ("--lcov", "lcov", "the run measures coverage itself"),
@@ -103,8 +94,7 @@ def _validate_mutual_exclusions(args: argparse.Namespace) -> None:
 
 
 def _nearest_project_root(target: str, cwd: str) -> str:
-    """Nearest ancestor of `target` (itself included) holding a pyproject.toml,
-    else cwd. A relative target resolves against cwd."""
+    """Nearest ancestor of target holding a pyproject.toml, else cwd; a relative target resolves against cwd."""
     cwd = os.path.abspath(cwd)
     current = os.path.abspath(os.path.join(cwd, target))
     while True:
@@ -136,9 +126,7 @@ def _pythonpath_entries() -> set[str]:
 
 
 def _running_identity(running_prefix: str | None, sys_path: list[str] | None) -> tuple[str, set[str]]:
-    """Real paths of the running prefix and of the sys.path entries; both are
-    injectable so tests can stand in for an overlay. The live sys.path drops
-    PYTHONPATH entries, which are not site processing."""
+    """Real paths of the running prefix and sys.path entries, each injectable for tests."""
     prefix = os.path.realpath(sys.prefix if running_prefix is None else running_prefix)
     if sys_path is not None:
         return prefix, {os.path.realpath(p) for p in sys_path}
@@ -146,8 +134,7 @@ def _running_identity(running_prefix: str | None, sys_path: list[str] | None) ->
 
 
 def _is_running_env(env: str, running: str, path_entries: set[str]) -> bool:
-    """True when `env` is the running environment: its prefix, or a `uv run --with`
-    overlay whose sys.path holds the env's site-packages."""
+    """True when env is the running environment: its prefix, or a uv run --with overlay holding its site-packages."""
     return running == os.path.realpath(env) or bool(path_entries & _site_packages_dirs(env))
 
 
@@ -157,13 +144,7 @@ def check_project_env(
     running_prefix: str | None = None,
     sys_path: list[str] | None = None,
 ) -> None:
-    """Reject a run whose project `.venv` is not the running environment
-    (ADR 0025). The running environment is the interpreter's prefix, or a
-    `uv run --with` overlay, whose prefix is temporary but which puts the
-    project's site-packages on sys.path. With no `.venv/bin/python` there is
-    nothing to compare, so no check. The cwd is always checked too, after the
-    targets, because workspace autodiscovery resolves to it even when targets
-    are given; no targets checks the cwd alone."""
+    """Reject a run whose project .venv is not the running environment; the cwd is always checked."""
     running, path_entries = _running_identity(running_prefix, sys_path)
     for target in dict.fromkeys([*targets, ""]):
         env = os.path.join(_nearest_project_root(target, cwd), ".venv")
@@ -180,9 +161,7 @@ def check_run_env(
     running_prefix: str | None = None,
     sys_path: list[str] | None = None,
 ) -> None:
-    """`check_project_env` for the modes that run the project's tests. The
-    no-run modes (--scan, --update-manifest, --check-manifest) run no tests,
-    so they are not held to the project environment."""
+    """check_project_env for the modes that run tests; the no-run modes are exempt."""
     if args.scan or args.update_manifest or args.check_manifest:
         return
     check_project_env(targets, cwd, running_prefix, sys_path)

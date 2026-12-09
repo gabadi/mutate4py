@@ -1,15 +1,4 @@
-"""Per-Mutant dispatch planning: builds the MutantPlan (pytest argument list,
-timeout, selection tally) for one Site given its Selection outcome, and settles a
-Mutant whose pytest ran no test with a Control run on the original code.
-
-The plan is computed by the orchestrator before dispatch and shared by both
-execution paths — the serial loop (`_execution.py`) and parallel Workers
-(`_workers.py`) — which is why it sits in the domain layer rather than in
-either caller. Planning reads the filesystem to check that node id files exist
-(see `plan_mutant`); a Control run writes the original source to the guarded
-file and dispatches to an Executor (see `ControlRuns`). See tach.toml before
-moving it.
-"""
+"""Per-Mutant dispatch planning: builds each Site's MutantPlan and settles exit 4/5 runs with a Control run."""
 
 import dataclasses
 import logging
@@ -22,7 +11,7 @@ from mutate4py._executor import Executor, MutantTiming
 from mutate4py._importing_tests import ALL
 from mutate4py._measure_record import file_of_test
 from mutate4py._pytest_argv import POSITIONAL, token_roles
-from mutate4py._selection_outcome import Narrowed, Static, Uncovered
+from mutate4py._selection_outcome import Narrowed, SelectionSource, Static, Uncovered
 
 __all__ = [
     "NO_TESTS_HINT",
@@ -48,10 +37,6 @@ class NoTestsCollectedError(Exception):
     """A selected site whose test run exercised no test at all (case 4)."""
 
 
-# pytest exits 4 (usage error) or 5 (no tests collected) when it runs no test for a
-# Mutant. Either the argv it was given is the defect, or the Mutant broke the run (a
-# module that raises at import fails the conftest import). `ControlRuns` tells the
-# two apart; only a defect of the argv aborts the run.
 _ABORT_HINTS = {
     "no-tests-collected": "pytest collected no tests to run (exit 5): a --pytest-args filter "
     "or a node-ID path mismatch deselected everything",
@@ -66,7 +51,6 @@ _NO_TEST_RAN = frozenset(_ABORT_HINTS)
 _TESTS_RAN = frozenset({"survived", "killed"})
 """The Executor statuses that show pytest ran tests: exit 0 (all passed) and exit 1 (a test failed)."""
 
-# How a Control run ended, for the abort message: it ran on the original code and showed no test ran.
 _CONTROL_ENDED = {
     "usage-error": "exited with a usage error (exit 4)",
     "no-tests-collected": "collected no tests (exit 5)",
@@ -82,12 +66,7 @@ def _log_dispatch_abort(exc: NoTestsCollectedError) -> int:
 
 
 def _without_positionals(pytest_args: list[str], positionals: tuple[str, ...]) -> list[str]:
-    """pytest_args minus the run's positional path arguments, which a narrowed Mutant replaces with node ids.
-
-    A token is a positional only when the shared argv reader (`_pytest_argv`) reads
-    it so, not the value of a value-taking option, so `-k tests` keeps its `tests`.
-    Each positional is dropped once.
-    """
+    """pytest_args minus the run's positional path arguments, which a narrowed Mutant replaces with node ids."""
     remaining = list(positionals)
     kept: list[str] = []
     for token, role in zip(pytest_args, token_roles(pytest_args)):
@@ -100,13 +79,7 @@ def _without_positionals(pytest_args: list[str], positionals: tuple[str, ...]) -
 
 @dataclasses.dataclass(frozen=True)
 class TimeoutPolicy:
-    """How a Mutant's timeout is derived: max(min_timeout, factor x budget) + overhead.
-
-    budget_of maps the node ids a Mutant runs to their budget (the summed measured
-    durations of those tests plus the largest fixture setup in their files);
-    budget_of(None) is the full test set's budget, which a static Mutant runs.
-    overhead is the Per-Mutant overhead, the wall time spent outside the tests.
-    """
+    """How a Mutant's timeout is derived: max(min_timeout, factor x budget) + overhead."""
 
     factor: float
     min_timeout: float
@@ -127,14 +100,10 @@ class MutantPlan:
 
 @dataclasses.dataclass(frozen=True)
 class PlanInputs:
-    """The per-run inputs every Mutant's plan is built from: the run's pytest args,
-    its positional path args (stripped from a narrowed Mutant's argv), its timeout
-    policy, the selection source that answers for abs_source_path, and the directory
-    pytest runs in (cwd), which the node ids of a narrowed Mutant must resolve from.
-    """
+    """The per-run inputs every Mutant's plan is built from."""
 
     pytest_args: list[str]
-    selection_source: object
+    selection_source: SelectionSource | None
     abs_source_path: str
     timeout_policy: TimeoutPolicy
     positionals: tuple[str, ...]
@@ -143,8 +112,7 @@ class PlanInputs:
 
 @dataclasses.dataclass(frozen=True)
 class ControlTarget:
-    """Where a Control run happens: the file a Mutant is spliced into, the original source to put back
-    there, the Executor that runs it, and the guarded file's absolute path, which an abort names."""
+    """Where a Control run happens: the guarded file, the original source to restore, and the Executor."""
 
     path: str
     clean_source: str
@@ -153,23 +121,14 @@ class ControlTarget:
 
 
 def _control_run(target: ControlTarget, plan: MutantPlan) -> str:
-    """Run `plan` against the original code: restore `clean_source` at `target.path`, then dispatch.
-
-    The caller's own restore, or its next splice, still follows; this leaves the original at `path`.
-    The Executor is told it is a Control run, so it leaves the run out of its Mutant counts.
-    """
+    """Run `plan` against the original code: restore `clean_source` at `target.path`, then dispatch it."""
     with open(target.path, "w") as f:
         f.write(target.clean_source)
     return target.executor.run(plan.args, plan.timeout, control=True)
 
 
 def _control_abort(where: str, status: str, control: str, plan: MutantPlan) -> NoTestsCollectedError:
-    """The abort for a Mutant that ended in `status` whose Control run ended in `control` (neither ran tests).
-
-    A Control run that ends in exit 4 or 5 too says the args are the defect. One that timed out or errored
-    says nothing of the args, and the abort says so: the Mutant's own exit alone would tell the user to
-    check --pytest-args for an argv that may be fine.
-    """
+    """The abort for a Mutant that ended in `status` whose Control run ended in `control` (neither ran tests)."""
     gave = _CONTROL_ENDED.get(control, f"ended in {control}").format(timeout=plan.timeout)
     message = f"{where}: {_ABORT_HINTS[status]}. A Control run of the same pytest args on the original code {gave}"
     if control in _NO_TEST_RAN:
@@ -179,29 +138,12 @@ def _control_abort(where: str, status: str, control: str, plan: MutantPlan) -> N
 
 @dataclasses.dataclass
 class ControlRuns:
-    """The argvs whose Control run showed that pytest runs tests on the original code.
-
-    A Mutant whose pytest exits 4 or 5 ran no test, for one of two causes: the argv is
-    the defect, or the Mutant broke the run. Exit codes cannot tell them apart, so the
-    first such Mutant of an argv gets a Control run: the same argv on the original code.
-    Only exit 0 or 1 there (`survived`, `killed`) shows that tests ran: then the Mutant
-    caused the exit, and every later 4 or 5 of that argv needs no further Control run.
-    Any other end (4 or 5 again, a timeout, `errored`) shows nothing, so the argv stays
-    the suspect and the run aborts.
-    """
+    """The argvs whose Control run showed that pytest runs tests on the original code."""
 
     cleared: set[tuple[str, ...]] = dataclasses.field(default_factory=set)
 
     def settle(self, status: str, plan: MutantPlan, site: Site, target: ControlTarget) -> str:
-        """The Classification (killed, survived or timeout) to tally for the Mutant of `site` that ended in `status`.
-
-        `errored` (pytest ended without a result: exit 2 or 3, a signal, a start that failed) is a
-        kill, as for any Mutant. Exit 4 and 5 are settled: "killed" when the argv is cleared or a
-        Control run (the same argv on the original code, through `target`) ran tests. Any other
-        status returns unchanged and makes no Control run.
-
-        Raises NoTestsCollectedError if exit 4 or 5 is not cleared and the Control run ran no test.
-        """
+        """The Classification (killed, survived or timeout) to tally for the Mutant of `site` that ended in `status`."""
         if status == "errored":
             return "killed"
         if status not in _NO_TEST_RAN:
@@ -257,8 +199,6 @@ def plan_mutant(site: Site, inputs: PlanInputs) -> MutantPlan:
         return _static_plan(found, inputs, where)
     if isinstance(found, Uncovered):
         return _full_suite_plan(inputs)
-    # Every other outcome raises, so an unrecognized one can never fall through to
-    # a full-suite run that the report would then miscount as narrowed.
     raise ValueError(f"{inputs.abs_source_path}:{site.line}: unrecognized selection outcome {found!r}")
 
 
@@ -275,13 +215,7 @@ def _full_suite_plan(inputs: PlanInputs) -> MutantPlan:
 
 
 def confirm_plan(pytest_args: list[str], timeout_policy: TimeoutPolicy) -> MutantPlan:
-    """Return the MutantPlan that confirms a Survivor: the full test set, unnarrowed.
-
-    A Survivor of a narrowed Mutant may survive only because its covering tests
-    did not reach the state a later test reads, so it is re-run with every test
-    the run selects: pytest_args verbatim (positional path kept), budgeted as the
-    full set. Confirmation is never narrowed, so its selection tally is None.
-    """
+    """Return the MutantPlan that confirms a Survivor: the full test set, unnarrowed."""
     return MutantPlan(list(pytest_args), timeout_policy.timeout_for(None), None)
 
 
@@ -301,15 +235,7 @@ class ConfirmationResult:
 def confirm_survivors(
     survivors: list[Site], target: ControlTarget, confirmation: SurvivorConfirmation, timing: MutantTiming
 ) -> ConfirmationResult:
-    """Re-run each Survivor with the full test set through `target`; the result holds those still surviving.
-
-    A Survivor ran with only the tests that cover its line, which can miss a test
-    that reads state a covering test left behind (a memoised body), so it counts
-    only once the full set lets it through. A Survivor on an equivalent-marker line
-    is accepted by design and is not re-run. The Mutant is spliced into target.path
-    as the serial loop splices it. A kill or a timeout under the full set both
-    fold into killed (ADR 0011).
-    """
+    """Re-run each Survivor with the full test set through `target`; the result holds those still surviving."""
     controls = ControlRuns()
     still: list[Site] = []
     runs = kills = 0
@@ -320,7 +246,7 @@ def confirm_survivors(
         with open(target.path, "w") as f:
             f.write(apply_mutant(target.clean_source, site))
         started = time.monotonic()
-        status = target.executor.run(confirmation.plan.args, confirmation.plan.timeout)
+        status = target.executor.run(confirmation.plan.args, confirmation.plan.timeout, control=False)
         elapsed = time.monotonic() - started
         status = controls.settle(status, confirmation.plan, site, target)
         runs += 1

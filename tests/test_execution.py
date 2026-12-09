@@ -25,8 +25,9 @@ from ._selection_fake import FakeSelectionSource as _FakeSelectionSource
 
 
 class _FakeExecutor:
-    def __init__(self, status="survived"):
+    def __init__(self, status="survived", fresh=None):
         self._status = status
+        self.fresh = fresh
         self.calls = []
 
     def prime(self):
@@ -38,6 +39,9 @@ class _FakeExecutor:
 
     def describe(self):
         return ExecutorDescription(mode="subprocess", reason="--no-fork")
+
+    def fresh_interpreter(self):
+        return self.fresh or self
 
 
 def _parallel_result(counts, survivors=()):
@@ -54,9 +58,6 @@ def _parallel_result(counts, survivors=()):
 def _policy(timeout: float) -> TimeoutPolicy:
     """A TimeoutPolicy whose floor is `timeout`, so the Mutant timeout comes out exactly `timeout`."""
     return TimeoutPolicy(factor=1.0, min_timeout=timeout, overhead=0.0, budget_of=lambda node_ids: 0.0)
-
-
-# ── _run_mutation_loop ────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -199,8 +200,7 @@ def test_run_mutation_loop_unrecognized_selection_outcome_aborts_before_applying
     ],
 )
 def test_run_mutation_loop_no_tests_collected_raises(tmp_path, status, hint):
-    """A Mutant whose test run exercised no test at all must abort, not be
-    tallied `killed` (issue #55)."""
+    """A Mutant whose run exercised no test aborts; it is not tallied killed."""
     src = "def f(a, b):\n    return a > b\n"
     src_file = tmp_path / "calc.py"
     src_file.write_text(src)
@@ -276,9 +276,6 @@ def test_run_mutation_loop_times_a_timed_out_mutant_into_the_timeouts_bucket(tmp
     assert (ctx.timing.mutants_count, ctx.timing.mutants_seconds) == (0, 0.0)
 
 
-# ── _run_mutation_loop: a Mutant that ends in pytest exit 4 or 5 ─────────────────
-
-
 _ONE_SITE = "def f(a, b):\n    return a > b\n"
 
 
@@ -303,11 +300,9 @@ def _loop_ctx(tmp_path, statuses, source=_ONE_SITE, **extra):
 def test_run_mutation_loop_kills_a_mutant_that_breaks_the_run_when_the_original_code_runs_tests(
     tmp_path, monkeypatch, status
 ):
-    """A Mutant that breaks the module at import fails the conftest import, so pytest exits 4 before
-    any test. The same argv on the original code runs tests: the Mutant caused the exit, and it is killed."""
+    """Exit 4 from a Mutant that breaks the import is a kill when the original code runs tests."""
     import mutate4py._execution as execution_mod
 
-    # Two readings for the one Mutant. A timed Control run would need two more and end the clock.
     monkeypatch.setattr(execution_mod, "time", _StepClock([10.0, 11.5]))
     ctx, executor = _loop_ctx(tmp_path, [status, "survived"])
     site = discover_sites(_ONE_SITE)[0]
@@ -325,8 +320,7 @@ def test_run_mutation_loop_kills_a_mutant_that_breaks_the_run_when_the_original_
 @pytest.mark.unit
 @pytest.mark.parametrize("control", ["usage-error", "no-tests-collected", "timeout", "errored"])
 def test_run_mutation_loop_aborts_when_the_control_run_on_the_original_code_runs_no_test(tmp_path, control):
-    """The original code gives the same exit, or no answer (a timeout; an exit 2 or 3, a signal, a pytest that
-    did not start): the argv may be the defect, so the run aborts."""
+    """If the original code gives the same exit or no answer, the argv may be at fault: abort."""
     ctx, _ = _loop_ctx(tmp_path, ["usage-error", control])
 
     with pytest.raises(NoTestsCollectedError, match="usage error before collecting any test") as excinfo:
@@ -336,8 +330,7 @@ def test_run_mutation_loop_aborts_when_the_control_run_on_the_original_code_runs
 
 @pytest.mark.unit
 def test_run_mutation_loop_says_the_control_run_timed_out_instead_of_blaming_a_fine_argv(tmp_path):
-    """The Mutant's exit 4 alone reads as a bad --pytest-args. The Control run on the original code timed
-    out, which shows nothing of the argv, and the abort says that run happened and how it ended."""
+    """Exit 4 alone reads as a bad --pytest-args; a timed-out Control run shows nothing of the argv."""
     ctx, _ = _loop_ctx(tmp_path, ["usage-error", "timeout"])
 
     with pytest.raises(NoTestsCollectedError) as excinfo:
@@ -350,8 +343,7 @@ def test_run_mutation_loop_says_the_control_run_timed_out_instead_of_blaming_a_f
 
 @pytest.mark.unit
 def test_run_mutation_loop_aborts_when_pytest_cannot_start_for_the_control_run(tmp_path, monkeypatch):
-    """The Mutant's pytest exits 4 on a bad argv. The Control run then fails to start (the OS refuses the
-    process): that is no proof the argv runs tests, so the run aborts and no kill is scored."""
+    """A Control run that cannot start proves nothing about the argv: abort, and score no kill."""
     outcomes = iter([subprocess.CompletedProcess([], 4), OSError("cannot start")])
 
     def fake_run(argv, **kwargs):
@@ -401,9 +393,7 @@ def test_run_mutation_loop_runs_one_control_for_every_mutant_that_runs_the_same_
 
 @pytest.mark.unit
 def test_run_mutation_loop_aborts_before_applying_the_mutant_when_a_node_id_file_is_missing(tmp_path):
-    """Pytest exits 4 on a node id whose file is not under the run directory. The plan says so before
-    that Site's Mutant runs, so the result never depends on how the Mutant timeout compares with pytest
-    start-up."""
+    """Pytest exits 4 on a node id outside the run directory; the plan says so before the Mutant runs."""
     ctx, executor = _loop_ctx(
         tmp_path,
         [],
@@ -435,9 +425,6 @@ def test_run_mutation_loop_dispatches_no_mutant_when_a_later_sites_node_id_file_
 
     assert executor.calls == []
     assert (tmp_path / "calc.py").read_text() == two_sites
-
-
-# ── _run_parallel_workers passes timeout_policy ───────────────────────────────
 
 
 @pytest.mark.unit
@@ -476,8 +463,6 @@ def test_run_parallel_workers_passes_timeout(tmp_path, monkeypatch):
     assert captured["timeout_policy"].timeout_for(None) == 42.0
 
 
-# ── _confirm_survivors ────────────────────────────────────────────────────────
-
 FULL_SET = ["-q", "tests"]
 
 
@@ -503,7 +488,7 @@ def _confirm_ctx(tmp_path, src_file, markers=None) -> MutantExecCtx:
         executor=_FakeExecutor(),
         timeout_policy=_policy(7.5),
         abs_source_path=str(src_file),
-        confirm_args=list(FULL_SET),
+        full_test_args=list(FULL_SET),
         markers=markers or {},
     )
 
@@ -630,7 +615,6 @@ def test_confirm_survivors_aborts_when_the_control_run_on_the_original_code_runs
 @pytest.mark.unit
 def test_parallel_survivors_are_confirmed_by_the_orchestrator_as_the_serial_loop_confirms_them(tmp_path, monkeypatch):
     """The Workers return their Survivors; the orchestrator re-runs each with the full set in a subprocess executor."""
-    import mutate4py._execution as execution_mod
     import mutate4py._workers as workers_mod
 
     src = "def f(a, b):\n    return a > b\n"
@@ -643,7 +627,6 @@ def test_parallel_survivors_are_confirmed_by_the_orchestrator_as_the_serial_loop
         lambda request: _parallel_result({"killed": 0, "timeout": 0, "survived": 1}, survivors=sites),
     )
     confirm = _SourceRecordingExecutor(str(src_file), status="killed")
-    monkeypatch.setattr(execution_mod, "SubprocessExecutor", lambda cwd, guarded_path: confirm)
 
     outcome = _execute_mutations(
         selected_sites=sites,
@@ -652,12 +635,12 @@ def test_parallel_survivors_are_confirmed_by_the_orchestrator_as_the_serial_loop
             path=str(src_file),
             cwd=str(tmp_path),
             pytest_args=["-q"],
-            executor=_FakeExecutor(),
+            executor=_FakeExecutor(fresh=confirm),
             timeout_policy=_policy(7.5),
             max_workers=2,
             use_parallel=True,
             abs_source_path=str(src_file),
-            confirm_args=list(FULL_SET),
+            full_test_args=list(FULL_SET),
         ),
     )
 
@@ -670,7 +653,6 @@ def test_parallel_survivors_are_confirmed_by_the_orchestrator_as_the_serial_loop
 @pytest.mark.unit
 def test_parallel_outcome_carries_the_workers_description_and_their_mutants_timing(tmp_path, monkeypatch):
     """The Executor and Time lines of a parallel run come from what its Workers reported, not the orchestrator's."""
-    import mutate4py._execution as execution_mod
     import mutate4py._workers as workers_mod
 
     src = "def f(a, b):\n    return a > b\n"
@@ -689,7 +671,6 @@ def test_parallel_outcome_carries_the_workers_description_and_their_mutants_timi
             executor_description=ExecutorDescription(mode="forking", fresh_import=3),
         ),
     )
-    monkeypatch.setattr(execution_mod, "SubprocessExecutor", lambda cwd, guarded_path: _FakeExecutor())
 
     outcome = _execute_mutations(
         selected_sites=discover_sites(src),
@@ -703,7 +684,7 @@ def test_parallel_outcome_carries_the_workers_description_and_their_mutants_timi
             max_workers=2,
             use_parallel=True,
             abs_source_path=str(src_file),
-            confirm_args=list(FULL_SET),
+            full_test_args=list(FULL_SET),
         ),
     )
 
@@ -721,12 +702,11 @@ class _ForkServerFake(_FakeExecutor):
 
 
 def _serial_run_confirming_on(tmp_path, monkeypatch, *, fork, fresh):
-    import mutate4py._execution as execution_mod
 
     src = "def f(a, b):\n    return a > b\n"
     src_file = tmp_path / "calc.py"
     src_file.write_text(src)
-    monkeypatch.setattr(execution_mod, "SubprocessExecutor", lambda cwd, guarded_path: fresh)
+    fork.fresh = fresh
     return _execute_mutations(
         selected_sites=discover_sites(src),
         clean_source=src,
@@ -737,7 +717,7 @@ def _serial_run_confirming_on(tmp_path, monkeypatch, *, fork, fresh):
             executor=fork,
             timeout_policy=_policy(7.5),
             abs_source_path=str(src_file),
-            confirm_args=list(FULL_SET),
+            full_test_args=list(FULL_SET),
         ),
     )
 
@@ -796,7 +776,7 @@ def _parallel_run_confirming(tmp_path, monkeypatch, *, orchestrator, worker_conf
             max_workers=2,
             use_parallel=True,
             abs_source_path=str(src_file),
-            confirm_args=list(FULL_SET),
+            full_test_args=list(FULL_SET),
             markers={9: "category"},
         ),
     )
@@ -851,11 +831,40 @@ def test_parallel_workers_run_the_executor_a_caller_supplied_and_never_the_orche
         tmp_path, monkeypatch, orchestrator=_ForkServerFake(file_mode="swap"), worker_executor=seam
     )
 
-    assert requests[0].executor is seam
+    assert requests[0].injected_executor is seam
 
 
 @pytest.mark.unit
 def test_parallel_workers_get_no_executor_unless_a_caller_supplied_one(tmp_path, monkeypatch):
     _, requests, _ = _parallel_run_confirming(tmp_path, monkeypatch, orchestrator=_ForkServerFake(file_mode="swap"))
 
-    assert requests[0].executor is None
+    assert requests[0].injected_executor is None
+
+
+@pytest.mark.unit
+def test_a_parallel_engine_failure_is_returned_as_an_error_message_with_no_output_of_its_own(
+    tmp_path, monkeypatch, capsys
+):
+    import mutate4py._execution as execution_mod
+
+    src = "def f(a, b):\n    return a > b\n"
+    src_file = tmp_path / "calc.py"
+    src_file.write_text(src)
+    monkeypatch.setattr(execution_mod, "_run_parallel_workers", lambda sites, clean, ctx: (None, "boom"))
+
+    outcome = _execute_mutations(
+        selected_sites=discover_sites(src),
+        clean_source=src,
+        ctx=MutantExecCtx(
+            path=str(src_file),
+            cwd=str(tmp_path),
+            pytest_args=["-q"],
+            executor=_FakeExecutor(),
+            timeout_policy=_policy(7.5),
+            use_parallel=True,
+        ),
+    )
+
+    assert outcome.error_msg == "boom"
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == ("", "")

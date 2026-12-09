@@ -42,9 +42,6 @@ class Context:
 ctx = Context()
 
 
-# Each project kind is written and scored once per process. A scenario starts from a copy of
-# that scored state, so the identical first run is not repeated for every scenario. The cache
-# holds only the copied-from projects; every scenario edits its own copy.
 _SCORED: dict[str, tuple[str, subprocess.CompletedProcess]] = {}
 _cache_root: str | None = None
 
@@ -92,8 +89,6 @@ def _read(rel: str) -> str:
 
 
 def _run(*extra: str) -> subprocess.CompletedProcess:
-    # --project REPO_ROOT pins resolution to this repo's own editable install: cwd is a scratch
-    # tempdir outside the repo, so a bare "uv run mutate4py" could pick up any installed copy.
     return subprocess.run(
         ["uv", "run", "--project", REPO_ROOT, "python", "-m", "mutate4py", ctx.target, "--pytest-args", "tests", *extra],
         capture_output=True,
@@ -111,9 +106,6 @@ def _score_project() -> None:
     first = _run()
     assert first.returncode in (0, 3), f"the first scored run failed\nstdout:\n{first.stdout}\nstderr:\n{first.stderr}"
     ctx.cli_result = first
-
-
-# ── Given steps ──────────────────────────────────────────────────────────────
 
 
 @step(r"a project of five modules, each with its own tests, scored once")
@@ -141,9 +133,6 @@ def given_survivor_project(m, params):
 @step(r"the Manifest is stored as a 0\.2\.x run left it, with no tests digests")
 def given_zero_two_manifest(m, params):
     _write(ctx.target, without_digests(_read(ctx.target)))
-
-
-# ── When steps ───────────────────────────────────────────────────────────────
 
 
 @step(r'the file "([^"]*)" is edited without changing what it does')
@@ -189,9 +178,6 @@ def when_check_manifest(m, params):
         cwd=ctx.root,
         env=nested_pytest_env(),
     )
-
-
-# ── Then steps ───────────────────────────────────────────────────────────────
 
 
 @step(r"the functions re-scored are (.*)")
