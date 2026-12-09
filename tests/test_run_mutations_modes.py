@@ -9,26 +9,16 @@ system tests that stayed in test_runner.py.
 
 import os
 import sys
-from contextlib import contextmanager
 
 import pytest
 
-from acceptance.steps.nested_pytest_helpers import ADDOPTS, AUTOLOAD_SWITCH, nested_pytest_env
+from acceptance.steps.nested_pytest_helpers import ADDOPTS, AUTOLOAD_SWITCH
 
 from ._pytest_project_helpers import write_always_passing_pytest_project
 from ._measurement_helpers import measurement_for
 from mutate4py._discovery import discover_sites
 from mutate4py._executor import ExecutorDescription
 from mutate4py._runner import RunMutationsRequest, run_mutations
-
-
-@contextmanager
-def _nested_pytest_env_for_module():
-    with pytest.MonkeyPatch.context() as mp:
-        env = nested_pytest_env(os.environ)
-        mp.setenv(AUTOLOAD_SWITCH, env[AUTOLOAD_SWITCH])
-        mp.setenv(ADDOPTS, env[ADDOPTS])
-        yield
 
 
 def _measured(src_path: str, source: str, reached_by: str = ""):
@@ -136,20 +126,20 @@ def _stub_provision_with_interpreter(monkeypatch):
 
 
 @pytest.fixture(scope="module")
-def static_serial_run(tmp_path_factory):
+def static_serial_run(tmp_path_factory, nested_pytest_env_for_module):
     """The one serial run of three static Sites (default max_workers) that the report
     tests read: its return code and its stdout."""
     import io
     from contextlib import redirect_stdout
 
     buf = io.StringIO()
-    with _nested_pytest_env_for_module(), redirect_stdout(buf):
+    with redirect_stdout(buf):
         rc, _, _ = _run_selected(tmp_path_factory.mktemp("static"), "")
     return rc, buf.getvalue()
 
 
 @pytest.fixture(scope="module")
-def parallel_three_site_run(tmp_path_factory):
+def parallel_three_site_run(tmp_path_factory, nested_pytest_env_for_module):
     """The one parallel run of three Sites (max_workers=3, provisioning stubbed to this
     test's venv) that the parallel-path tests read: its return code, its stdout, the
     run's cwd and the target path."""
@@ -158,10 +148,16 @@ def parallel_three_site_run(tmp_path_factory):
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:
         f.write(src)
-    with _nested_pytest_env_for_module(), pytest.MonkeyPatch.context() as mp:
+    with pytest.MonkeyPatch.context() as mp:
         _stub_provision_with_interpreter(mp)
         rc, output = _run_with_capture(tmp_path, src_path, src, max_workers=3)
     return rc, output, tmp_path, src_path
+
+
+@pytest.mark.unit
+def test_module_nested_env_fixture_turns_autoload_off_and_names_the_nested_plugins(nested_pytest_env_for_module):
+    assert os.environ[AUTOLOAD_SWITCH] == "1"
+    assert "pytest_cov" in os.environ[ADDOPTS]
 
 
 @pytest.mark.system

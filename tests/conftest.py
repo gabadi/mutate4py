@@ -36,13 +36,24 @@ _SYSTEM_THRESHOLD_SECONDS = 0.5
 # outer run or the unit suite.
 
 
+def _set_nested_env(patch: pytest.MonkeyPatch) -> None:
+    env = nested_pytest_env(os.environ)
+    patch.setenv(AUTOLOAD_SWITCH, env[AUTOLOAD_SWITCH])
+    patch.setenv(ADDOPTS, env[ADDOPTS])
+
+
 @pytest.fixture(autouse=True)
 def _nested_pytest_loads_only_named_plugins(request, monkeypatch):
     if request.node.get_closest_marker("system") is None:
         return
-    env = nested_pytest_env(os.environ)
-    monkeypatch.setenv(AUTOLOAD_SWITCH, env[AUTOLOAD_SWITCH])
-    monkeypatch.setenv(ADDOPTS, env[ADDOPTS])
+    _set_nested_env(monkeypatch)
+
+
+@pytest.fixture(scope="module")
+def nested_pytest_env_for_module():
+    with pytest.MonkeyPatch.context() as mp:
+        _set_nested_env(mp)
+        yield
 
 
 @pytest.fixture(autouse=True)
