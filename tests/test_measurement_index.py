@@ -258,12 +258,12 @@ def test_an_unreached_line_or_unmeasured_file_is_uncovered():
 
 
 @pytest.mark.unit
-def test_tests_for_line_names_the_reaching_tests_sorted_when_narrowed():
+def test_outcome_names_every_test_that_reached_the_line_when_narrowed():
     data = _data({"": [1], "tests/test_b.py::test_y": [4], "tests/test_a.py::test_x": [4]})
 
     m = measurement_from(data, _record(), wall=1.0)
 
-    assert m.tests_for_line(TARGET, 4) == ("narrowed", ["tests/test_a.py::test_x", "tests/test_b.py::test_y"])
+    assert m.outcome(TARGET, 4) == Narrowed(frozenset({"tests/test_a.py::test_x", "tests/test_b.py::test_y"}))
 
 
 @pytest.mark.unit
@@ -272,14 +272,23 @@ def test_rootdir_is_the_pytest_rootdir_the_node_ids_are_relative_to():
 
 
 @pytest.mark.unit
-def test_tests_for_line_is_static_with_no_tests_when_only_import_time_reached_it():
-    m = measurement_from(_data({"": [1]}), _record(), wall=1.0)
+def test_node_ids_in_names_the_node_ids_of_the_given_files_sorted():
+    record = _record(
+        tests={
+            "tests/test_a.py::t2": Timing(duration=0.5, setup=0.0),
+            "tests/test_a.py::t1": Timing(duration=1.0, setup=0.0),
+            "tests/test_b.py::t3": Timing(duration=0.25, setup=0.0),
+        },
+    )
 
-    assert m.tests_for_line(TARGET, 1) == ("static", [])
+    m = measurement_from(_data({}), record, wall=1.0)
+
+    assert m.node_ids_in(frozenset({"tests/test_a.py"})) == ["tests/test_a.py::t1", "tests/test_a.py::t2"]
+    assert m.node_ids_in(frozenset({"tests/test_c.py"})) == []
 
 
 @pytest.mark.unit
-def test_tests_for_line_names_the_node_ids_of_the_importing_test_files_when_static():
+def test_static_outcome_names_the_importing_files_whose_node_ids_are_then_listed_sorted():
     record = _record(
         test_files=("/proj/tests/test_a.py", "/proj/tests/test_b.py"),
         imports=(_edge("pkg.mod", importer="/proj/tests/test_a.py"),),
@@ -293,15 +302,9 @@ def test_tests_for_line_names_the_node_ids_of_the_importing_test_files_when_stat
 
     m = measurement_from(_data({"": [2]}), record, wall=1.0)
 
-    assert m.tests_for_line(TARGET, 2) == ("static", ["tests/test_a.py::t1", "tests/test_a.py::t2"])
-
-
-@pytest.mark.unit
-def test_tests_for_line_is_uncovered_with_no_tests_when_nothing_reached_it():
-    m = measurement_from(_data({"tests/test_a.py::test_x": [3]}), _record(), wall=1.0)
-
-    assert m.tests_for_line(TARGET, 9) == ("uncovered", [])
-    assert m.tests_for_line("/proj/pkg/other.py", 3) == ("uncovered", [])
+    found = m.outcome(TARGET, 2)
+    assert found == Static(frozenset({"tests/test_a.py"}))
+    assert m.node_ids_in(found.tests) == ["tests/test_a.py::t1", "tests/test_a.py::t2"]
 
 
 @pytest.mark.unit

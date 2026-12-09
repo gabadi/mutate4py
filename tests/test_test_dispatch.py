@@ -23,6 +23,7 @@ from mutate4py._test_dispatch import (
 )
 
 from ._scripted_executor import ScriptedExecutor
+from ._selection_fake import FakeSelectionSource as _FakeSelectionSource
 
 SRC = "/src/calc.py"
 GT = "tests/test_calc.py::test_gt"
@@ -41,15 +42,6 @@ def _budget_of(node_ids):
 def _policy() -> TimeoutPolicy:
     """factor x budget: 3 x 2.0 = 6.0 for the Mutant's own tests, 3 x 5.0 = 15.0 for the full set."""
     return TimeoutPolicy(factor=3.0, min_timeout=1.0, overhead=0.0, budget_of=_budget_of)
-
-
-class _FakeSelectionSource:
-    def __init__(self, outcome, node_ids=(), *, rootdir):
-        self._result = (outcome, list(node_ids))
-        self.rootdir = rootdir
-
-    def tests_for_line(self, source_path, line):
-        return self._result
 
 
 @pytest.fixture

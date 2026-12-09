@@ -206,7 +206,12 @@ depends_on = []
 [[modules]]
 path = "mutate4py._test_dispatch"
 layer = "domain"
-depends_on = ["mutate4py._discovery"]
+depends_on = ["mutate4py._discovery", "mutate4py._importing_tests", "mutate4py._selection_outcome"]
+
+[[modules]]
+path = "mutate4py._selection_outcome"
+layer = "domain"
+depends_on = ["mutate4py._importing_tests"]
 
 [[modules]]
 path = "mutate4py._plugin_neutralisation"

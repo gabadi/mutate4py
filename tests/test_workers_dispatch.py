@@ -14,6 +14,7 @@ from mutate4py._test_dispatch import (
 )
 from mutate4py._workers import ParallelRunError, ParallelRunRequest, run_parallel
 
+from ._selection_fake import FakeSelectionSource as _FakeSelectionSource
 from ._worker_fakes_helpers import FakeExecutor, noop_on_result
 
 _FIVE_SECOND_POLICY = TimeoutPolicy(factor=1.0, min_timeout=5.0, overhead=0.0, budget_of=lambda node_ids: 0.0)
@@ -141,15 +142,6 @@ def test_run_parallel_in_a_fresh_project_leaves_the_self_ignoring_state_folder(t
 
 
 # ── run_parallel: narrowing composes with Worker dispatch (issue 04b) ────────
-
-
-class _FakeSelectionSource:
-    def __init__(self, outcome: str, node_ids: tuple = (), *, rootdir: str) -> None:
-        self._result = (outcome, list(node_ids))
-        self.rootdir = rootdir
-
-    def tests_for_line(self, source_path, line):
-        return self._result
 
 
 @pytest.mark.unit

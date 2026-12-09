@@ -23,6 +23,7 @@ from mutate4py._digest_inputs import digest_inputs_from
 from mutate4py._importing_tests import ALL, AllTests, importing_tests
 from mutate4py._measure_record import FixtureSetup, ImportEdge, MeasureRecord, file_of_test, load_record
 from mutate4py._plugin_neutralisation import neutralising_args
+from mutate4py._selection_outcome import Narrowed, Static, Uncovered
 from mutate4py._tests_digest import DigestInputs
 
 __all__ = [
@@ -84,23 +85,6 @@ _SYSMON_HINT = (
 _PYTRACE_NOTE = (
     "coverage.py's C tracer is unavailable, so the Measurement ran under the pytrace core: correct, but slower."
 )
-
-
-@dataclass(frozen=True)
-class Narrowed:
-    """Named tests reached the line: a Mutant there runs exactly these."""
-
-    node_ids: frozenset[str]
-
-
-@dataclass(frozen=True)
-class Static:
-    tests: "frozenset[str] | AllTests"
-
-
-@dataclass(frozen=True)
-class Uncovered:
-    """Nothing reached the line."""
 
 
 @dataclass(frozen=True)
@@ -202,18 +186,8 @@ class Measurement:
             return Narrowed(named)
         return Static(self._importing.get(_canonical(path), ALL)) if contexts else Uncovered()
 
-    def tests_for_line(self, path: str, line: int) -> tuple[str, list[str]]:
-        found = self.outcome(path, line)
-        if isinstance(found, Narrowed):
-            return "narrowed", sorted(found.node_ids)
-        if isinstance(found, Static):
-            return "static", self._node_ids_of(found.tests)
-        return "uncovered", []
-
-    def _node_ids_of(self, tests: "frozenset[str] | AllTests") -> list[str]:
-        if tests is ALL:
-            return []
-        return sorted(node_id for node_id in self._durations if file_of_test(node_id) in tests)
+    def node_ids_in(self, files: frozenset[str]) -> list[str]:
+        return sorted(node_id for node_id in self._durations if file_of_test(node_id) in files)
 
     def covered_lines(self, path: str) -> frozenset[int]:
         return frozenset(self._line_contexts(path))

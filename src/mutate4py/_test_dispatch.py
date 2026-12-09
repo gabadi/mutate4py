@@ -19,8 +19,10 @@ from collections.abc import Callable, Mapping
 
 from mutate4py._discovery import Site, apply_mutant
 from mutate4py._executor import Executor, MutantTiming
+from mutate4py._importing_tests import ALL
 from mutate4py._measure_record import file_of_test
 from mutate4py._pytest_argv import POSITIONAL, token_roles
+from mutate4py._selection_outcome import Narrowed, Static, Uncovered
 
 __all__ = [
     "NO_TESTS_HINT",
@@ -246,18 +248,21 @@ def _importing_plan(node_ids: list[str], inputs: PlanInputs, where: str) -> Muta
 def plan_mutant(site: Site, inputs: PlanInputs) -> MutantPlan:
     if inputs.selection_source is None:
         return MutantPlan(list(inputs.pytest_args), inputs.timeout_policy.timeout_for(None), None)
-    outcome, node_ids = inputs.selection_source.tests_for_line(inputs.abs_source_path, site.line)
+    found = inputs.selection_source.outcome(inputs.abs_source_path, site.line)
     where = f"{inputs.abs_source_path}:{site.line}"
-    if outcome == "narrowed":
-        return _subset_plan(list(node_ids), list(node_ids), inputs, "narrowed", where)
-    if outcome == "static" and node_ids:
-        return _importing_plan(list(node_ids), inputs, where)
-    if outcome in ("static", "uncovered"):
+    if isinstance(found, Narrowed):
+        node_ids = sorted(found.node_ids)
+        return _subset_plan(node_ids, node_ids, inputs, "narrowed", where)
+    if isinstance(found, Static):
+        node_ids = [] if found.tests is ALL else inputs.selection_source.node_ids_in(found.tests)
+        if node_ids:
+            return _importing_plan(node_ids, inputs, where)
+    if isinstance(found, (Static, Uncovered)):
         full = inputs.timeout_policy.timeout_for(None)
         return MutantPlan(list(inputs.pytest_args), full, "static", full_set=True)
     # Every other outcome raises, so an unrecognized one can never fall through to
     # a full-suite run that the report would then miscount as narrowed.
-    raise ValueError(f"{inputs.abs_source_path}:{site.line}: unrecognized selection outcome {outcome!r}")
+    raise ValueError(f"{inputs.abs_source_path}:{site.line}: unrecognized selection outcome {found!r}")
 
 
 def confirm_plan(pytest_args: list[str], timeout_policy: TimeoutPolicy) -> MutantPlan:
