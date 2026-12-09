@@ -21,7 +21,7 @@ from coverage import CoverageData
 
 from mutate4py._digest_inputs import digest_inputs_from
 from mutate4py._importing_tests import ALL, AllTests, importing_tests
-from mutate4py._measure_record import FixtureSetup, MeasureRecord, file_of_test, load_record
+from mutate4py._measure_record import FixtureSetup, ImportEdge, MeasureRecord, file_of_test, load_record
 from mutate4py._plugin_neutralisation import neutralising_args
 from mutate4py._tests_digest import DigestInputs
 
@@ -174,6 +174,11 @@ class Measurement:
     @property
     def rootdir(self) -> str:
         return self._record.rootdir
+
+    @property
+    def imports(self) -> tuple[ImportEdge, ...]:
+        """Every import call the session recorded, in first-seen order: what the Importing tests are derived from."""
+        return self._record.imports
 
     @property
     def positional_args(self) -> tuple[str, ...]:

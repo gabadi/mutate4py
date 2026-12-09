@@ -452,3 +452,13 @@ def test_a_failed_session_without_an_error_line_reports_its_last_line():
 def test_a_request_needs_at_least_one_target_file():
     with pytest.raises(ValueError, match="target file"):
         MeasureRequest(cwd="/p", pytest_args=(), target_files=(), scratch_dir="/s")
+
+
+@pytest.mark.unit
+def test_imports_gives_the_import_edges_the_session_recorded_in_order():
+    first = _edge("shared", importer="/proj/tests/test_a.py")
+    second = _edge("conf_dep", importer="/proj/tests/conftest.py")
+
+    m = measurement_from(_data({"": [1]}), _record(imports=(first, second)), wall=1.0)
+
+    assert m.imports == (first, second)

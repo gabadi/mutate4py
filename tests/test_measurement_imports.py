@@ -34,6 +34,40 @@ def _measure_fixture(tmp_path: Path) -> tuple[Path, Measurement]:
     return root, measurement
 
 
+FIXTURE_NAMES = frozenset({"conf_dep", "shared", "lazy_mod", "dyn_mod", "importlib"})
+
+
+def _fixture_edges(m: Measurement, root: Path) -> set[tuple[str, str, str]]:
+    """(importer, name, via) for the calls the fixture makes, from files under the project.
+
+    pytest's own imports from the test files (assertion rewriting, builtins) are
+    recorded too; they are not the fixture's, so only its own module names are kept.
+    """
+    base = os.path.realpath(root)
+    edges = set()
+    for edge in m.imports:
+        if edge.importer is None or edge.name not in FIXTURE_NAMES:
+            continue
+        importer = os.path.realpath(edge.importer)
+        if importer.startswith(base + os.sep):
+            edges.add((os.path.relpath(importer, base), edge.name, edge.via))
+    return edges
+
+
+@pytest.mark.system
+def test_the_record_holds_one_edge_per_import_call_the_fixture_makes(tmp_path):
+    root, m = _measure_fixture(tmp_path)
+
+    assert _fixture_edges(m, root) == {
+        ("tests/conftest.py", "conf_dep", "import"),
+        ("tests/test_a.py", "shared", "import"),
+        ("tests/test_b.py", "shared", "import"),
+        ("tests/test_dyn.py", "importlib", "import"),
+        ("tests/test_dyn.py", "dyn_mod", "import_module"),
+        ("tests/test_lazy.py", "lazy_mod", "import"),
+    }
+
+
 @pytest.mark.system
 def test_each_import_shape_gives_its_source_the_test_files_that_reach_it(tmp_path):
     root, m = _measure_fixture(tmp_path)
