@@ -83,7 +83,15 @@
       "name": "stream",
       "line": 37,
       "end_line": 38,
-      "hash": "90148411bf8904fefbf91f2721c4aa75d609b961227a2abd78ab7350309d4e61"
+      "hash": "90148411bf8904fefbf91f2721c4aa75d609b961227a2abd78ab7350309d4e61",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
     },
     {
       "id": "func/_LiveStreamHandler.stream",
