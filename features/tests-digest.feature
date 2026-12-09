@@ -27,6 +27,9 @@ Feature: A scored function stays proven while the tests that reach it do not cha
   #     cannot tell which test imports it without guessing from directory shape.
   #     An edit to one re-scores every scored function.
   #   - A helper outside every test root is not a digest input.
+  #   - A Site line that runs only at import time (a Static Site) reads the Importing tests of
+  #     its module: the test files that import it. Only when the walk cannot name them does it
+  #     read every collected test file.
   #   - An entry without a stored digest and without Survivors adopts the fresh digest
   #     with no re-score.
 
@@ -63,6 +66,20 @@ Feature: A scored function stays proven while the tests that reach it do not cha
     When the file "tests/helpers/builders.py" is edited without changing what it does
     And mutate4py is run again
     Then every function is re-scored
+
+  # ── a Static Site reads the test files that import its module ──────────────────
+
+  Scenario: an edit to a test that does not import the module re-scores nothing
+    Given a module whose function runs at import time, scored once
+    When the file "tests/test_imp_b.py" is edited without changing what it does
+    And mutate4py is run again
+    Then no function is re-scored
+
+  Scenario: an edit to a test that imports the module re-scores the function that runs at import time
+    Given a module whose function runs at import time, scored once
+    When the file "tests/test_imp_a.py" is edited without changing what it does
+    And mutate4py is run again
+    Then the functions re-scored are func/double
 
   # ── what the digest must not read ───────────────────────────────────────────────
 

@@ -63,6 +63,20 @@ SURVIVOR_PROJECT_FILES = {
     ),
 }
 
+# A function called at import time: `double`'s body line is covered only by the import, so it is a
+# Static Site. `test_imp_a` imports `sta` and reads its value without calling `double`; `test_imp_b`
+# does not import `sta` at all, so the function's digest must not read it.
+STATIC_PROJECT_FILES = {
+    "pyproject.toml": (
+        '[project]\nname = "static-project"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'
+        'dependencies = []\n\n[tool.pytest.ini_options]\npythonpath = ["."]\ntestpaths = ["tests"]\n'
+    ),
+    "sta.py": "def double(a):\n    return a * 2\n\n\nDOUBLED = double(3)\n",
+    "other.py": "ONE = 1\n",
+    "tests/test_imp_a.py": "import sta\n\n\ndef test_doubled():\n    assert sta.DOUBLED == 6\n",
+    "tests/test_imp_b.py": "import other\n\n\ndef test_unrelated():\n    assert other.ONE == 1\n",
+}
+
 # The edit that gives `other` a new hash while its `>=` Mutant still survives.
 OTHER_BEFORE = "def other(a, b):\n    return a > b"
 OTHER_AFTER = "def other(a, b):\n    return a > b + 0"
