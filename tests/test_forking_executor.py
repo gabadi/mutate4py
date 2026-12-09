@@ -25,12 +25,7 @@ from mutate4py._forking_executor import (
 from mutate4py._forking_executor import _run_pytest_output_suppressed, _wait_for_child
 from mutate4py._plugin_neutralisation import neutralising_args
 
-# This repo's own environment has tach, a fork-unsafe plugin: an in-process
-# prime that does not block it refuses to fork.
 _NO_TACH = ["-p", "no:tach"]
-
-
-# --- run: which dispatches the mode counts hold ---------------------------------
 
 
 @pytest.mark.unit
@@ -51,9 +46,6 @@ def test_run_counts_a_mutant_by_the_mode_its_child_reported_and_leaves_a_control
     assert executor.describe().render() == "forking (fresh import 0, swap 1, fresh interpreter 0)"
 
 
-# --- is_available ------------------------------------------------------------
-
-
 @pytest.mark.unit
 def test_is_available_true_on_posix():
     assert is_available() is True
@@ -63,9 +55,6 @@ def test_is_available_true_on_posix():
 def test_is_available_false_without_os_fork(monkeypatch):
     monkeypatch.delattr(os, "fork", raising=False)
     assert is_available() is False
-
-
-# --- file_mode ---------------------------------------------------------------
 
 
 @pytest.mark.unit
@@ -96,9 +85,6 @@ def test_file_mode_compares_real_paths(tmp_path):
     assert file_mode(str(link), harness_files=set(), loaded_after_prime={os.path.realpath(real)}) == "swap"
 
 
-# --- loaded_files ------------------------------------------------------------
-
-
 @pytest.mark.unit
 def test_loaded_files_are_the_real_paths_of_the_modules_with_a_file(tmp_path):
     real = tmp_path / "calc.py"
@@ -111,9 +97,6 @@ def test_loaded_files_are_the_real_paths_of_the_modules_with_a_file(tmp_path):
         "namespace_like": types.SimpleNamespace(__file__=None),
     }
     assert loaded_files(modules) == {os.path.realpath(real)}
-
-
-# --- refuse_fork_unsafe_plugins -------------------------------------------------
 
 
 @pytest.mark.unit
@@ -140,9 +123,6 @@ def test_any_other_unavailability_is_reported_as_the_forking_executor_unavailabl
     assert ForkingExecutorUnavailable("no pytest").reason == "forking executor unavailable: no pytest"
 
 
-# --- the fresh-interpreter exec -------------------------------------------------
-
-
 @pytest.mark.unit
 def test_a_fresh_interpreter_runs_this_interpreters_pytest_over_the_args():
     assert fresh_interpreter_argv(["-q", "tests"]) == [sys.executable, "-m", "pytest", "-q", "tests"]
@@ -154,24 +134,11 @@ def test_a_fresh_interpreter_writes_no_bytecode_and_keeps_the_rest_of_the_enviro
     assert env == {"PATH": "/bin", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
-# --- ForkingExecutor.prime / run ---------------------------------------------
-
-
 _module_name_counter = itertools.count()
 
 
 def _write_fixture_project(tmp_path, *, target_body: str, test_body: str, conftest_body: str = "") -> tuple[str, str]:
-    """Write a minimal pytest project; return (cwd, target_path).
-
-    A root conftest.py (even empty) is what makes pytest add the project
-    root to sys.path in prepend import mode — the standard flat-layout
-    recipe real projects rely on, so the fixture must use it too.
-
-    The target module's name is unique per call (not a fixed "under_test")
-    so different tests in this file — all running in one shared outer
-    pytest process — cannot collide with each other's sys.modules entries,
-    which would otherwise turn a fresh import into a loaded file.
-    """
+    """Write a minimal pytest project under tmp_path; return (cwd, target_path)."""
     mod_name = f"under_test_{next(_module_name_counter)}"
     target = tmp_path / f"{mod_name}.py"
     target.write_text(textwrap.dedent(target_body).format(mod=mod_name))
@@ -194,7 +161,7 @@ def test_prime_succeeds_when_target_not_pre_imported(tmp_path):
         test_body=_ADD_TEST_BODY,
     )
     executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
-    executor.prime()  # must not raise
+    executor.prime()
 
 
 @pytest.mark.system
@@ -218,8 +185,7 @@ def test_prime_and_run_import_from_cwd_without_root_conftest(tmp_path):
 
 @pytest.mark.unit
 def test_failed_chdir_does_not_remove_a_preexisting_sys_path_entry(tmp_path, monkeypatch):
-    """A cwd that cannot be entered fails before this call touches sys.path, so
-    a sys.path entry that was already there must survive the finally block (#82)."""
+    """A failed chdir leaves a sys.path entry that was already there in place (#82)."""
     missing = str(tmp_path / "does_not_exist")
     monkeypatch.setattr(sys, "path", [*sys.path, missing])
     with pytest.raises(FileNotFoundError):
@@ -229,13 +195,7 @@ def test_failed_chdir_does_not_remove_a_preexisting_sys_path_entry(tmp_path, mon
 
 @pytest.mark.system
 def test_prime_neutralises_plugins_on_its_own_collect_only_call(tmp_path, monkeypatch):
-    """Regression: prime()'s internal collect-only pytest.main() call is
-    itself an in-process, pre-fork pytest re-entry, so it must carry the
-    same neutralising_args() as the per-Mutant args in _runner.py — not
-    just skip its own reporting. Without this, a target project whose own
-    addopts enables a plugin like pytest-cov starts a second Coverage
-    instance inside this interpreter during priming, silently corrupting
-    this process's own coverage measurement for the rest of the run."""
+    """prime()'s collect-only pytest.main() gets the same neutralising_args as each Mutant run."""
     cwd, target = _write_fixture_project(
         tmp_path,
         target_body="def add(a, b):\n    return a + b\n",
@@ -309,7 +269,7 @@ def test_a_control_run_is_left_out_of_the_mode_counts_describe_gives(tmp_path):
 def test_run_killed_when_tests_fail(tmp_path):
     cwd, target = _write_fixture_project(
         tmp_path,
-        target_body="def add(a, b):\n    return a - b\n",  # mutated: - instead of +
+        target_body="def add(a, b):\n    return a - b\n",
         test_body=_ADD_TEST_BODY,
     )
     executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
@@ -320,9 +280,7 @@ def test_run_killed_when_tests_fail(tmp_path):
 
 @pytest.mark.system
 def test_run_reports_no_tests_collected_when_filter_deselects_everything(tmp_path):
-    """A -k filter matching nothing is pytest exit 5 ("no tests were
-    collected") — must not be scored killed (issue #55), same as the
-    subprocess executor (_wait_for_child duplicates run_argv's classification)."""
+    """A -k filter that matches nothing is no-tests-collected, not killed (#55)."""
     cwd, target = _write_fixture_project(
         tmp_path,
         target_body="def add(a, b):\n    return a + b\n",
@@ -336,8 +294,7 @@ def test_run_reports_no_tests_collected_when_filter_deselects_everything(tmp_pat
 
 @pytest.mark.system
 def test_run_reports_usage_error_for_a_bad_argument(tmp_path):
-    """An unrecognized pytest option is exit 4 (usage error) — must not be
-    scored killed either (issue #55)."""
+    """An unrecognized pytest option is usage-error, not killed (#55)."""
     cwd, target = _write_fixture_project(
         tmp_path,
         target_body="def add(a, b):\n    return a + b\n",
@@ -351,8 +308,7 @@ def test_run_reports_usage_error_for_a_bad_argument(tmp_path):
 
 @pytest.mark.system
 def test_run_picks_up_post_prime_mutation_from_disk(tmp_path):
-    """The central correctness property: priming before the file is mutated
-    must not leave a stale pre-mutation module cached for the child."""
+    """A file mutated after prime() is re-read from disk by each forked child."""
     cwd, target = _write_fixture_project(
         tmp_path,
         target_body="def add(a, b):\n    return a + b\n",
@@ -361,11 +317,9 @@ def test_run_picks_up_post_prime_mutation_from_disk(tmp_path):
     executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
     executor.prime()
 
-    # First mutant: correct code, unmutated -> tests pass -> survived.
     status = executor.run(_ARGS, timeout=30.0)
     assert status == "survived"
 
-    # Apply a mutation on disk, as _run_mutation_loop would between mutants.
     with open(target, "w") as f:
         f.write("def add(a, b):\n    return a - b\n")
     status = executor.run(_ARGS, timeout=30.0)
@@ -373,8 +327,6 @@ def test_run_picks_up_post_prime_mutation_from_disk(tmp_path):
         "child re-used a stale pre-mutation module instead of re-reading the file from disk after fork"
     )
 
-    # Restore and re-run: must go back to survived, proving each fork reads
-    # fresh rather than caching the previous child's result.
     with open(target, "w") as f:
         f.write("def add(a, b):\n    return a + b\n")
     status = executor.run(_ARGS, timeout=30.0)
@@ -486,9 +438,6 @@ def test_a_swap_the_import_time_check_refuses_runs_in_a_fresh_interpreter(tmp_pa
     assert executor.describe().render() == "forking (fresh import 0, swap 0, fresh interpreter 1)"
 
 
-# --- _run_pytest_output_suppressed -------------------------------------------
-
-
 def _fake_pytest(main):
     """A stand-in pytest module: _run_pytest_output_suppressed touches only .main."""
     return types.SimpleNamespace(main=main)
@@ -567,14 +516,11 @@ def test_run_pytest_output_suppressed_restores_cwd_sys_path_and_fds_when_main_ra
     assert "AFTER_STDOUT" in capfd.readouterr().out
 
 
-# --- _wait_for_child ---------------------------------------------------------
-
-_FAKE_CHILD = 424242  # waitpid and kill are stubbed in every test below: no child is forked or signalled
+_FAKE_CHILD = 424242
 
 
 def _deadline_clock(monkeypatch) -> list:
-    """Fake the executor's clock: the deadline is 1.0s after the first read, and the first check lands on it.
-    Returns the list the fake sleep appends to, so a test can see whether the executor polled again."""
+    """Fake the clock so the first check lands on the 1.0s deadline; return the list the fake sleep appends to."""
     clock = iter([0.0, 1.0] + [2.0] * 100)
     sleeps: list = []
     fake_time = types.SimpleNamespace(monotonic=lambda: next(clock), sleep=sleeps.append)
@@ -584,13 +530,7 @@ def _deadline_clock(monkeypatch) -> list:
 
 @pytest.mark.unit
 def test_wait_for_child_reports_errored_when_child_dies_by_signal(monkeypatch):
-    """A child that dies from an external signal (not its own os._exit, e.g. a mutant that crashes the
-    interpreter) must still resolve, not misread WEXITSTATUS on a status word that WIFSIGNALED, not
-    WIFEXITED. It is "errored": a signal shows no test ran to completion, so a Control run it ends is no
-    proof that the argv runs tests.
-
-    The status word is the one waitpid reports for a child killed by SIGTERM. The real
-    fork path stays covered by the system-marked tests in this file."""
+    """A child killed by a signal resolves as errored, not as a misread WEXITSTATUS."""
     monkeypatch.setattr(os, "waitpid", lambda pid, flags: (pid, int(signal.SIGTERM)))
     assert _wait_for_child(_FAKE_CHILD, timeout=5.0) == "errored"
 
@@ -602,7 +542,7 @@ def test_wait_for_child_reports_errored_when_child_dies_by_signal(monkeypatch):
         (0, "survived"),
         (1, "killed"),
         (2, "errored"),
-        (3, "errored"),  # the child's own os._exit(3) when it fails before it can run pytest
+        pytest.param(3, "errored", id="os-exit-3-before-pytest"),
         (4, "usage-error"),
         (5, "no-tests-collected"),
     ],
@@ -615,7 +555,7 @@ def test_wait_for_child_classifies_the_exit_code_the_child_leaves(monkeypatch, e
 @pytest.mark.unit
 def test_wait_for_child_waits_for_a_slow_child_inside_the_timeout_without_killing_it(monkeypatch):
     kills = []
-    polls = iter([(0, 0), (0, 0), (_FAKE_CHILD, 0)])  # still running for two polls, exits 0 on the third
+    polls = iter([(0, 0), (0, 0), (_FAKE_CHILD, 0)])
     monkeypatch.setattr(os, "waitpid", lambda pid, flags: next(polls))
     monkeypatch.setattr(os, "kill", lambda pid, sig: kills.append((pid, sig)))
     still_inside = types.SimpleNamespace(monotonic=lambda: 0.0, sleep=lambda seconds: None)
@@ -626,11 +566,10 @@ def test_wait_for_child_waits_for_a_slow_child_inside_the_timeout_without_killin
 
 @pytest.mark.unit
 def test_wait_for_child_times_out_at_exactly_the_deadline_without_another_poll(monkeypatch):
-    """The deadline is inclusive: a clock reading equal to it is a timeout at once, not one more poll
-    later. The clock is faked so the first check lands exactly on the deadline; later reads are past it."""
+    """A clock reading equal to the deadline is a timeout at once, with no further poll."""
     sleeps = _deadline_clock(monkeypatch)
     kills = []
-    monkeypatch.setattr(os, "waitpid", lambda pid, flags: (0, 0))  # never exits
+    monkeypatch.setattr(os, "waitpid", lambda pid, flags: (0, 0))
     monkeypatch.setattr(os, "kill", lambda pid, sig: kills.append((pid, sig)))
     assert _wait_for_child(_FAKE_CHILD, timeout=1.0) == "timeout"
     assert sleeps == []
@@ -645,13 +584,13 @@ def test_wait_for_child_timeout_sigkills_the_child_and_reaps_it(monkeypatch):
 
     def fake_waitpid(pid, flags):
         waits.append((pid, flags))
-        return (0, 0)  # never exits
+        return (0, 0)
 
     monkeypatch.setattr(os, "waitpid", fake_waitpid)
     monkeypatch.setattr(os, "kill", lambda pid, sig: kills.append((pid, sig)))
     assert _wait_for_child(_FAKE_CHILD, timeout=1.0) == "timeout"
     assert kills == [(_FAKE_CHILD, signal.SIGKILL)]
-    assert waits[-1] == (_FAKE_CHILD, 0)  # the blocking reap after SIGKILL
+    assert waits[-1] == (_FAKE_CHILD, 0)
 
 
 @pytest.mark.system

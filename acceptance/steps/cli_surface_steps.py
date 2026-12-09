@@ -42,6 +42,7 @@ from acceptance.steps.cli_surface_helpers import (
     write_pyproject,
 )
 from acceptance.steps.nested_pytest_helpers import nested_pytest_env
+from acceptance.steps.run_loop_helpers import ROOT_PYTEST_INI
 from acceptance.steps.step_lib import make_registry
 
 STEP_HANDLERS, step, run_step = make_registry()
@@ -96,15 +97,12 @@ class Context:
         return self.src_path
 
     def ensure_passing_tests(self) -> None:
-        """Write a passing pytest test that reaches the source's site (and the
-        empty conftest.py that puts the project root on sys.path) into tmpdir, so
-        the flag/two-flag/accepted-flags helpers below can reach the real run
-        loop with --pytest-args "-q tests"."""
+        """Write a passing pytest test that reaches the source's site into tmpdir."""
         root = self.ensure_tmpdir()
         tests_dir = os.path.join(root, "tests")
         os.makedirs(tests_dir, exist_ok=True)
-        with open(os.path.join(root, "conftest.py"), "w") as f:
-            f.write("")
+        with open(os.path.join(root, "pytest.ini"), "w") as f:
+            f.write(ROOT_PYTEST_INI)
         with open(os.path.join(tests_dir, "test_ok.py"), "w") as f:
             f.write(REACHING_TEST)
 
@@ -139,9 +137,6 @@ class Context:
 ctx = Context()
 
 
-# ── Background ────────────────────────────────────────────────────────────────
-
-
 @step(r"an existing Python source file with discovered mutation sites")
 def given_source_with_sites(m, params):
     ctx.reset()
@@ -157,9 +152,6 @@ def given_directory_holding(m, params):
 def given_two_files(m, params):
     ctx.reset()
     ctx.make_two_files(m.group(1).strip(), m.group(2).strip())
-
-
-# ── When steps ────────────────────────────────────────────────────────────────
 
 
 @step(r'I run mutate4py with the flag "(.*)"')
@@ -212,9 +204,6 @@ def when_run_with_accepted_flags(m, params):
     ctx.ensure_passing_tests()
     args, _target = accepted_flags_args(m.group(1).strip(), ctx.ensure_src())
     ctx.cli_result = _run_mutate4py(*args, cwd=ctx.ensure_tmpdir())
-
-
-# ── Then steps ────────────────────────────────────────────────────────────────
 
 
 @step(r"the invocation is accepted")
@@ -296,9 +285,6 @@ def then_both_reported(m, params):
 def then_run_reports_worker_count(m, params):
     r = require_result(ctx.cli_result)
     assert_worker_count(r.stdout, m.group(1).strip(), r.returncode, r.stderr)
-
-
-# ── Project environment (cli-surface-15) ──────────────────────────────────────
 
 
 @step(r'a project with a "\.venv" that the running interpreter is not')

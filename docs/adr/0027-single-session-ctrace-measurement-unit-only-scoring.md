@@ -6,3 +6,4 @@ A scored run gets its Coverage gate, its Baseline and its Test map from one pyte
 
 - **The `sysmon` core.** On the 2,087 function-body lines of this repo, its line map agrees with a per-test reference on 122 lines, against 1,982 for `ctrace`, because it drops each context after the first that reaches a line. A run whose core is `sysmon` exits 2.
 - **Shard the Measurement.** It is not necessary when only unit tests score, and it adds empty-shard and collection-mismatch failures.
+- **Deprecated aliases for the removed coverage, selection and test-context flags.** A removed flag is refused with exit 2 and a message that names it.

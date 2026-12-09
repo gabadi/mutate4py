@@ -1,12 +1,4 @@
-"""Tests for issue 04b: the Worker subprocess protocol
-(`_worker_protocol.WorkerProcessExecutor` <-> `_worker_server.main`).
-
-Two layers. The unit section below covers the protocol's pure pieces — argv,
-request encoding, response decoding, shutdown — against fakes. Everything
-after it is system-level: real subprocesses, real pytest, no fakes.
-Companion to the fake-executor unit tests in test_workers.py, which cover the
-same dispatch logic without paying for a real subprocess spawn.
-"""
+"""Unit and system tests for the Worker subprocess protocol between _worker_protocol and _worker_server."""
 
 import io
 import json
@@ -34,7 +26,7 @@ from mutate4py._worker_protocol import (
 )
 
 
-# ── argv and request encoding ─────────────────────────────────────────────
+_DISABLE_FORK_UNSAFE_TACH = ("-p", "no:tach")
 
 
 @pytest.mark.unit
@@ -124,9 +116,6 @@ def test_encode_describe_is_one_newline_terminated_describe_request():
     assert json.loads(line) == {"describe": True}
 
 
-# ── response decoding ─────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_decode_ready_accepts_the_handshake_line():
     assert _decode_ready(json.dumps({"ready": True}) + "\n", worker_root="/w") is None
@@ -162,9 +151,6 @@ def test_decode_description_returns_the_executor_description_the_worker_reported
 def test_decode_description_raises_when_the_pipe_closed_before_answering():
     with pytest.raises(WorkerProcessError, match="closed its output unexpectedly"):
         _decode_description("", worker_root="/w")
-
-
-# ── shutdown ──────────────────────────────────────────────────────────────
 
 
 class _FakeStdin:
@@ -205,9 +191,6 @@ def test_shutdown_process_kills_a_worker_that_outstays_the_grace_period():
     proc = _FakeProc(waits_time_out=True)
     _shutdown_process(proc)
     assert proc.calls == ["wait", "kill", "wait"]
-
-
-# ── priming preconditions ─────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -330,7 +313,6 @@ def _fake_popen(monkeypatch, *, raises: Exception | None = None) -> list:
         return types.SimpleNamespace(stdin=io.StringIO(), stdout=io.StringIO(json.dumps({"ready": True}) + "\n"))
 
     monkeypatch.setattr(subprocess, "Popen", fake)
-    # The pytest probe is its own subprocess; these tests cover the launch only.
     monkeypatch.setattr("mutate4py._worker_protocol.check_worker_pytest", lambda root: None)
     return launches
 
@@ -338,9 +320,6 @@ def _fake_popen(monkeypatch, *, raises: Exception | None = None) -> list:
 @pytest.mark.unit
 @pytest.mark.parametrize("caller_pythonpath", [None, "/existing"])
 def test_prime_keeps_the_import_root_off_the_worker_pythonpath(monkeypatch, caller_pythonpath):
-    """The import root is a `.pth` in the Worker venv, read after site-packages. On
-    PYTHONPATH it would shadow the project's own mutate4py (dogfood), so the
-    Worker's PYTHONPATH carries only what the caller set."""
     if caller_pythonpath is None:
         monkeypatch.delenv("PYTHONPATH", raising=False)
     else:
@@ -354,7 +333,6 @@ def test_prime_keeps_the_import_root_off_the_worker_pythonpath(monkeypatch, call
     assert argv[0] == os.path.join(os.path.abspath("/w"), ".venv", "bin", "python")
     assert kwargs["cwd"] == "/w"
     assert kwargs["env"].get("PYTHONPATH") == caller_pythonpath
-    # The handshake and the requests are text lines, flushed per line.
     assert kwargs["text"] is True
     assert kwargs["bufsize"] == 1
     assert kwargs["stdin"] == subprocess.PIPE
@@ -363,9 +341,7 @@ def test_prime_keeps_the_import_root_off_the_worker_pythonpath(monkeypatch, call
 
 @pytest.mark.unit
 def test_prime_rebases_a_caller_pythonpath_entry_inside_the_project_onto_the_worker_copy(monkeypatch, tmp_path):
-    """A caller PYTHONPATH naming the project's own source would let the Worker import
-    the unmutated module ahead of its copy, so such an entry is rebased onto the copy;
-    entries outside the project are kept verbatim."""
+    """A PYTHONPATH entry inside the project is rebased onto the Worker copy; outside entries stay verbatim."""
     project = os.path.realpath(tmp_path)
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join([os.path.join(project, "src"), "/existing"]))
     launches = _fake_popen(monkeypatch)
@@ -433,10 +409,7 @@ def test_close_before_prime_is_a_no_op():
 
 
 def _provision_test_worker(tmp_path) -> None:
-    """System-test stand-in for `uv venv` + `uv sync`. The Worker's own
-    interpreter is this test process's venv, linked in as <root>/.venv so
-    <root>/.venv/bin/python resolves the same site-packages (pytest and the
-    editable mutate4py included)."""
+    """Stand-in for `uv venv` + `uv sync`: links this test process's venv in as <root>/.venv."""
     os.symlink(sys.prefix, os.path.join(str(tmp_path), ".venv"))
 
 
@@ -449,19 +422,14 @@ def _write_add_sub_project(tmp_path):
     (tests_dir / "test_calc.py").write_text(
         "from calc import add, sub\n"
         "def test_add():\n    assert add(2, 2) == 4\n"
-        "def test_sub_wrong():\n    assert sub(2, 2) == 1\n"  # always-failing on purpose
+        "def test_sub_wrong():\n    assert sub(2, 2) == 1\n"
     )
     return target
 
 
-# --- WorkerProcessExecutor/_worker_server round trip --------------------------
-
-
 @pytest.mark.system
 def test_worker_process_executor_round_trip(tmp_path):
-    """Formalizes the manual verification from the session that fixed the
-    stdout-flush leak: one primed Worker subprocess serves multiple, distinct
-    argv dispatches over the JSON-lines protocol without corrupting framing."""
+    """One primed Worker subprocess serves several distinct argv dispatches over JSON lines, framing intact."""
     target = _write_add_sub_project(tmp_path)
     _provision_test_worker(tmp_path)
     executor = WorkerProcessExecutor(
@@ -481,9 +449,7 @@ def test_worker_process_executor_round_trip(tmp_path):
 
 @pytest.mark.system
 def test_worker_process_executor_subprocess_forced(tmp_path):
-    """Same round trip with forking_requested=False: the Worker's own
-    _prepare_executor call must fall back to the subprocess executor and
-    still classify correctly."""
+    """With forking_requested=False the Worker falls back to the subprocess executor and classifies correctly."""
     target = _write_add_sub_project(tmp_path)
     _provision_test_worker(tmp_path)
     executor = WorkerProcessExecutor(
@@ -502,8 +468,7 @@ def test_worker_process_executor_subprocess_forced(tmp_path):
 
 @pytest.mark.system
 def test_worker_process_executor_describes_the_subprocess_executor_its_worker_runs(tmp_path):
-    """A Worker told not to fork describes the subprocess executor it chose, and
-    the reason, over the same line protocol that carries its statuses."""
+    """A Worker told not to fork describes the subprocess executor it chose and why, over the status protocol."""
     target = _write_add_sub_project(tmp_path)
     _provision_test_worker(tmp_path)
     executor = WorkerProcessExecutor(
@@ -542,8 +507,7 @@ def test_worker_process_executor_runs_a_fresh_interpreter_request_outside_its_fo
 
 @pytest.mark.system
 def test_worker_process_executor_leaves_a_control_run_out_of_its_forking_counts(tmp_path):
-    """A Control run is no Mutant: the Worker's forking executor runs it but does not count it, so the
-    Executor line of the report counts only the Mutants."""
+    """A Control run is no Mutant: the forking executor runs it without counting it in the Executor line."""
     target = _write_add_sub_project(tmp_path)
     _provision_test_worker(tmp_path)
     executor = WorkerProcessExecutor(
@@ -560,9 +524,6 @@ def test_worker_process_executor_leaves_a_control_run_out_of_its_forking_counts(
         assert executor.describe().render() == "forking (fresh import 1, swap 0, fresh interpreter 0)"
     finally:
         executor.close()
-
-
-# --- per-Worker identity reaches pytest-django's expected attribute (issue 05) -
 
 
 def _write_workerinput_probe_project(tmp_path):
@@ -583,10 +544,7 @@ def _write_workerinput_probe_project(tmp_path):
 @pytest.mark.system
 @pytest.mark.parametrize("forking_requested", [True, False])
 def test_worker_process_executor_supplies_worker_id(tmp_path, forking_requested):
-    """A Worker constructed with worker_id="gw3" makes config.workerinput
-    visible to every dispatched pytest run, whether the Worker lands on the
-    forking or the subprocess executor — the same mechanism (env var +
-    `-p` module plugin) has to cross both boundaries identically."""
+    """A Worker built with worker_id="gw3" exposes config.workerinput to pytest on both executors."""
     target = _write_workerinput_probe_project(tmp_path)
     _provision_test_worker(tmp_path)
     executor = WorkerProcessExecutor(
@@ -629,28 +587,23 @@ def test_worker_process_executor_without_worker_id_leaves_workerinput_unset(tmp_
         executor.close()
 
 
-# --- forking vs. subprocess parity within a Worker -----------------------------
-
-
 @pytest.mark.system
 def test_worker_forking_and_subprocess_parity(tmp_path):
-    """Two real Worker subprocesses, one forced to the subprocess executor,
-    must classify an identical mutant identically."""
+    """Two real Workers, one forced to the subprocess executor, classify an identical mutant identically."""
     (tmp_path / "conftest.py").write_text("")
     target = tmp_path / "calc.py"
     target.write_text("def add(a, b):\n    return a + b\n")
     tests_dir = tmp_path / "tests"
     tests_dir.mkdir()
     (tests_dir / "test_calc.py").write_text("from calc import add\ndef test_add():\n    assert add(2, 2) == 4\n")
-    # This repo's environment has tach, a fork-unsafe plugin: block it, or both Workers run subprocess.
-    args = ["-p", "no:tach", "-q", "tests"]
+    args = [*_DISABLE_FORK_UNSAFE_TACH, "-q", "tests"]
 
     _provision_test_worker(tmp_path)
     forking_worker = WorkerProcessExecutor(
         worker_root=str(tmp_path),
         guarded_path=str(target),
         source_root=str(tmp_path),
-        launch=ServerLaunch(forking_requested=True, prime_args=("-p", "no:tach")),
+        launch=ServerLaunch(forking_requested=True, prime_args=_DISABLE_FORK_UNSAFE_TACH),
     )
     subprocess_worker = WorkerProcessExecutor(
         worker_root=str(tmp_path),
@@ -673,9 +626,6 @@ def test_worker_forking_and_subprocess_parity(tmp_path):
         subprocess_worker.close()
 
 
-# --- a target the Worker already imported runs in a fresh interpreter --------
-
-
 @pytest.fixture
 def restore_import_state(tmp_path):
     """In-process pytest.main leaves the tmp project on sys.path and its conftest in sys.modules (#80)."""
@@ -694,20 +644,7 @@ def restore_import_state(tmp_path):
 def test_worker_server_runs_an_already_imported_target_in_a_fresh_interpreter(
     tmp_path, monkeypatch, capfd, restore_import_state
 ):
-    """The target has to be in the Worker subprocess's own sys.modules before
-    prime; a real subprocess boundary can't be seeded from outside, so this
-    drives `_worker_server.main` directly in-process instead — the same code a
-    real Worker subprocess runs, with a pre-seeded fake module standing in for
-    one of the Worker's own (harness) modules. No whole-run fallback: the
-    forking executor runs the Mutant in a fresh interpreter, whose output must
-    not reach the protocol's stdout either.
-
-    Captures the real OS fd 1 with a raw pipe inside `capfd.disabled()`:
-    `_run_pytest_output_suppressed`'s flush-before-dup2 fix operates on the
-    real fd, and pytest's own fd-capture layering (already active for the
-    whole test session) has to be suspended first, or its dup2 bookkeeping
-    fights our own and masks exactly the framing bug this test exists to
-    catch."""
+    """A target already imported by the Worker is re-run in a fresh interpreter, kept off the protocol stdout."""
     import mutate4py._forking_executor as forking_mod
     import mutate4py._subprocess_executor as subprocess_mod
     import mutate4py._worker_server as worker_server_mod
@@ -741,7 +678,7 @@ def test_worker_server_runs_an_already_imported_target_in_a_fresh_interpreter(
     monkeypatch.setattr(forking_mod, "ForkingExecutor", _TrackingForkingExecutor)
     monkeypatch.setattr(subprocess_mod, "SubprocessExecutor", _TrackingSubprocessExecutor)
 
-    run = {"args": ["-p", "no:tach", "-q", "tests"], "timeout": 30.0}
+    run = {"args": [*_DISABLE_FORK_UNSAFE_TACH, "-q", "tests"], "timeout": 30.0}
     stdin = io.StringIO(json.dumps(run) + "\n" + json.dumps({"describe": True}) + "\n")
     monkeypatch.setattr(sys, "stdin", stdin)
 
@@ -751,8 +688,7 @@ def test_worker_server_runs_an_already_imported_target_in_a_fresh_interpreter(
         os.dup2(write_fd, 1)
         os.close(write_fd)
         try:
-            # This repo's environment has tach, a fork-unsafe plugin: the prime blocks it.
-            worker_server_mod.main([str(tmp_path), str(target), "1", "", "", "-p", "no:tach"])
+            worker_server_mod.main([str(tmp_path), str(target), "1", "", "", *_DISABLE_FORK_UNSAFE_TACH])
             sys.stdout.flush()
         finally:
             os.dup2(saved_stdout_fd, 1)

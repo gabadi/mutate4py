@@ -1,11 +1,4 @@
-"""Unit tests for _plugin_neutralisation.py: the decision table of which kill switches a run keeps.
-
-A switch is dropped only when the child pytest provably does not load its plugin (#127):
-autoload is off and no source names the plugin, or `-p no:<entry point>` blocks it. Every other
-case keeps the switch, so a source this module cannot read ends in a loud exit 4, never in a silent
-wrong score. Each test builds a throwaway project in `tmp_path`; the inifile there bounds the conftest
-search to the project.
-"""
+"""Unit tests for the decision table of which kill switches a run keeps."""
 
 import dataclasses
 import os
@@ -39,9 +32,6 @@ def _ask(project, args=(), env=None, importable=_BOTH):
 
 def _ini(project, addopts, name="pytest.ini", section="pytest"):
     (project / name).write_text(f"[{section}]\naddopts = {addopts}\n")
-
-
-# -- importability --------------------------------------------------------------
 
 
 @pytest.mark.unit
@@ -79,8 +69,7 @@ def test_unknown_plugin_importability_never_consulted(project):
 
 @pytest.mark.unit
 def test_default_reflects_this_projects_own_dev_dependencies(project):
-    """This project's pyproject.toml pins pytest-cov as a dev dependency and does not pin pytest-benchmark:
-    a repo-level fact, so it is safe to assert against the real default importability."""
+    """This repo pins pytest-cov as a dev dependency and does not pin pytest-benchmark."""
     args = neutralising_args(environ={}, cwd=str(project))
     assert _COV in args
     assert _BENCH not in args
@@ -89,9 +78,6 @@ def test_default_reflects_this_projects_own_dev_dependencies(project):
 @pytest.mark.unit
 def test_an_importable_plugin_that_is_named_but_not_importable_here_adds_nothing(project):
     assert _ask(project, ["-p", "pytest_cov"], _AUTOLOAD_OFF, importable=()) == []
-
-
-# -- autoload on ----------------------------------------------------------------
 
 
 @pytest.mark.unit
@@ -107,9 +93,6 @@ def test_an_empty_autoload_switch_counts_as_autoload_on(project):
 @pytest.mark.unit
 def test_a_zero_autoload_switch_counts_as_autoload_off_as_pytest_reads_it(project):
     assert _ask(project, env={"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "0"}) == []
-
-
-# -- autoload off, nothing names the plugin: the switch goes --------------------
 
 
 @pytest.mark.unit
@@ -140,9 +123,6 @@ def test_autoload_off_and_a_different_plugin_in_addopts_drops_the_switch(project
 def test_naming_one_plugin_keeps_only_its_own_switch(project):
     assert _ask(project, ["-p", "pytest_cov"], _AUTOLOAD_OFF) == [_COV]
     assert _ask(project, ["-p", "benchmark"], _AUTOLOAD_OFF) == [_BENCH]
-
-
-# -- autoload off, a source names the plugin: the switch stays ------------------
 
 
 @pytest.mark.unit
@@ -308,9 +288,6 @@ def test_a_conftest_that_cannot_be_read_keeps_the_switch(project):
         conftest.chmod(stat.S_IRUSR | stat.S_IWUSR)
 
 
-# -- autoload turned off from the args, PYTEST_ADDOPTS or the inifile -----------
-
-
 @pytest.mark.unit
 def test_the_disable_option_in_the_session_args_turns_autoload_off(project):
     assert _ask(project, ["--disable-plugin-autoload", "-q"], _AUTOLOAD_ON) == []
@@ -351,9 +328,6 @@ def test_a_lookalike_of_the_disable_option_does_not_turn_autoload_off(project):
     assert _ask(project, ["--disable-plugin-autoloadx"], _AUTOLOAD_ON) == [_COV, _BENCH]
 
 
-# -- -p no:<name> ---------------------------------------------------------------
-
-
 @pytest.mark.unit
 @pytest.mark.parametrize(
     ("pytest_args", "dropped"),
@@ -390,9 +364,6 @@ def test_a_block_does_not_stop_a_plugin_a_conftest_names(project):
 def test_a_block_of_a_lookalike_does_not_drop_the_switch(project):
     assert _ask(project, ["-p", "no:pytest_covx"], _AUTOLOAD_ON) == [_COV, _BENCH]
     assert _ask(project, ["-p", "no:pytest_benchmark"], _AUTOLOAD_ON) == [_COV, _BENCH]
-
-
-# -- unsure: keep the switch ----------------------------------------------------
 
 
 @pytest.mark.unit

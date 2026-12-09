@@ -1,11 +1,4 @@
-"""Survivor gate (#76): a scored run with an unaccepted survivor exits 3.
-
-System tests drive run_mutations in-process with real pytest subprocesses.
-Each run is handed the Measurement the test states (see `_measurement_helpers`),
-so a test controls which lines the suite reached without a coverage file.
-Unit tests cover the --allow-survivors flag, its rejection in no-run modes,
-and its wiring from the CLI namespace into the run request.
-"""
+"""Survivor gate: a scored run with an unaccepted survivor exits 3."""
 
 import io
 import json
@@ -26,6 +19,8 @@ from mutate4py._runner import RunMutationsRequest, check_manifest, run_mutations
 
 _SRC = "def f(a, b):\n    return a > b\n"
 _TWO_FUNCTIONS = "def f(a, b):\n    return a > b\n\n\ndef g(a, b):\n    return a > b\n"
+
+_CONFIRMATION_STARTUP_FLOOR = 5.0
 
 
 def _write_source(tmp_path, source=_SRC):
@@ -51,10 +46,7 @@ def _request(tmp_path, src_path, measurement, pytest_args, **extra):
         measurement=measurement,
         pytest_args=pytest_args,
         timeout_factor=extra.pop("timeout_factor", 10),
-        # A fake Measurement carries no test durations, so the timeout is this floor alone.
-        # The full-set confirmation runs a real pytest subprocess (about 1s), so the floor
-        # must clear its startup or the confirmation times out and reads as a kill.
-        min_timeout=extra.pop("min_timeout", 5.0),
+        min_timeout=extra.pop("min_timeout", _CONFIRMATION_STARTUP_FLOOR),
         warning_threshold=1000,
         cwd=str(tmp_path),
         **extra,
@@ -85,8 +77,6 @@ def test_run_mutations_returns_0_when_survivors_allowed(tmp_path):
 
 @pytest.mark.system
 def test_run_mutations_timeout_is_not_a_survivor(tmp_path):
-    # A mutant that exceeds the timeout is Killed, so the run exits 0.
-    # A fast pass would be a survivor and exit 3, so 0 proves the timeout path.
     src_path, sites = _write_source(tmp_path)
     pytest_args = write_sleep_if_mutated_pytest_project(str(tmp_path), src_path, sites[0].mutant_text, 5)
 
@@ -96,7 +86,6 @@ def test_run_mutations_timeout_is_not_a_survivor(tmp_path):
 
 @pytest.mark.system
 def test_run_mutations_exits_0_when_every_survivor_is_accepted(tmp_path):
-    # The marker accepts the survivor, so the run does not exit 3 and the reason is recorded.
     marked = "def f(a, b):\n    return a > b  # mutate4py: equivalent same for all inputs\n"
     src_path, sites = _write_source(tmp_path, marked)
     pytest_args = write_always_passing_pytest_project(str(tmp_path))
@@ -111,7 +100,6 @@ def test_run_mutations_exits_0_when_every_survivor_is_accepted(tmp_path):
 
 @pytest.mark.system
 def test_empty_marker_reason_returns_2_before_baseline(tmp_path):
-    # An empty reason is a usage error, raised before any .bak is written or the source is touched.
     bare = "def f(a, b):\n    return a > b  # mutate4py: equivalent\n"
     src_path, sites = _write_source(tmp_path, bare)
     pytest_args = write_always_passing_pytest_project(str(tmp_path))
@@ -195,16 +183,12 @@ def test_scored_run_records_survivor_in_sidecar(tmp_path):
 @pytest.mark.system
 def test_default_rerun_retries_survivor_function_once_its_tests_change_and_clears_it(tmp_path):
     src_path, sites = _write_source(tmp_path)
-    # The Measurement names the content-check test as reaching the function, so the digest
-    # reads that file. Its content is the only thing that changes between the two runs.
     context = "tests/test_content_check.py::test_not_mutated"
     measurement = measurement_for(os.path.abspath(src_path), {context: [s.line for s in sites]}, wall=0.01)
     pytest_args = write_content_check_pytest_project(str(tmp_path), src_path, "NEVER_PRESENT_IN_THE_SOURCE")
     assert _run(tmp_path, src_path, measurement, pytest_args, manifest_file=True) == 3
     assert _recorded_function(src_path)["survivors"] == [{"line": sites[0].line, "desc": sites[0].desc}]
 
-    # The suite now kills the survivor: it fails only when the mutated text is on disk.
-    # The edit moves the stored tests digest, so the function is re-scored and the survivor clears.
     pytest_args = write_content_check_pytest_project(str(tmp_path), src_path, sites[0].mutant_text)
     assert _run(tmp_path, src_path, measurement, pytest_args, manifest_file=True) == 0
 
@@ -215,9 +199,6 @@ def test_default_rerun_retries_survivor_function_once_its_tests_change_and_clear
 
 @pytest.mark.system
 def test_default_run_without_coverage_keeps_recorded_survivor(tmp_path):
-    # A default run that selects no Site (its coverage misses the survivor's line) must not
-    # clear the survivor it never retested. The skipped function's recorded survivor still
-    # counts toward the exit code (spec 89 §5), so the run exits 3.
     src_path, sites = _write_source(tmp_path)
     pytest_args = write_always_passing_pytest_project(str(tmp_path))
     assert _run(tmp_path, src_path, _covering_all(src_path, sites), pytest_args, manifest_file=True) == 3
@@ -234,8 +215,6 @@ _TWO_SITES_IN_F = "def f(a, b):\n    x = a > b\n    return x < b\n"
 
 @pytest.mark.system
 def test_default_run_keeps_survivor_whose_line_lost_coverage(tmp_path):
-    # The function stays partly covered (its second line is still covered), yet the first line's
-    # survivor was never retested. The rerun must not replace the function's recorded survivors.
     src_path, sites = _write_source(tmp_path, _TWO_SITES_IN_F)
     pytest_args = write_always_passing_pytest_project(str(tmp_path))
     run = dict(source=_TWO_SITES_IN_F, manifest_file=True)
@@ -249,9 +228,6 @@ def test_default_run_keeps_survivor_whose_line_lost_coverage(tmp_path):
 
 @pytest.mark.system
 def test_default_run_scores_every_function_of_a_014_sidecar(tmp_path):
-    # A 0.1.4 sidecar carries no score blocks, so every function is Unscored and a default run scores
-    # all of them. g's Site is not covered, yet g is scored uncovered, not skipped:
-    # a skipped Unscored function would keep the Manifest from ever taking the no-change skip.
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:
         f.write(_TWO_FUNCTIONS)
@@ -292,8 +268,6 @@ def test_compute_manifest_diff_includes_functions_with_survivors(tmp_path):
 
 @pytest.mark.unit
 def test_compute_manifest_diff_includes_functions_without_a_score_block(tmp_path):
-    # Source and tests are unchanged, but the stored entry carries no score block: the function is Unscored
-    # and a default run selects it.
     from mutate4py._manifest import build_manifest
     from mutate4py._manifest_storage import ManifestLocation, write_sidecar_manifest
     from mutate4py._source_loading import _compute_manifest_diff
@@ -366,7 +340,6 @@ def test_default_rerun_retests_function_whose_marker_was_removed(tmp_path):
         {"line": sites[0].line, "desc": sites[0].desc, "reason": "same for all inputs"}
     ]
 
-    # The reviewer rejects the claim: the developer deletes the marker and nothing else changes.
     src_path, sites = _write_source(tmp_path, _UNMARKED)
     assert (
         _run(tmp_path, src_path, _covering_all(src_path, sites), pytest_args, source=_UNMARKED, manifest_file=True) == 3
@@ -375,12 +348,6 @@ def test_default_rerun_retests_function_whose_marker_was_removed(tmp_path):
     assert _recorded_function(src_path)["accepted"] == []
 
 
-# --- Survivor confirmation (#97) ---------------------------------------------
-
-# A memoised body: test_a's call runs the body and caches the result, so test_b reads the
-# cache and never reaches the body. The Measurement therefore names test_a alone for the
-# body's lines: a narrowed run of a body Mutant passes, and only the full set (test_b, reading
-# the cache the Mutant wrote) kills it. f(2) is 7, so no body Mutant matches the expected value.
 _MEMOISED = "_cache = {}\n\n\ndef f(a):\n    if a not in _cache:\n        _cache[a] = a * 3 + 1\n    return _cache[a]\n"
 
 
@@ -398,8 +365,6 @@ def _write_memoised_project(tmp_path) -> list[str]:
 
 @pytest.mark.system
 def test_memoised_body_survivor_is_confirmed_killed_by_the_full_set(tmp_path):
-    # The narrowed run of a body Mutant names test_a alone and passes. The full set kills it,
-    # so the Mutant is a confirmation kill and the run has no unaccepted Survivor.
     src_path, _ = _write_source(tmp_path, _MEMOISED)
     pytest_args = _write_memoised_project(tmp_path)
     body_lines = [5, 6, 7]

@@ -1,8 +1,4 @@
-"""Issue #99: the coverage flags (--cov-cmd, --lcov, --reuse-coverage) are removed.
-The run measures coverage itself (the Measurement), so each removed flag is
-refused at the CLI with exit 2 and a message naming it. The seam is `main()`
-with argv: the refusal, the --scan path and the Coverage gate's source are
-observed from outside the module that implements them."""
+"""--cov-cmd, --lcov and --reuse-coverage are refused at the CLI with exit 2, naming the flag."""
 
 import sys
 
@@ -13,9 +9,7 @@ import mutate4py.__main__ as m
 
 @pytest.fixture(autouse=True)
 def no_measurement(monkeypatch, tmp_path):
-    """Every test here runs in tmp_path and runs no Measurement: a run from the
-    repo's cwd (or an unfaked Measurement) runs the repo's own suite in a nested
-    session, which reaches these tests again and recurses."""
+    """Every test here runs in tmp_path: from the repo's cwd it would recurse into this suite."""
     monkeypatch.chdir(tmp_path)
 
     def must_not_measure(**kwargs):
@@ -57,7 +51,6 @@ def test_removed_coverage_flag_refused_before_any_measurement(tmp_path, monkeypa
 
 @pytest.mark.unit
 def test_scan_runs_without_measurement(tmp_path, monkeypatch, capsys):
-    # --scan is coverage-free: it counts sites and never measures (the autouse fixture).
     p = tmp_path / "s.py"
     p.write_text("def f(a, b):\n    return a > b\n")
     monkeypatch.setattr(sys, "argv", ["mutate4py", str(p), "--scan"])

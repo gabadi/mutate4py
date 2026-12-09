@@ -17,8 +17,6 @@ from mutate4py._manifest import (
 import pytest
 
 
-# ── strip / embed round-trip ──────────────────────────────────────────────────
-
 _BODY = st.text(
     alphabet=st.characters(blacklist_characters="\x00"),
     min_size=0,
@@ -49,7 +47,6 @@ def test_extract_is_inverse_of_embed(body, manifest):
 def test_strip_after_embed_recovers_normalised_body(body, manifest):
     embedded = embed_manifest(body, manifest)
     stripped = strip_manifest(embedded)
-    # stripped ends with exactly one newline
     assert stripped.endswith("\n")
     assert not stripped.endswith("\n\n")
 
@@ -70,8 +67,6 @@ def test_embed_exactly_one_begin_marker(body, manifest):
     result = embed_manifest(body, manifest)
     assert result.count("# mutate4py-manifest-begin") == 1
 
-
-# ── manifests_structurally_equal ──────────────────────────────────────────────
 
 _FN_ENTRY = st.fixed_dictionaries(
     {
@@ -105,9 +100,6 @@ def test_manifest_equal_ignores_a_legacy_tested_at(m, legacy):
     assert manifests_structurally_equal(m, m2)
 
 
-# ── diff_manifests ────────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 @given(m=_MANIFEST_WITH_FNS)
 def test_diff_none_previous_returns_all_ids(m):
@@ -133,8 +125,6 @@ def test_diff_result_subset_of_current_ids(m):
     current_ids = {fn["id"] for fn in m["functions"]}
     assert changed <= current_ids
 
-
-# ── build_manifest + strip ────────────────────────────────────────────────────
 
 _SIMPLE_PY = st.sampled_from(
     [
@@ -173,8 +163,6 @@ def test_build_manifest_module_hash_stable(src):
     assert m1["module_hash"] == m2["module_hash"]
     assert m1["functions"] == m2["functions"]
 
-
-# ── partition_sites ───────────────────────────────────────────────────────────
 
 _SITE_LINES = st.lists(st.integers(min_value=1, max_value=100), min_size=0, max_size=30)
 _COVERED_LINES = st.frozensets(st.integers(min_value=1, max_value=100))
@@ -228,9 +216,6 @@ def test_partition_sites_full_covered_all_covered(lines):
     all_lines = {s.line for s in sites}
     c, u = partition_sites(sites, all_lines)
     assert c == len(sites) and u == 0
-
-
-# ── discover_sites + apply_mutant invariants ──────────────────────────────────
 
 
 def _is_valid_python(source: str) -> bool:
@@ -307,9 +292,6 @@ def test_discover_sites_sorted_by_line_col(source: str) -> None:
     sites = discover_sites(source)
     pairs = [(s.line, s.col) for s in sites]
     assert pairs == sorted(pairs), f"Sites not sorted: {pairs}"
-
-
-# ── _assign_sites_to_workers invariants ───────────────────────────────────────
 
 
 def _make_indexed_site(index: int) -> Site:

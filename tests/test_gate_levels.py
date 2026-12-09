@@ -1,8 +1,4 @@
-"""The test levels map to one gate and one CI step each (issue #122).
-
-Unit (`test-unit`) is coverage-measured. System (`test-system`) runs real
-processes with no coverage. These tests pin the live gate order, not the names that were retired.
-"""
+"""The test levels map to one gate and one CI step each (issue #122)."""
 
 import re
 from pathlib import Path

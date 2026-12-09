@@ -1,8 +1,4 @@
-"""Unit tests for ScoredRun.function_scores (_scoring.py).
-
-Sites are built directly so each case states its coverage and selection inputs.
-The scored output for a function is the Manifest's per-function score block.
-"""
+"""Unit tests for ScoredRun.function_scores (_scoring.py)."""
 
 import pytest
 
@@ -29,10 +25,10 @@ def _site(index, line, function_id=_F):
 
 @pytest.mark.unit
 def test_function_scores_counts():
-    s0 = _site(0, line=2)  # covered, survived
-    s1 = _site(1, line=3)  # covered, killed
-    s2 = _site(2, line=4)  # uncovered
-    g0 = _site(3, line=7, function_id=_G)  # covered, killed
+    s0 = _site(0, line=2)
+    s1 = _site(1, line=3)
+    s2 = _site(2, line=4)
+    g0 = _site(3, line=7, function_id=_G)
     run = ScoredRun(
         all_sites=[s0, s1, s2, g0],
         covered_lines={2, 3, 7},
@@ -54,7 +50,7 @@ def test_function_scores_counts():
 @pytest.mark.unit
 def test_function_scores_skips_partially_selected_function():
     s0 = _site(0, line=2)
-    s1 = _site(1, line=3)  # covered but not selected: the function is partly tested
+    s1 = _site(1, line=3)
     g0 = _site(2, line=7, function_id=_G)
     run = ScoredRun(
         all_sites=[s0, s1, g0],
@@ -125,8 +121,8 @@ def test_function_scores_scores_uncovered_function_on_full_run():
 
 @pytest.mark.unit
 def test_function_scores_skips_function_whose_recorded_survivor_lost_coverage_on_narrowed_run():
-    s0 = _site(0, line=2)  # the recorded survivor's Site: no longer covered
-    s1 = _site(1, line=3)  # covered and selected
+    s0 = _site(0, line=2)
+    s1 = _site(1, line=3)
     run = ScoredRun(
         all_sites=[s0, s1],
         covered_lines={3},

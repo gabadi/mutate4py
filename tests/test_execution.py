@@ -56,9 +56,6 @@ def _policy(timeout: float) -> TimeoutPolicy:
     return TimeoutPolicy(factor=1.0, min_timeout=timeout, overhead=0.0, budget_of=lambda node_ids: 0.0)
 
 
-# ── _run_mutation_loop ────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_run_mutation_loop_empty_sites_returns_zero_counts(tmp_path):
     """Zero selected sites means all counts start and stay at zero — kills initial-value mutants."""
@@ -199,8 +196,7 @@ def test_run_mutation_loop_unrecognized_selection_outcome_aborts_before_applying
     ],
 )
 def test_run_mutation_loop_no_tests_collected_raises(tmp_path, status, hint):
-    """A Mutant whose test run exercised no test at all must abort, not be
-    tallied `killed` (issue #55)."""
+    """A Mutant whose run exercised no test aborts; it is not tallied killed."""
     src = "def f(a, b):\n    return a > b\n"
     src_file = tmp_path / "calc.py"
     src_file.write_text(src)
@@ -276,9 +272,6 @@ def test_run_mutation_loop_times_a_timed_out_mutant_into_the_timeouts_bucket(tmp
     assert (ctx.timing.mutants_count, ctx.timing.mutants_seconds) == (0, 0.0)
 
 
-# ── _run_mutation_loop: a Mutant that ends in pytest exit 4 or 5 ─────────────────
-
-
 _ONE_SITE = "def f(a, b):\n    return a > b\n"
 
 
@@ -303,11 +296,9 @@ def _loop_ctx(tmp_path, statuses, source=_ONE_SITE, **extra):
 def test_run_mutation_loop_kills_a_mutant_that_breaks_the_run_when_the_original_code_runs_tests(
     tmp_path, monkeypatch, status
 ):
-    """A Mutant that breaks the module at import fails the conftest import, so pytest exits 4 before
-    any test. The same argv on the original code runs tests: the Mutant caused the exit, and it is killed."""
+    """Exit 4 from a Mutant that breaks the import is a kill when the original code runs tests."""
     import mutate4py._execution as execution_mod
 
-    # Two readings for the one Mutant. A timed Control run would need two more and end the clock.
     monkeypatch.setattr(execution_mod, "time", _StepClock([10.0, 11.5]))
     ctx, executor = _loop_ctx(tmp_path, [status, "survived"])
     site = discover_sites(_ONE_SITE)[0]
@@ -325,8 +316,7 @@ def test_run_mutation_loop_kills_a_mutant_that_breaks_the_run_when_the_original_
 @pytest.mark.unit
 @pytest.mark.parametrize("control", ["usage-error", "no-tests-collected", "timeout", "errored"])
 def test_run_mutation_loop_aborts_when_the_control_run_on_the_original_code_runs_no_test(tmp_path, control):
-    """The original code gives the same exit, or no answer (a timeout; an exit 2 or 3, a signal, a pytest that
-    did not start): the argv may be the defect, so the run aborts."""
+    """If the original code gives the same exit or no answer, the argv may be at fault: abort."""
     ctx, _ = _loop_ctx(tmp_path, ["usage-error", control])
 
     with pytest.raises(NoTestsCollectedError, match="usage error before collecting any test") as excinfo:
@@ -336,8 +326,7 @@ def test_run_mutation_loop_aborts_when_the_control_run_on_the_original_code_runs
 
 @pytest.mark.unit
 def test_run_mutation_loop_says_the_control_run_timed_out_instead_of_blaming_a_fine_argv(tmp_path):
-    """The Mutant's exit 4 alone reads as a bad --pytest-args. The Control run on the original code timed
-    out, which shows nothing of the argv, and the abort says that run happened and how it ended."""
+    """Exit 4 alone reads as a bad --pytest-args; a timed-out Control run shows nothing of the argv."""
     ctx, _ = _loop_ctx(tmp_path, ["usage-error", "timeout"])
 
     with pytest.raises(NoTestsCollectedError) as excinfo:
@@ -350,8 +339,7 @@ def test_run_mutation_loop_says_the_control_run_timed_out_instead_of_blaming_a_f
 
 @pytest.mark.unit
 def test_run_mutation_loop_aborts_when_pytest_cannot_start_for_the_control_run(tmp_path, monkeypatch):
-    """The Mutant's pytest exits 4 on a bad argv. The Control run then fails to start (the OS refuses the
-    process): that is no proof the argv runs tests, so the run aborts and no kill is scored."""
+    """A Control run that cannot start proves nothing about the argv: abort, and score no kill."""
     outcomes = iter([subprocess.CompletedProcess([], 4), OSError("cannot start")])
 
     def fake_run(argv, **kwargs):
@@ -401,9 +389,7 @@ def test_run_mutation_loop_runs_one_control_for_every_mutant_that_runs_the_same_
 
 @pytest.mark.unit
 def test_run_mutation_loop_aborts_before_applying_the_mutant_when_a_node_id_file_is_missing(tmp_path):
-    """Pytest exits 4 on a node id whose file is not under the run directory. The plan says so before
-    that Site's Mutant runs, so the result never depends on how the Mutant timeout compares with pytest
-    start-up."""
+    """Pytest exits 4 on a node id outside the run directory; the plan says so before the Mutant runs."""
     ctx, executor = _loop_ctx(
         tmp_path,
         [],
@@ -435,9 +421,6 @@ def test_run_mutation_loop_dispatches_no_mutant_when_a_later_sites_node_id_file_
 
     assert executor.calls == []
     assert (tmp_path / "calc.py").read_text() == two_sites
-
-
-# ── _run_parallel_workers passes timeout_policy ───────────────────────────────
 
 
 @pytest.mark.unit
@@ -475,8 +458,6 @@ def test_run_parallel_workers_passes_timeout(tmp_path, monkeypatch):
     )
     assert captured["timeout_policy"].timeout_for(None) == 42.0
 
-
-# ── _confirm_survivors ────────────────────────────────────────────────────────
 
 FULL_SET = ["-q", "tests"]
 

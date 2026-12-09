@@ -9,3 +9,4 @@ A forking run primes the `ForkingExecutor` in a fork server and forks one child 
 - **A third `SwapExecutor` chosen by `_executor_selection`.** Selection occurs one time at prime, but the safety of a swap is decided for each Mutant.
 - **Always `execv` in the child.** That is the subprocess cost that the fork server removes.
 - **`importlib.reload` in the child.** Other modules keep references to the old function and class objects, so the tests would run stale code.
+- **Let tach load in the forked children.** tach is fork-unsafe. An in-process prime that does not block it makes the run fall back to subprocesses, so nested pytest runs pass `-p no:tach`.

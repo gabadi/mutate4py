@@ -104,8 +104,7 @@ def test_required_distributions_are_the_project_environment_without_mutate4py(tm
 
 @pytest.mark.unit
 def test_check_worker_distributions_branches_without_a_process(monkeypatch):
-    """Unit-tier twin of the system tests: the probe is stubbed, so lcov (test-unit only,
-    read by `crap`) covers every branch of check_worker_distributions."""
+    """check_worker_distributions: every branch is covered with the distribution probe stubbed."""
     calls = []
 
     def fake_run(cmd, **kwargs):

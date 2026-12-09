@@ -548,11 +548,7 @@ def test_editing_the_outer_checkout_does_not_change_a_nested_worktree(tmp_path):
 
 @pytest.mark.unit
 def test_a_whole_directory_run_in_a_nested_worktree_loads_no_outer_conftest(tmp_path):
-    """No args, no testpaths: the collection root is the worktree, which is also the inifile directory.
-
-    pytest skips only a directory strictly above confcutdir (config/__init__.py:703-704), so
-    a bound at the root leaves no ancestor to load.
-    """
+    """No args and no testpaths: the collection root is the worktree, which is also the inifile directory."""
     standalone = _checkout(tmp_path / "alone", "project")
     outer = _outer_checkout(tmp_path)
     nested = _checkout(outer / ".worktrees" / "coder", "project")

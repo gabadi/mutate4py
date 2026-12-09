@@ -1,12 +1,4 @@
-"""System regression for the `uv run --with` overlay: the
-command the foreign-interpreter guard recommends must be accepted in a project
-that has its own `.venv`.
-
-Real CLI, real `uv run`, no fakes. The project is a copy of the plain pytest
-fixture (no Django: the guard is what is under test), which declares a pytest
-dev group, so `uv run` syncs the project's own `.venv` with pytest in it before
-mutate4py starts.
-"""
+"""The uv run overlay that the foreign-interpreter guard recommends works in a project with its own .venv."""
 
 import os
 import shutil
@@ -26,13 +18,8 @@ def _copy_fixture(tmp_path):
 
 @pytest.mark.system
 @pytest.mark.parametrize("extra_args", [[], ["--max-workers", "2"]], ids=["serial", "max-workers-2"])
-def test_uv_run_with_repo_root_is_accepted_in_project_with_its_own_venv(tmp_path, extra_args):
+def test_uv_run_with_editable_repo_root_is_accepted_in_project_with_its_own_venv(tmp_path, extra_args):
     project = _copy_fixture(tmp_path)
-    # --with-editable: still a `uv run` overlay on the project, but uv installs
-    # the repo root as an editable, so the run reads src/ as it is on disk. A
-    # plain `--with <dir>` build is cached keyed on pyproject.toml and can serve
-    # a stale copy of src/ after an edit; --reinstall-package mutate4py did not
-    # force a rebuild in a scratch copy, so it is not a fix.
     command = [
         "uv",
         "run",

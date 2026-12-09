@@ -1,9 +1,4 @@
-"""Unit tests for _code_swap.py (pure swap planner, design section 4).
-
-Every test drives the public interface with real sources: `plan_swap` on a
-clean and a mutated source, then `SwapPlan.apply` on the live functions that
-the clean source produced.
-"""
+"""Unit tests for _code_swap.py, the pure swap planner."""
 
 import dataclasses
 
@@ -80,17 +75,15 @@ def test_a_change_run_at_import_is_refused(clean, mutated):
 def test_a_changed_body_that_ran_at_import_is_refused():
     clean = "def add(a, b):\n    return a + b\n\nTOTAL = add(1, 2)\n"
     mutated = "def add(a, b):\n    return a - b\n\nTOTAL = add(1, 2)\n"
-    # Line 2 is the body; line 4 is the module-level call that executed it.
     ran_at_import = frozenset({1, 2, 4})
 
     assert plan_swap(clean, mutated, FILE, ran_at_import) == Refusal("ran at import")
 
 
 @pytest.mark.unit
-def test_a_def_line_that_ran_at_import_is_not_body_code():
+def test_a_def_line_run_at_import_without_a_call_is_not_body_code():
     clean = "def add(a, b):\n    return a + b\n"
     mutated = "def add(a, b):\n    return a - b\n"
-    # The module executed the def on line 1 but never called add.
 
     assert isinstance(plan_swap(clean, mutated, FILE, frozenset({1})), SwapPlan)
 
@@ -159,9 +152,7 @@ def test_a_change_in_a_generator_swaps_the_live_generator_function():
 
 
 @pytest.mark.unit
-def test_a_method_that_stops_using_super_is_refused_as_freevars():
-    # `a` still uses super(), so the class body keeps its __class__ cell; `m`
-    # loses its free variable, which a live closure cannot take.
+def test_a_method_that_stops_using_super_while_another_keeps_it_is_refused_as_freevars():
     clean = (
         "class C:\n    def a(self):\n        return super().a()\n\n    def m(self):\n        return super().m() + 1\n"
     )
@@ -206,9 +197,7 @@ def test_refusal_and_plan_are_immutable():
 
 
 @pytest.mark.unit
-def test_functions_sharing_a_qualified_name_are_told_apart():
-    # Both lambdas are named `<lambda>` in the module, so the planner must keep
-    # them apart by occurrence or the first one's change goes unseen.
+def test_lambdas_sharing_a_qualname_are_told_apart_by_occurrence():
     clean = "fs = (lambda: 1, lambda: 2)\n"
     mutated = "fs = (lambda: 3, lambda: 2)\n"
     namespace = _load(clean)
@@ -228,8 +217,6 @@ _TRACED = (
 
 @pytest.mark.unit
 def test_a_change_in_a_closure_made_at_import_swaps_the_live_closure_too():
-    # The decorator ran at import, so `one` is a live `wrapper`: swapping only
-    # `traced` would leave it on the clean body.
     clean = _TRACED
     mutated = clean.replace("        return fn()\n", "        return fn() + 1\n")
     namespace = _load(clean)

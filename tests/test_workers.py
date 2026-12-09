@@ -46,9 +46,6 @@ def _make_site(index: int, line: int, fid: str = "func/f") -> Site:
     )
 
 
-# ── per-Worker executor lifecycle ─────────────────────────────────────────────
-
-
 class _PrimeOnlyExecutor:
     """Records prime()/close() without owning anything to dispatch to."""
 
@@ -119,9 +116,6 @@ def test_drop_one_result_if_injected_drops_the_last_result_when_armed():
 @pytest.mark.unit
 def test_drop_one_result_if_injected_leaves_an_empty_group_alone():
     assert _drop_one_result_if_injected([], short_fail=True) == []
-
-
-# ── _copy_tree ────────────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -219,11 +213,7 @@ def test_copy_tree_idempotent_to_existing_dst(tmp_path):
 
 @pytest.mark.unit
 def test_copy_tree_skips_all_skip_entries_copies_all_regular(tmp_path):
-    """continue (not break): ALL regular files are copied even with multiple skip entries interspersed.
-
-    With 3 regular files and 3 skip-list dirs, break would stop after the first skip,
-    leaving some regular files uncopied. continue copies all regular files.
-    """
+    """Skip entries do not stop the copy: every regular file is copied even when they are interspersed."""
     src = tmp_path / "src"
     src.mkdir()
     for skip in ["__pycache__", ".git", ".venv"]:
@@ -254,9 +244,6 @@ def test_copy_tree_symlink_to_file_is_recreated(tmp_path):
     assert (dst / "link.txt").is_symlink()
 
 
-# ── _assign_sites_to_workers ──────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_assign_sites_round_robins():
     sites = [_make_site(i, i + 1) for i in range(4)]
@@ -266,16 +253,9 @@ def test_assign_sites_round_robins():
     assert total == 4
 
 
-# ── _provision_worker_executors ───────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_provision_worker_executors_assigns_distinct_worker_ids():
-    """Each real WorkerProcessExecutor gets its own worker_id (issue 05) —
-    the identity pytest-django needs to keep per-Worker test databases from
-    colliding — so worker roots must never share one. Numbered from 1 to
-    match worker_roots' own "worker-1", "worker-2", ... naming and the CLI
-    progress line's worker_idx, not pytest-xdist's 0-based convention."""
+    """Each real WorkerProcessExecutor gets a distinct worker_id, numbered from 1 like the worker-N roots."""
     from mutate4py._workers import _provision_worker_executors
 
     executors = _provision_worker_executors(
@@ -313,7 +293,6 @@ def _ready_popen(monkeypatch) -> list:
         return types.SimpleNamespace(stdin=io.StringIO(), stdout=io.StringIO(json.dumps({"ready": True}) + "\n"))
 
     monkeypatch.setattr(subprocess, "Popen", fake)
-    # The pytest probe is its own subprocess; these tests cover the launch only.
     monkeypatch.setattr("mutate4py._worker_protocol.check_worker_pytest", lambda root: None)
     return launches
 
@@ -355,9 +334,6 @@ def test_provision_worker_executors_primes_each_real_worker_with_the_runs_plugin
     assert argv[-2:] == ["-p", "no:tach"]
 
 
-# ── worker interpreter and import root ────────────────────────────────────────
-
-
 def _fake_purelib_probe(monkeypatch, purelib) -> list:
     """Answer the Worker venv's purelib probe (`sysconfig.get_path('purelib')`) with `purelib`."""
     probes: list = []
@@ -389,9 +365,7 @@ def test_link_import_root_links_the_package_outside_the_worker_tree(tmp_path, mo
 
 @pytest.mark.unit
 def test_link_import_root_writes_a_pth_file_into_the_worker_venv_after_its_own_entries(tmp_path, monkeypatch):
-    """The import root is a `.pth` in the Worker venv's purelib, probed under the Worker's
-    own interpreter. The name sorts after the editable install's `_<name>.pth`, so the
-    project's own mutate4py wins when both exist (dogfood)."""
+    """Writes the import-root .pth into the Worker venv's purelib, found by the Worker's own interpreter."""
     worker_root = tmp_path / "run" / "worker-1"
     worker_root.mkdir(parents=True)
     package_dir = tmp_path / "src" / "mutate4py"
@@ -407,9 +381,7 @@ def test_link_import_root_writes_a_pth_file_into_the_worker_venv_after_its_own_e
 
 
 def _stub_interpreter_probe(monkeypatch, *, version: str | None = None) -> None:
-    """Answer the Worker interpreter probe (subprocess.run) without starting a process: the interpreter
-    prints `version`, or, when `version` is None, is missing and the run raises OSError. The stub
-    refuses a call that does not capture text output and check the exit status, as the probe must."""
+    """Stub the Worker interpreter probe: it prints `version`, or raises OSError when version is None."""
 
     def fake_run(cmd, **kwargs):
         if version is None:
@@ -448,7 +420,7 @@ def test_check_worker_python_reports_a_missing_worker_interpreter(tmp_path, monk
 def test_provision_worker_turns_a_below_floor_interpreter_into_a_worker_failure(tmp_path, monkeypatch):
     def fake_run(cmd, **kwargs):
         if cmd[0] == "uv":
-            return None  # the uv sync step is not under test
+            return None
         return subprocess.CompletedProcess(cmd, 0, stdout="3.9\n", stderr="")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
@@ -506,7 +478,7 @@ def test_provision_workers_restates_an_import_root_link_failure_as_a_worker_fail
 def test_prime_worker_executor_reports_a_missing_worker_interpreter_as_a_worker_failure(tmp_path, monkeypatch):
     from mutate4py._worker_protocol import WorkerProcessExecutor
 
-    _stub_interpreter_probe(monkeypatch)  # the Worker interpreter cannot be started
+    _stub_interpreter_probe(monkeypatch)
     executor = WorkerProcessExecutor(
         worker_root=str(tmp_path),
         guarded_path=str(tmp_path / "calc.py"),
@@ -520,8 +492,6 @@ def test_prime_worker_executor_reports_a_missing_worker_interpreter_as_a_worker_
 
 @pytest.mark.system
 def test_prime_worker_executor_refuses_a_worker_venv_without_pytest(tmp_path):
-    """A Worker venv that cannot import pytest exits 1 on every Mutant, which would
-    read as killed. Priming refuses it as a Worker failure, before any dispatch."""
     from mutate4py._worker_protocol import WorkerProcessExecutor
 
     worker_root = tmp_path / "worker-1"
@@ -537,9 +507,6 @@ def test_prime_worker_executor_refuses_a_worker_venv_without_pytest(tmp_path):
         _prime_worker_executor(executor, 1)
     assert f"worker environment {worker_root} has no pytest" in str(exc.value)
     assert "`uv sync` installs it" in str(exc.value)
-
-
-# ── _summarize_results ────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -562,9 +529,6 @@ def test_summarize_results_timeout_tallied():
     counts, survivors = _summarize_results(results)
     assert counts["timeout"] == 1
     assert survivors == []
-
-
-# ── _run_one_site ─────────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -628,9 +592,6 @@ def test_run_one_site_killed(tmp_path, monkeypatch):
 @pytest.mark.unit
 @pytest.mark.parametrize("status, hint", [("no-tests-collected", "collected no tests"), ("usage-error", "usage error")])
 def test_run_one_site_no_tests_collected_raises_and_still_restores(tmp_path, monkeypatch, status, hint):
-    """A Mutant whose test run exercised no test at all must abort, not be
-    tallied `killed` (issue #55) — and the worker's file copy must still be
-    restored, same as a WorkerProcessError."""
     src = "def f(a, b):\n    return a > b\n"
     sites = discover_sites(src)
     site = sites[0]
@@ -673,8 +634,7 @@ def _assignment(tmp_path, site, worker_file):
 
 @pytest.mark.unit
 def test_run_one_site_kills_a_mutant_that_breaks_the_run_when_the_original_code_runs_tests(tmp_path, monkeypatch):
-    """A Mutant that breaks the module at import makes pytest exit 4 before any test. The same argv on the
-    original code runs tests, so the Mutant caused the exit and is killed. The Control run is not timed."""
+    """A Mutant that breaks the import is killed when the same argv runs tests on the original code."""
     import mutate4py._workers as workers_mod
 
     src = "def f(a, b):\n    return a > b\n"
@@ -862,8 +822,7 @@ class _TimedFakeExecutor:
 
 @pytest.mark.unit
 def test_run_one_site_dispatches_the_plan_its_assignment_carries(tmp_path, monkeypatch):
-    """The Worker never re-derives args or timeout: it dispatches the MutantPlan
-    its SiteAssignment carries and reports that plan's selection tally."""
+    """The Worker dispatches the MutantPlan its SiteAssignment carries and reports that plan's tally."""
     src = "def f(a, b):\n    return a > b\n"
     site = discover_sites(src)[0]
     worker_file = tmp_path / "calc.py"

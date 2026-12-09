@@ -7,9 +7,6 @@ from mutate4py._source_loading import _finalize_source
 import pytest
 
 
-# ── _finalize_source manifest content ────────────────────────────────────────
-
-
 class _CleanScoredRunStub:
     """Stands in for ScoredRun: every named function scored clean in this run."""
 

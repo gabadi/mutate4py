@@ -25,9 +25,6 @@ def test_scan_prints_mutation_scan_header(tmp_path, monkeypatch, capsys):
     assert "Mutation scan:" in capsys.readouterr().out
 
 
-# ── scan_report unit tests (direct coverage of __main__.py) ───────────────────
-
-
 @pytest.mark.unit
 def test_scan_report_zero_sites():
     lines, exceeded = scan_report("f.py", "pass\n", 1000)
@@ -108,7 +105,6 @@ def test_scan_report_with_embedded_manifest_changed_reflects_diff(tmp_path):
     p.write_text(embed_manifest(src, _scored_manifest(src)))
     embedded = p.read_text()
 
-    # Only g's body changes after the manifest was recorded.
     changed_src = embedded.replace("return a < b", "return a <= b")
 
     lines, _ = scan_report(str(p), changed_src, 1000, manifest_file=False)
@@ -133,8 +129,6 @@ def test_scan_report_sidecar_manifest_reports_exists_true(tmp_path):
 
 @pytest.mark.unit
 def test_scan_report_counts_every_site_of_an_unscored_manifest_as_changed(tmp_path):
-    # A Manifest with no score block is Unscored, and a default run scores it, so the scan
-    # report counts its sites as changed even though the source did not move.
     from mutate4py._runner import update_manifest
 
     p = tmp_path / "mod.py"
@@ -162,9 +156,6 @@ def test_scan_report_sidecar_manifest_changed_reflects_diff(tmp_path):
     assert "Changed mutation sites: 1" in lines
 
 
-# ── main() direct invocation (CRAP coverage) ──────────────────────────────────
-
-
 @pytest.mark.unit
 def test_main_scan_prints_output(tmp_path, capsys):
     import mutate4py.__main__ as m
@@ -190,9 +181,7 @@ def test_main_missing_file_exits(tmp_path):
 
 
 @pytest.mark.unit
-def test_main_no_scan_flag_exits(tmp_path, monkeypatch):
-    # The Measurement is faked: an unfaked one runs the repo's own suite in a nested
-    # session, which reaches this test again and recurses.
+def test_main_no_scan_flag_exits_on_a_faked_measurement_with_no_tests(tmp_path, monkeypatch):
     import mutate4py.__main__ as m
     from mutate4py._measurement import MeasurementFailed
 
@@ -206,9 +195,6 @@ def test_main_no_scan_flag_exits(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as exc:
         m.main()
     assert exc.value.code != 0
-
-
-# ── _manifests_structurally_equal unit tests ──────────────────────────────────
 
 
 def _mse():
@@ -286,9 +272,6 @@ def test_mse_a_missing_functions_differs_from_b_with_functions():
     assert fn(a, b) is False
 
 
-# ── _do_update_manifest unit tests ────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_do_update_manifest_writes_footer(tmp_path, capsys):
     from mutate4py._runner import update_manifest
@@ -309,7 +292,7 @@ def test_do_update_manifest_idempotent(tmp_path, capsys):
     p.write_text("def foo():\n    return 1\n")
     update_manifest(path=str(p), source=p.read_text())
     first_content = p.read_text()
-    capsys.readouterr()  # clear
+    capsys.readouterr()
     update_manifest(path=str(p), source=first_content)
     assert "Manifest unchanged:" in capsys.readouterr().out
     assert p.read_text() == first_content
@@ -349,7 +332,6 @@ def test_do_update_manifest_writes_a_manifest_with_no_tested_at(tmp_path):
 
 @pytest.mark.unit
 def test_mutation_warning_type_int_parses_string_arg(tmp_path, monkeypatch, capsys):
-    # mutant_34,38: type=int removed → --mutation-warning receives str, comparison int>str fails
     import mutate4py.__main__ as m
 
     p = tmp_path / "s.py"
@@ -363,14 +345,12 @@ def test_mutation_warning_type_int_parses_string_arg(tmp_path, monkeypatch, caps
 
 @pytest.mark.unit
 def test_mutation_warning_threshold_comparison_is_numeric(tmp_path, capsys):
-    # mutant_34,38: type=int removed → --mutation-warning="5" → str "5" → int > str → TypeError
-    # In-process test: if type=int, works cleanly; if type=None, crashes with TypeError
     import mutate4py.__main__ as m
 
     p = tmp_path / "s.py"
-    p.write_text("x = a + b\n")  # 1 site
+    p.write_text("x = a + b\n")
     sys.argv = ["mutate4py", str(p), "--scan", "--mutation-warning", "2"]
-    with pytest.raises(SystemExit):  # must not raise TypeError; threshold=2, 1 site → no warning
+    with pytest.raises(SystemExit):
         m.main()
     out = capsys.readouterr().out
     assert "Warning" not in out

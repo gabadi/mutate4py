@@ -1,9 +1,4 @@
-"""A real directory tree for the digest tests, and the record a session would write for it.
-
-The record's support set comes from the plugin's own filter (`_support_modules`), so
-acceptance criterion (d) is checked against the production rule, not a copy of it.
-Test modules import the `digest_project` fixture from here.
-"""
+"""A real directory tree for the digest tests, and the record a session would write for it."""
 
 from dataclasses import dataclass
 from pathlib import Path

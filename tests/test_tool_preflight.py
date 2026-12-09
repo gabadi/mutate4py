@@ -1,10 +1,4 @@
-"""`just check` fails fast when a gate's external tool is missing (#112).
-
-drywall (the `dry` gate) and gherkin-parser (the `acceptance` gate) are not
-Python packages, so nothing else notices they are absent until the gate fails
-with exit 127. The preflight runs before the first gate, names the tool, and
-names the recipe that installs it.
-"""
+"""`just check` fails before its first gate when an external tool is missing."""
 
 import shutil
 import subprocess

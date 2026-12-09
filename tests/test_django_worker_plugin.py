@@ -36,8 +36,7 @@ def test_pytest_configure_is_noop_on_empty_env(monkeypatch):
 
 @pytest.mark.unit
 def test_pytest_configure_never_overwrites_a_real_xdist_workerinput(monkeypatch):
-    """A user routing -n auto through --pytest-args already has a real
-    xdist workerinput; it must win over this plugin's synthetic one."""
+    """A real xdist workerinput (from -n auto in --pytest-args) wins over the synthetic one."""
     monkeypatch.setenv("MUTATE4PY_WORKER_ID", "gw1")
     config = _fake_config()
     config.workerinput = {"workerid": "real-xdist-worker"}

@@ -1,17 +1,8 @@
-"""Pure builders for the pytest projects the acceptance steps write to disk.
-
-A run measures coverage itself (ADR 0027), so a scenario's fixture is a real
-pytest project: a source module plus tests that import it and reach its mutation
-sites. These functions build the source and test texts from parameters, with no
-filesystem or subprocess coupling, so they have unit tests in
-tests/test_run_loop_helpers.py.
-"""
+"""Pure builders for the pytest projects the acceptance steps write to disk."""
 
 SAMPLE_MODULE = "sample"
 
-# An empty conftest.py in the project root puts that directory on sys.path, so
-# tests under tests/ import the module next to it.
-ROOT_CONFTEST = ""
+ROOT_PYTEST_INI = "[pytest]\npythonpath = .\n"
 
 _KILL = "kill"
 _SURVIVE = "survive"
@@ -27,9 +18,7 @@ def function_names(count: int) -> list[str]:
 
 
 def compare_source(count: int) -> tuple[str, list[int]]:
-    """A module of `count` functions, each returning `a > b`.
-
-    Returns (source, the line of each function's comparison site)."""
+    """A module of `count` functions, each returning `a > b`; returns (source, each comparison site's line)."""
     lines: list[str] = []
     site_lines: list[int] = []
     for name in function_names(count):
@@ -41,12 +30,7 @@ def compare_source(count: int) -> tuple[str, list[int]]:
 
 
 def outcome_test_body(module: str, outcomes: dict[str, str], probe: str = "") -> str:
-    """Tests, one per function, whose result under that function's `>=` Mutant is `outcome`.
-
-    "kill" fails on the Mutant (the original is false for equal operands, the
-    Mutant true), "timeout" sleeps past any timeout on the Mutant, and "survive"
-    calls the function without checking the result. All pass on the original code.
-    `probe`, when given, is one statement that opens every test, to observe where and when it runs."""
+    """Tests, one per function, whose result under its `>=` Mutant is `outcome` (kill, timeout or survive)."""
     unknown = sorted(set(outcomes.values()) - set(_OUTCOMES))
     if unknown:
         raise ValueError(f"Unknown outcome: {unknown[0]!r}; expected one of {_OUTCOMES}")

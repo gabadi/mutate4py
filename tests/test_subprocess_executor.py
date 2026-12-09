@@ -28,7 +28,7 @@ _ADD_TEST_BODY = "from under_test import add\ndef test_add():\n    assert add(2,
 
 @pytest.mark.unit
 def test_prime_is_a_noop():
-    SubprocessExecutor(cwd="/tmp", guarded_path="/tmp/under_test.py").prime()  # must not raise
+    SubprocessExecutor(cwd="/tmp", guarded_path="/tmp/under_test.py").prime()
 
 
 @pytest.mark.unit
@@ -67,8 +67,7 @@ def test_run_killed_when_tests_fail(tmp_path):
 
 @pytest.mark.system
 def test_run_reports_no_tests_collected_when_filter_deselects_everything(tmp_path):
-    """A -k filter matching nothing is pytest exit 5 ("no tests were
-    collected") — must not be scored killed (issue #55)."""
+    """A -k filter matching no test (pytest exit 5) must not be scored killed."""
     cwd = _write_project(tmp_path, target_body="def add(a, b):\n    return a + b\n", test_body=_ADD_TEST_BODY)
     executor = _executor(cwd)
     assert executor.run(["-q", "tests", "-k", "no_such_test_name"], timeout=30.0) == "no-tests-collected"
@@ -76,9 +75,7 @@ def test_run_reports_no_tests_collected_when_filter_deselects_everything(tmp_pat
 
 @pytest.mark.system
 def test_run_reports_usage_error_for_a_stale_node_id(tmp_path):
-    """A stale/renamed node ID (e.g. from a stale test-context db) is pytest
-    exit 4 ("not found: ... no tests ran"), not exit 5 — must not be scored
-    killed either (issue #55)."""
+    """A stale or renamed node ID (pytest exit 4) must not be scored killed either."""
     cwd = _write_project(tmp_path, target_body="def add(a, b):\n    return a + b\n", test_body=_ADD_TEST_BODY)
     executor = _executor(cwd)
     status = executor.run(["-q", "tests/test_under_test.py::test_does_not_exist"], timeout=30.0)
@@ -98,9 +95,7 @@ def test_run_reports_timeout(tmp_path):
 
 @pytest.mark.unit
 def test_run_invokes_sys_executable_module_pytest(tmp_path, monkeypatch):
-    """Regression: the subprocess executor must run `sys.executable -m
-    pytest`, not a PATH-resolved `pytest`, so it never resolves to a
-    different pytest than the forking executor's in-process import."""
+    """The subprocess executor runs `sys.executable -m pytest`, never a PATH-resolved pytest."""
     captured_argv = {}
 
     def fake_run_argv(argv, cwd, timeout, env=None):
@@ -151,12 +146,7 @@ def test_run_writes_no_bytecode(tmp_path, monkeypatch):
 
 @pytest.mark.system
 def test_run_does_not_load_a_stale_pyc_for_a_same_size_same_mtime_mutant(tmp_path):
-    """A pyc compiled from the original source is still in __pycache__ when the
-    mutant has the same size and mtime, so a child would load the original and
-    falsely survive the mutant. The target's cached bytecode must be cleared
-    before each run, as the forking path does (issue #81)."""
-    # Not named *_test.py: pytest's default python_files would rewrite it and
-    # never read the plain .pyc this test is about.
+    """A same-size, same-mtime mutant must not run the original's stale cached bytecode."""
     (tmp_path / "conftest.py").write_text("")
     target = tmp_path / "calc.py"
     target.write_text("def add(a, b):\n    return a + b\n")

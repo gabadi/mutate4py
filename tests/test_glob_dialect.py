@@ -1,12 +1,4 @@
-"""Unit tests for the shared glob dialect (issue #22 item 4).
-
-Dialect: `*` matches exactly one path segment (never crosses `/`); `**` matches
-zero or more segments, but only when it stands alone as a whole `/`-bounded
-path component — glued to literal text it degrades to a same-segment
-wildcard. Used by --exclude (this cycle) and, in a later cycle, uv
-`members`/`exclude` (positional patterns are expanded by stdlib
-`glob.glob`, not this matcher).
-"""
+"""Unit tests for the shared glob dialect (issue #22 item 4)."""
 
 from mutate4py._glob_dialect import glob_match
 import pytest
@@ -29,8 +21,6 @@ def test_single_star_matches_one_segment():
 
 @pytest.mark.unit
 def test_single_star_does_not_cross_a_slash():
-    # Two segments ("src" and "sub") sit between the pattern's fixed ends;
-    # a single '*' must not absorb the extra '/'.
     assert not glob_match("src/sub/mod.py", "*/mod.py")
 
 
@@ -57,8 +47,6 @@ def test_double_star_matches_at_the_end():
 
 @pytest.mark.unit
 def test_double_star_at_the_end_requires_the_written_slash():
-    # The pattern's own '/' is literal text the candidate must contain too;
-    # "src/**" does not fold back to matching bare "src".
     assert not glob_match("src", "src/**")
 
 
@@ -88,18 +76,13 @@ def test_regex_special_characters_in_pattern_are_literal():
 
 @pytest.mark.unit
 def test_double_star_glued_to_literal_text_does_not_cross_a_slash():
-    """'**' only gets the "zero or more segments" meaning when it stands
-    alone as a whole path component; glued to "foo" it is not a boundary
-    component and must behave like an ordinary same-segment wildcard,
-    matching stdlib glob.glob's own treatment of "foo**bar"."""
+    """Glued to literal text, "**" is an ordinary same-segment wildcard, as in stdlib glob.glob."""
     assert not glob_match("foo/x/y/bar", "foo**bar")
     assert glob_match("fooXbar", "foo**bar")
 
 
 @pytest.mark.unit
 def test_double_star_glued_before_a_slash_still_requires_the_slash():
-    """ "foo**/bar" is not a boundary "**" component (it's glued to "foo"),
-    so it must not fold the following '/' into an optional zero-segment
-    match — it must not match "foobar" with no slash at all."""
+    """A "**" glued to "foo" does not fold the following "/" into an optional zero-segment match."""
     assert not glob_match("foobar", "foo**/bar")
     assert glob_match("fooX/bar", "foo**/bar")

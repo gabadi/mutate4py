@@ -36,16 +36,13 @@ def _make_site(index, line, fid="func/f") -> Site:
     )
 
 
-# ── _uncovered_block_lines ────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_uncovered_block_lines_with_uncovered():
     sites = [
         _make_site(0, 1, "func/f"),
         _make_site(1, 2, "func/g"),
     ]
-    covered_lines = {1}  # line 2 is uncovered
+    covered_lines = {1}
     lines = _uncovered_block_lines("calc.py", sites, covered_lines)
     assert lines == ["Uncovered mutations:", "  calc.py:2 > -> >= func/g"]
 
@@ -72,9 +69,6 @@ def test_uncovered_block_lines_no_function_id():
     )
     lines = _uncovered_block_lines("calc.py", [site], set())
     assert lines == ["Uncovered mutations:", "  calc.py:5 > -> >="]
-
-
-# ── _run_header_lines ─────────────────────────────────────────────────────────
 
 
 def _make_run_stats(**overrides) -> RunStats:
@@ -123,9 +117,6 @@ def test_run_header_lines_no_warning_at_threshold():
     assert not any(ln.startswith("Warning:") for ln in lines)
 
 
-# ── _workers_header_lines ─────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_workers_header_lines_zero_workers_is_empty():
     assert _workers_header_lines(0, use_parallel=False, n_selected=3) == []
@@ -146,9 +137,6 @@ def test_workers_header_lines_parallel_not_clamped():
     assert _workers_header_lines(2, use_parallel=True, n_selected=5) == ["Mutation workers: 2"]
 
 
-# ── _serial_progress_line ─────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_serial_progress_line_with_function_id():
     site = _make_site(0, 7, "func/f")
@@ -161,9 +149,6 @@ def test_serial_progress_line_without_function_id():
     site = _make_site(0, 7, "")
     line = _serial_progress_line(2, 5, "killed", site)
     assert line == "[2/5] killed line 7 > -> >="
-
-
-# ── _mutation_report_lines ────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -203,9 +188,6 @@ def test_mutation_report_lines_omits_selection_line_without_a_selection():
     assert not any(ln.startswith("Test selection:") for ln in lines)
 
 
-# ── overhead_info (issue 06) ──────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_overhead_info_pairs_a_measured_overhead_with_its_baseline():
     assert overhead_info(0.42, 10.0) == OverheadInfo(0.42, 10.0)
@@ -213,16 +195,8 @@ def test_overhead_info_pairs_a_measured_overhead_with_its_baseline():
 
 @pytest.mark.unit
 def test_overhead_info_is_none_when_the_probe_was_skipped():
-    """A pre-supplied Baseline skips the overhead probe, so there is a
-    baseline_duration but nothing to report alongside it."""
+    """A pre-supplied Baseline skips the overhead probe, so nothing is reported beside it."""
     assert overhead_info(None, 10.0) is None
-
-
-# ── _overhead_report_lines (issue 06) ─────────────────────────────────────────
-#
-# Every assertion here is against synthetic overhead/baseline values chosen to
-# land clearly above or below the threshold — never against a real measured
-# duration, which is machine-dependent.
 
 
 @pytest.mark.unit
@@ -233,14 +207,14 @@ def test_overhead_report_lines_prints_the_measured_value():
 
 @pytest.mark.unit
 def test_overhead_report_lines_no_hint_when_overhead_is_small():
-    lines = _overhead_report_lines(0.1, 10.0)  # 1% of baseline
+    lines = _overhead_report_lines(0.1, 10.0)
     assert len(lines) == 1
     assert not any(ln.startswith("Hint:") for ln in lines)
 
 
 @pytest.mark.unit
 def test_overhead_report_lines_hint_when_overhead_is_large():
-    lines = _overhead_report_lines(8.0, 10.0)  # 80% of baseline
+    lines = _overhead_report_lines(8.0, 10.0)
     assert any(ln.startswith("Hint:") for ln in lines)
 
 
@@ -253,13 +227,13 @@ def test_overhead_report_lines_hint_names_pytest_args_flag():
 
 @pytest.mark.unit
 def test_overhead_report_lines_hint_absent_exactly_below_threshold():
-    lines = _overhead_report_lines(4.999, 10.0)  # 49.99% of baseline
+    lines = _overhead_report_lines(4.999, 10.0)
     assert not any(ln.startswith("Hint:") for ln in lines)
 
 
 @pytest.mark.unit
 def test_overhead_report_lines_hint_present_exactly_at_threshold():
-    lines = _overhead_report_lines(5.0, 10.0)  # exactly 50% of baseline
+    lines = _overhead_report_lines(5.0, 10.0)
     assert any(ln.startswith("Hint:") for ln in lines)
 
 
@@ -268,9 +242,6 @@ def test_overhead_report_lines_no_hint_when_baseline_is_zero():
     """Guards the division: a zero baseline must never raise or spuriously hint."""
     lines = _overhead_report_lines(1.0, 0.0)
     assert len(lines) == 1
-
-
-# ── _mutation_report_lines: overhead wiring ───────────────────────────────────
 
 
 @pytest.mark.unit
@@ -303,9 +274,6 @@ def test_mutation_report_lines_overhead_sits_after_uncovered_and_before_survivor
     overhead_idx = next(i for i, ln in enumerate(lines) if ln.startswith("Per-Mutant overhead:"))
     survivors_idx = lines.index("Survivors:")
     assert uncovered_idx < overhead_idx < survivors_idx
-
-
-# ── _parallel_progress_line ───────────────────────────────────────────────────
 
 
 def _make_simple_site(line=42, function_id=""):
@@ -395,9 +363,6 @@ def test_on_parallel_result_prints_the_formatted_line(capsys):
     assert out == _parallel_progress_line(result) + "\n"
 
 
-# ── _accepted_block_lines ─────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_accepted_block_lines_format():
     lines = _accepted_block_lines([(_make_site(0, 4, "func/f"), "same for all inputs")])
@@ -411,9 +376,6 @@ def test_accepted_block_lines_format():
 @pytest.mark.unit
 def test_accepted_block_lines_empty():
     assert _accepted_block_lines([]) == []
-
-
-# ── _closing_block_lines ──────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -442,9 +404,6 @@ def test_closing_block_lines_put_the_accepted_equivalents_before_the_module_leve
         "Module-level survivors (not recorded in the Manifest):",
         "  pkg/mod.py:9 > -> >=",
     ]
-
-
-# ── executor_block_lines ──────────────────────────────────────────────────────
 
 
 @pytest.mark.unit

@@ -9,3 +9,5 @@ A scored run exits 2 before the Baseline when the `.venv` of the project exists 
 - **`VIRTUAL_ENV`.** A stale activation misleads it, and it is not set when the venv python runs directly.
 - **`sys.prefix != sys.base_prefix`.** `uvx` and `uv tool` environments are venvs too, so they pass. It proves "a venv", not "the project environment".
 - **`realpath(sys.executable)`.** A venv python is a symlink to the base Python, so different venvs become one.
+- **A plain `--with <dir>` overlay, or `--reinstall-package`.** The plain build is cached on pyproject.toml and can serve a stale src, and `--reinstall-package` did not force a rebuild. `--with-editable` reads src as it is on disk.
+- **`uv run` from the scenario scratch dir.** uv syncs a project found in the working directory, which creates the project env that the scenario must not have.

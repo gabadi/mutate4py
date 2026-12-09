@@ -1,8 +1,4 @@
-"""Run-level system tests for how the Measurement's Baseline and per-Mutant
-overhead surface in a run's Mutation Report (issue 06), and for a run whose
-Measurement fails. The Measurement's own indexing and exit-status rules are
-pinned in test_measurement_index.py; the no-flag Coverage gate in
-test_measurement_gate.py."""
+"""Run-level system tests for the Baseline and per-Mutant overhead in a run's Mutation Report."""
 
 import logging
 import os
@@ -47,10 +43,7 @@ def _request(tmp_path, src_path, pytest_args, measurement=None) -> RunMutationsR
 
 @pytest.mark.system
 def test_run_mutations_reports_per_mutant_overhead(tmp_path, caplog):
-    """A run given no injected Measurement runs one itself, and its Mutation
-    Report carries the fixed per-Mutant overhead the Measurement measured:
-    presence and shape only, never the measured value, which is
-    machine-dependent (issue 06)."""
+    """A run with no injected Measurement prints its own per-Mutant overhead line, checked by shape only."""
     caplog.set_level(logging.INFO)
     src_path = _write_source(tmp_path)
     pytest_args = _write_suite_that_imports_calc(tmp_path)
@@ -65,8 +58,7 @@ def test_run_mutations_reports_per_mutant_overhead(tmp_path, caplog):
 
 @pytest.mark.system
 def test_run_mutations_omits_overhead_when_the_measurement_is_injected(tmp_path, caplog):
-    """An injected Measurement was taken by the caller, who owns the overhead
-    line; the run must not claim an overhead it did not measure."""
+    """An injected Measurement was taken by the caller, so the run prints no overhead line it did not measure."""
     caplog.set_level(logging.INFO)
     src_path = _write_source(tmp_path)
     pytest_args = write_always_passing_pytest_project(str(tmp_path))
@@ -80,8 +72,7 @@ def test_run_mutations_omits_overhead_when_the_measurement_is_injected(tmp_path,
 
 @pytest.mark.system
 def test_run_mutations_measurement_failure_exits_1(tmp_path, caplog):
-    """A suite that fails under the Measurement gives the run no Baseline, so
-    it stops before any Mutant and names the Measurement as the cause."""
+    """A failing suite under the Measurement gives the run no Baseline, so it stops before any Mutant."""
     caplog.set_level(logging.INFO)
     src_path = _write_source(tmp_path)
     pytest_args = write_always_failing_pytest_project(str(tmp_path))
@@ -92,5 +83,4 @@ def test_run_mutations_measurement_failure_exits_1(tmp_path, caplog):
     assert "baseline failed: " in caplog.text
     assert "tests/test_always_fails.py::test_fail" in caplog.text
     assert "Mutation Report" not in caplog.text
-    # No backup left
     assert not os.path.exists(src_path + ".bak")

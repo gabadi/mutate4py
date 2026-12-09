@@ -12,9 +12,6 @@ from mutate4py._sidecar_io import (
 import pytest
 
 
-# ── parse_json_text ───────────────────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_parse_json_text_valid():
     result, ok = parse_json_text('{"a": 1}')
@@ -29,13 +26,10 @@ def test_parse_json_text_invalid():
     assert result is None
 
 
-# ── serialize_json_sidecar (pure) ─────────────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_serialize_json_sidecar_is_pretty_printed():
     text = serialize_json_sidecar({"schema": 1, "functions": [{"id": "func/foo"}]})
-    assert "\n" in text.strip()  # indent=2 spreads keys across lines
+    assert "\n" in text.strip()
     assert text.endswith("\n")
 
 
@@ -45,9 +39,6 @@ def test_serialize_json_sidecar_round_trips_through_parse():
     result, ok = parse_json_text(serialize_json_sidecar(data))
     assert ok is True
     assert result == data
-
-
-# ── read_json_sidecar / write_json_sidecar (file IO) ──────────────────────────
 
 
 @pytest.mark.unit

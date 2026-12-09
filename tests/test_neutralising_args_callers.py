@@ -1,9 +1,4 @@
-"""The run's pytest args and directory reach `neutralising_args` at the Measurement and the prime (#127).
-
-A kill switch depends on whether the pytest that receives it loads its plugin, which the run's own `-p`
-flags, its inifile and its conftests can decide. So each caller asks about the args and the directory of
-the session it is building. In-process: the spawn and the prime are replaced by recorders.
-"""
+"""Each caller passes its own session's pytest args and directory to `neutralising_args`."""
 
 import os
 import subprocess
@@ -70,7 +65,6 @@ def test_the_forking_executors_prime_asks_for_the_flags_of_its_own_prime_args(tm
     monkeypatch.setattr(forking_mod, "_run_pytest_output_suppressed", stop_after_the_prime_call)
     executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(tmp_path / "calc.py"), prime_args=("-p", "no:tach"))
 
-    # a second prime in the same project finds its scratch directory already there
     os.makedirs(tmp_path / ".mutate4py" / "forkserver")
 
     with pytest.raises(RuntimeError, match="stop"):

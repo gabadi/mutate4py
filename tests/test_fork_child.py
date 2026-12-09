@@ -1,8 +1,8 @@
-"""Unit tests for _fork_child.py: what a forked child decides before pytest
-starts, driven in-process over functions built from real sources."""
+"""Unit tests for _fork_child.py: what a forked child decides before pytest starts."""
 
 import gc
 import os
+from contextlib import contextmanager
 from types import FunctionType
 
 import pytest
@@ -31,6 +31,15 @@ def _guarded(tmp_path, source: str) -> str:
     path = tmp_path / "calc.py"
     path.write_text(source)
     return str(path)
+
+
+@contextmanager
+def _collection_paused():
+    gc.disable()
+    try:
+        yield
+    finally:
+        gc.enable()
 
 
 @pytest.mark.unit
@@ -97,8 +106,7 @@ def test_live_functions_resolve_each_distinct_filename_once_and_keep_gc_order(tm
         calls.append(name)
         return real_realpath(name, *args, **kwargs)
 
-    gc.disable()  # a collection between the two walks would reorder gc.get_objects()
-    try:
+    with _collection_paused():
         expected = [
             obj
             for obj in gc.get_objects()
@@ -106,8 +114,6 @@ def test_live_functions_resolve_each_distinct_filename_once_and_keep_gc_order(tm
         ]
         monkeypatch.setattr(os.path, "realpath", spy)
         found = live_functions_of(path)
-    finally:
-        gc.enable()
 
     assert found == expected
     assert [ns["add"] in found for ns in namespaces] == [True, True, True, False, True]
@@ -139,9 +145,10 @@ def test_a_reported_mode_reads_back_as_itself(mode):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("report", [b"", b"sw", b"\xff"])
+@pytest.mark.parametrize(
+    "report", [pytest.param(b"", id="child-died-before-reporting"), b"sw", b"\xff"]
+)
 def test_any_other_report_counts_as_a_fresh_interpreter(report):
-    # Empty: the child died before it reported, so no in-process run is claimed.
     assert reported_mode(report) == "fresh interpreter"
 
 

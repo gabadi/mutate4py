@@ -1,5 +1,4 @@
-"""A bystander module (issue 05): not in INSTALLED_APPS, never imported by
-django.setup(), so it stays on the warm forking path."""
+"""A bystander module outside INSTALLED_APPS, so it stays on the warm forking path."""
 
 
 def is_adult(age):

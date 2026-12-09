@@ -1,5 +1,4 @@
-"""Shared test doubles for the Worker tests (test_workers.py and
-test_workers_dispatch.py): a lock-guarded fake Executor and a no-op result sink."""
+"""Shared test doubles for the Worker tests: a lock-guarded fake Executor and a no-op result sink."""
 
 import threading
 
@@ -11,13 +10,7 @@ def noop_on_result(result: dict) -> None:
 
 
 class FakeExecutor:
-    """Minimal stand-in for the Executor protocol: no forking, no subprocess.
-
-    Lock-guarded so multiple Worker threads can share one instance (as
-    happens when a test injects a single fake executor at max_workers>=2)
-    without racing on prime_calls/calls. It describes itself as a subprocess
-    run with the reason "--no-fork" unless a test says otherwise.
-    """
+    """Minimal Executor stand-in with no forking or subprocess, lock-guarded for shared Worker threads."""
 
     def __init__(self, status: str, description: ExecutorDescription | None = None) -> None:
         self._status = status

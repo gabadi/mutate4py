@@ -1,7 +1,4 @@
-"""The Executor line and the Time line, as aggregated: one run's Workers each
-describe their own executor (combine_descriptions), and a batch adds each
-file's timing into one running total (MutantTiming.merge).
-"""
+"""Executor and Time description lines, aggregated across Workers and batch files."""
 
 import dataclasses
 

@@ -1,6 +1,4 @@
-"""Unit tests for mutate4py CLI entry point (__main__): flag parsing, validation,
-and --help/--check-manifest/--manifest-file behavior. Split from test_main.py
-(issue #71 migration pushed it over the module size guard's 1000-line cap)."""
+"""Unit tests for mutate4py CLI flag parsing, validation, and --help/--check-manifest/--manifest-file."""
 
 import os
 import subprocess
@@ -23,13 +21,8 @@ def _help_text(monkeypatch, capsys) -> str:
     return capsys.readouterr().out
 
 
-# ── _build_parser: dest and flag-name mutants ─────────────────────────────────
-
-
 @pytest.mark.unit
 def test_build_parser_lcov_dest_is_lcov():
-    # mutant_8: dest=None → --lcov value stored as None key (unreachable as args.lcov)
-    # mutant_11: dest omitted → argparse derives "lcov" from "--lcov" (equivalent)
     from mutate4py.__main__ import _build_parser
 
     parser = _build_parser()
@@ -39,7 +32,6 @@ def test_build_parser_lcov_dest_is_lcov():
 
 @pytest.mark.unit
 def test_build_parser_defaults_no_flags():
-    # mutant_12: default=None omitted; mutmut_18: --mutate-all default is False
     from mutate4py.__main__ import _build_parser
 
     parser = _build_parser()
@@ -50,9 +42,6 @@ def test_build_parser_defaults_no_flags():
 
 @pytest.mark.unit
 def test_build_parser_mutate_all_flag_is_parsed_for_refusal():
-    # The removed flag stays parseable (hidden, spec #115) so _check_removed_flags can refuse it.
-    # mutant_18: "--mutate-all" → "--MUTATE-ALL" (different flag name)
-    # Correct: --mutate-all must be parseable and set mutate_all=True
     from mutate4py.__main__ import _build_parser
 
     parser = _build_parser()
@@ -71,7 +60,6 @@ def test_build_parser_mutation_warning_sets_its_value_and_defaults_to_50():
 
 @pytest.mark.unit
 def test_build_parser_timeout_flags_default_to_factor_10_and_a_5_second_floor():
-    # The Mutant timeout is max(--min-timeout, factor x budget) + overhead; these are its two inputs.
     from mutate4py.__main__ import _build_parser
 
     args = _build_parser().parse_args(["somefile.py"])
@@ -86,9 +74,6 @@ def test_build_parser_timeout_flags_set_their_values():
     args = _build_parser().parse_args(["somefile.py", "--timeout-factor", "3", "--min-timeout", "0.25"])
     assert args.timeout_factor == 3
     assert args.min_timeout == 0.25
-
-
-# ── F5: --max-workers flag ────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -177,9 +162,6 @@ def test_build_parser_manifest_file_defaults_to_false():
     assert args.manifest_file is False
 
 
-# ── F5: --mutation-warning default is 50 ─────────────────────────────────────
-
-
 @pytest.mark.unit
 def test_mutation_warning_default_is_50():
     from mutate4py.__main__ import _build_parser
@@ -187,18 +169,6 @@ def test_mutation_warning_default_is_50():
     parser = _build_parser()
     args = parser.parse_args(["f.py"])
     assert args.warning_threshold == 50
-
-
-# ── F5: mutual exclusion — --scan / --update-manifest ────────────────────────
-#
-# Coverage for these flag-exclusivity combinations lives with the in-process
-# `_validate_mutual_exclusions` unit tests in tests/test_cli_validation.py:
-# they exercise pure argparse-namespace validation logic with no
-# filesystem/process dependency, so a subprocess round-trip adds cost
-# without adding coverage.
-
-
-# ── F5: --help ────────────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -213,19 +183,12 @@ def test_help_lists_exclude(monkeypatch, capsys):
 
 @pytest.mark.unit
 def test_build_parser_declares_the_file_scratch_field():
-    """args.file is a declared field of the parser's Namespace, not an
-    attribute _dispatch injects unannounced (issue #22 review)."""
+    """The parser declares args.file as a field of its Namespace, defaulting to None."""
     from mutate4py.__main__ import _build_parser
 
     args = _build_parser().parse_args(["a.py"])
     assert args.files == ["a.py"]
     assert args.file is None
-
-
-# ── F5: unknown flag / missing file ──────────────────────────────────────────
-
-
-# ── F5: --verbose flag ────────────────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -235,9 +198,6 @@ def test_verbose_flag_parses():
     parser = _build_parser()
     args = parser.parse_args(["f.py", "--verbose"])
     assert args.verbose is True
-
-
-# ── _positive_int: error branches ────────────────────────────────────────────
 
 
 @pytest.mark.unit
@@ -276,9 +236,6 @@ def test_positive_int_negative_raises():
         assert "positive integer" in str(exc)
 
 
-# ── --check-manifest: single file ────────────────────────────────────────────
-
-
 def _run_cli_path(path: str, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, "-m", "mutate4py", path] + list(args),
@@ -313,9 +270,6 @@ def test_check_manifest_current_exits_0(tmp_path):
 @pytest.mark.unit
 def test_check_manifest_in_help(monkeypatch, capsys):
     assert "--check-manifest" in _help_text(monkeypatch, capsys)
-
-
-# ── --manifest-file: single file end-to-end ────────────────────────────────────
 
 
 @pytest.mark.system

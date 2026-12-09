@@ -31,9 +31,6 @@ def default_source() -> str:
     """)
 
 
-# The run measures coverage itself (ADR 0027), so a scored run needs a real
-# project: tests that import the source module and reach its site. An empty
-# conftest.py puts the project root on sys.path.
 REACHING_TEST = "import sample\n\n\ndef test_ok():\n    sample.calc(2, 1)\n"
 
 
@@ -43,11 +40,7 @@ def split_flags(flags_str: str) -> list[str]:
 
 
 def survivor_flag(tokens: list[str]) -> list[str]:
-    """Return ["--allow-survivors"] for a scored run, or [] when a no-run mode or the flag is already present.
-
-    Scored runs exit 3 on unaccepted survivors; scenarios that only check for exit 0 pass this flag.
-    No-run modes reject --allow-survivors (exit 2), so it is never added next to one of them.
-    """
+    """Return ["--allow-survivors"] for a scored run, or [] for a no-run mode or when the flag is present."""
     if _NO_RUN_FLAGS.union([_SURVIVOR_FLAG]) & set(tokens):
         return []
     return [_SURVIVOR_FLAG]
@@ -175,8 +168,7 @@ def assert_only_reported(stdout: str, expected: str) -> None:
 
 
 def assert_all_reported(stdout: str, expected: list[str]) -> None:
-    """Assert the run reported on exactly this set of files (order-independent —
-    a union batch's per-root order isn't what this scenario is pinning)."""
+    """Assert the run reported on exactly this set of files, in any order."""
     reported = set(reported_manifest_files(stdout))
     assert reported == set(expected), f"Expected {expected!r} to be reported, got {reported}:\n{stdout}"
 
@@ -194,9 +186,7 @@ def assert_dispatched_to(target: str, returncode: int, stdout: str, stderr: str)
 
 
 def write_placeholder_venv(root: str) -> str:
-    """Create `<root>/.venv/bin/python` as an empty placeholder and return the
-    `.venv` path. The startup env check only tests that the interpreter file
-    exists, so the placeholder is never executed."""
+    """Create `<root>/.venv/bin/python` as an empty placeholder and return the `.venv` path."""
     bin_dir = os.path.join(root, ".venv", "bin")
     os.makedirs(bin_dir, exist_ok=True)
     with open(os.path.join(bin_dir, "python"), "w") as f:
@@ -213,9 +203,7 @@ def write_pyproject(root: str) -> str:
 
 
 def write_baseline_sentinel(root: str) -> str:
-    """Write a `tests/test_sentinel.py` whose only effect is to create a marker
-    file next to it. Returns the marker path: it exists only if pytest (the
-    baseline) actually ran the test."""
+    """Write a `tests/test_sentinel.py` that creates a marker file beside it; return the marker path."""
     tests_dir = os.path.join(root, "tests")
     os.makedirs(tests_dir, exist_ok=True)
     with open(os.path.join(tests_dir, "test_sentinel.py"), "w") as f:
@@ -243,8 +231,7 @@ def mark_site_lines(source: str, comment: str) -> str:
 
 
 def assert_names_interpreters(output: str, running_prefix: str, env_path: str) -> None:
-    """Assert the rejection message names both the running interpreter prefix
-    and the project environment it was checked against."""
+    """Assert the rejection message names the running interpreter prefix and the project env."""
     assert running_prefix in output, f"Expected running interpreter {running_prefix!r} named in:\n{output}"
     assert env_path in output, f"Expected project environment {env_path!r} named in:\n{output}"
 
@@ -254,10 +241,7 @@ def assert_no_baseline_run(marker_path: str) -> None:
 
 
 def run_with_running_interpreter(args: list[str], cwd: str) -> subprocess.CompletedProcess:
-    """Run mutate4py under the interpreter executing these steps. Not `uv run`:
-    uv would sync a project found in cwd, creating the very project env a
-    scenario needs to be absent, and in a temp dir with a fake .venv and no
-    pyproject.toml it fails to spawn mutate4py before the startup env check."""
+    """Run mutate4py under the interpreter executing these steps."""
     return subprocess.run(
         [sys.executable, "-m", "mutate4py", *args],
         capture_output=True,
@@ -277,7 +261,6 @@ def rejected_args(description: str, src: str) -> list[str]:
         "--mutation-warning 0": [src, "--scan", "--mutation-warning", "0"],
         "--max-workers -1": [src, "--scan", "--max-workers", "-1"],
         "--timeout-factor 1.5": [src, "--scan", "--timeout-factor", "1.5"],
-        # The removed-flag refusal runs before any pytest run, so the empty pytest args are never exercised.
         "--lines 7": [src, "--pytest-args", "", "--lines", "7"],
         "--scan --max-workers 4": [src, "--scan", "--max-workers", "4"],
         "--mutate-all": [src, "--pytest-args", "", "--mutate-all"],

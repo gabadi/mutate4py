@@ -1,5 +1,4 @@
-"""Plain module for the `uv run --with` overlay regression.
-The test imports it through pytest.ini's pythonpath, not a package."""
+"""Plain module for the `uv run --with` overlay regression, imported through pytest.ini's pythonpath."""
 
 
 def is_adult(age):

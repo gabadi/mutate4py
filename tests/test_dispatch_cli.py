@@ -1,14 +1,4 @@
-"""CLI-level system tests for directory/glob/union dispatch (__main__).
-
-Split out of test_main.py by testing concern (issue #38 gate 17): __main__.py
-itself has no further source to extract (already 184 lines), so this file
-groups test_main.py's subprocess/main()-level system coverage of
-_dispatch.py's directory, glob, union, and workspace-autodiscovery behavior —
-the surviving system counterpart of what gate 11 already unit-tested
-directly in tests/test_dispatch.py. Deliberately not merged into
-test_dispatch.py, whose own precedent (from gate 11) is direct unit tests of
-the extracted dispatch functions only.
-"""
+"""CLI-level system tests for directory/glob/union dispatch (__main__)."""
 
 import os
 import subprocess
@@ -32,8 +22,7 @@ def _run_cli_path(path: str, *args: str) -> subprocess.CompletedProcess:
 
 
 def _run_cli_in(cwd: str, *args: str) -> subprocess.CompletedProcess:
-    """Run mutate4py with no positional path, from a given cwd (for
-    zero-positional autodiscovery tests, issue #22 items 3, 8-12)."""
+    """Run mutate4py with no positional path, from a given cwd."""
     return subprocess.run(
         [sys.executable, "-m", "mutate4py"] + list(args),
         capture_output=True,
@@ -42,9 +31,6 @@ def _run_cli_in(cwd: str, *args: str) -> subprocess.CompletedProcess:
         env={**os.environ, "PYTHONPATH": os.path.join(REPO_ROOT, "src")},
         timeout=30,
     )
-
-
-# ── directory support ─────────────────────────────────────────────────────────
 
 
 def _make_src_dir(tmp_path, files: dict[str, str]) -> str:
@@ -197,8 +183,6 @@ def test_directory_excluded_files_are_silent_without_verbose(tmp_path):
 
 @pytest.mark.system
 def test_directory_two_exclude_flags_both_take_effect(tmp_path):
-    """Two separate --exclude flags on argv both apply (action="append"), not just
-    the last one (which is what a dropped/misconfigured `dest` would leave)."""
     d = _make_pkg_tree(tmp_path)
     result = _run_cli_path(
         d,
@@ -286,8 +270,6 @@ def test_directory_scan_processes_all_files(tmp_path):
 
 @pytest.mark.system
 def test_directory_manifest_file_writes_one_sidecar_per_file(tmp_path):
-    """--manifest-file works for a directory target: each source file gets its
-    own <file>.manifest.json, and no source file gains an embedded footer."""
     import json
 
     d = _make_src_dir(
@@ -326,12 +308,8 @@ def _make_pkg_tree(tmp_path) -> str:
     return str(d)
 
 
-# ── directory dispatch: in-process coverage ───────────────────────────────────
-
-
 @pytest.mark.unit
 def test_main_directory_run_mode_exits_1_when_measurement_has_no_tests(tmp_path, monkeypatch):
-    # The Measurement is faked: an unfaked one would run the repo's own suite in-process.
     import mutate4py.__main__ as m
     from mutate4py._measurement import MeasurementFailed
 
@@ -410,14 +388,8 @@ def test_main_directory_scan_exits_0(tmp_path, capsys):
     assert "Mutation scan:" in capsys.readouterr().out
 
 
-# ── unparseable file in a directory batch (issue #35) ──────────────────────────
-
-
 @pytest.mark.unit
 def test_main_directory_scan_continues_past_syntax_error(tmp_path, capsys):
-    """Reproduction from issue #35: good.py / bad.py / zlast.py, bad.py has
-    invalid syntax. Every other file must still be scanned; the batch reports
-    exit 2 and a trailing parse-failure count, not a traceback."""
     import mutate4py.__main__ as m
 
     d = tmp_path / "src"
@@ -440,9 +412,6 @@ def test_main_directory_scan_continues_past_syntax_error(tmp_path, capsys):
 
 @pytest.mark.system
 def test_main_directory_run_mode_continues_past_syntax_error(tmp_path, capsys, monkeypatch):
-    """The default mutation Run loop (no --scan/--update-manifest/--check-manifest)
-    must apply the same continue-the-batch contract as the other three modes
-    (issue #35 acceptance: "Applies to ... the Run loop")."""
     import mutate4py.__main__ as m
 
     d = tmp_path / "src"
@@ -454,9 +423,6 @@ def test_main_directory_run_mode_continues_past_syntax_error(tmp_path, capsys, m
     bad.write_text("def broken(:\n    pass\n")
     zlast.write_text("def g(c, d):\n    return c > d\n")
 
-    # The batch Measurement runs pytest in the working directory, so the run
-    # happens there: a suite that imports both parseable modules, with the
-    # source directory put on sys.path by a root conftest.
     (tmp_path / "conftest.py").write_text(f"import sys\n\nsys.path.insert(0, {str(d)!r})\n")
     tests_dir = tmp_path / "tests"
     tests_dir.mkdir()
@@ -509,11 +475,7 @@ def test_main_directory_update_manifest_continues_past_syntax_error(tmp_path, ca
 
 
 @pytest.mark.unit
-def test_main_directory_check_manifest_continues_past_syntax_error(tmp_path, capsys):
-    """The manifest-exists case from issue #35: bad.py already has a manifest
-    footer embedded, but its body was hand-edited into invalid syntax — this is
-    the case that actually triggers ast.parse (a file with no manifest at all
-    short-circuits check_manifest before ever parsing)."""
+def test_main_directory_check_manifest_continues_past_a_hand_edited_syntax_error(tmp_path, capsys):
     import mutate4py.__main__ as m
 
     d = tmp_path / "src"
@@ -543,8 +505,6 @@ def test_main_directory_check_manifest_continues_past_syntax_error(tmp_path, cap
 
 @pytest.mark.unit
 def test_main_single_file_syntax_error_exits_nonzero_no_traceback(tmp_path, capsys):
-    """A single-file target with invalid syntax exits non-zero with the same
-    message and no traceback (issue #35 acceptance)."""
     import mutate4py.__main__ as m
 
     p = tmp_path / "bad.py"
@@ -560,8 +520,6 @@ def test_main_single_file_syntax_error_exits_nonzero_no_traceback(tmp_path, caps
 
 @pytest.mark.unit
 def test_main_two_positionals_dispatches_the_union_path_in_process(tmp_path, capsys):
-    """Direct (non-subprocess) exercise of the arity>=2 branch through main(),
-    so _dispatch/_dispatch_batch/_collect_union_files get real coverage."""
     import mutate4py.__main__ as m
 
     a_dir = tmp_path / "a_pkg"
@@ -580,9 +538,7 @@ def test_main_two_positionals_dispatches_the_union_path_in_process(tmp_path, cap
 
 
 @pytest.mark.unit
-def test_main_union_batch_continues_past_syntax_error_in_one_root(tmp_path, capsys):
-    """A union batch (two or more resolved roots) must apply the same
-    continue-the-batch/worst-code contract as a single directory (issue #35)."""
+def test_main_union_batch_check_manifest_continues_past_a_hand_edited_syntax_error(tmp_path, capsys):
     import mutate4py.__main__ as m
 
     a_dir = tmp_path / "a_pkg"
@@ -597,9 +553,6 @@ def test_main_union_batch_continues_past_syntax_error_in_one_root(tmp_path, caps
     with pytest.raises(SystemExit):
         m.main()
     capsys.readouterr()
-    # a manifest already exists on bad.py; the body is then hand-corrupted so
-    # check_manifest actually reaches ast.parse (issue #35: a file with no
-    # manifest at all short-circuits before ever parsing).
     bad.write_text(bad.read_text().replace("def h(): pass\n", "def h(:\n    pass\n", 1))
 
     sys.argv = ["mutate4py", str(a_dir), str(b_dir), "--check-manifest"]
@@ -617,9 +570,6 @@ def test_main_union_batch_continues_past_syntax_error_in_one_root(tmp_path, caps
 
 @pytest.mark.unit
 def test_main_zero_positionals_dispatches_autodiscovery_in_process(tmp_path, capsys, monkeypatch):
-    """Direct (non-subprocess) exercise of the zero-positional branch
-    through main(), so _resolve_roots' autodiscovery path gets real
-    coverage (mirrors the union-path test above)."""
     import mutate4py.__main__ as m
 
     ws = tmp_path / "ws"
@@ -632,9 +582,6 @@ def test_main_zero_positionals_dispatches_autodiscovery_in_process(tmp_path, cap
         m.main()
     assert exc.value.code == 1
     assert f"Manifest missing: {ws / 'a.py'}" in capsys.readouterr().out
-
-
-# ── multi-root positionals (issue #22): CLI-level arity/union behavior ─────────
 
 
 @pytest.mark.system
@@ -651,8 +598,6 @@ def test_union_glob_pattern_matching_two_files_processes_both(tmp_path):
 
 @pytest.mark.system
 def test_single_glob_match_dispatches_as_a_single_file(tmp_path):
-    """Arity rule (item 2): exactly one resolved path -> today's single-file
-    dispatch, even though the argument was a glob pattern."""
     d = tmp_path / "pkg"
     d.mkdir()
     (d / "only.py").write_text("def f(): pass\n")
@@ -674,10 +619,7 @@ def test_glob_matched_non_py_file_is_dropped_silently(tmp_path):
 
 
 @pytest.mark.system
-def test_literal_non_py_single_target_still_uses_todays_dispatch(tmp_path):
-    """Item 6's carve-out: a literally-typed (non-wildcard) path is never
-    silently dropped for lacking a .py suffix; arity 1 always reaches the
-    unchanged single-file dispatch, whatever it does with the content."""
+def test_literal_non_py_single_target_is_never_dropped_for_its_suffix(tmp_path):
     p = tmp_path / "README.md"
     p.write_text("x = 1\n")
     result = _run_cli_path(str(p), "--check-manifest")
@@ -695,8 +637,6 @@ def test_pattern_matching_nothing_exits_2_naming_the_pattern(tmp_path):
 
 @pytest.mark.system
 def test_union_fails_fast_before_processing_any_file(tmp_path):
-    """Item 7: all positionals are validated before anything is collected —
-    a bad second pattern must produce no output for the good first one."""
     a_dir = tmp_path / "a_pkg"
     a_dir.mkdir()
     (a_dir / "a.py").write_text("def f(): pass\n")
@@ -719,8 +659,6 @@ def test_union_dedups_the_same_root_given_twice(tmp_path):
 
 @pytest.mark.system
 def test_union_preserves_root_order_not_a_global_sort(tmp_path):
-    """Item 15: files from the first root's walk print before the second
-    root's, even though the second root's filename would sort first."""
     z_dir = tmp_path / "z_pkg"
     a_dir = tmp_path / "a_pkg"
     z_dir.mkdir()
@@ -733,8 +671,6 @@ def test_union_preserves_root_order_not_a_global_sort(tmp_path):
 
 @pytest.mark.system
 def test_union_empty_root_is_silent_when_another_root_has_files(tmp_path):
-    """Item 17: an individual empty root is not an error; only an empty
-    whole union is."""
     empty_dir = tmp_path / "empty_pkg"
     full_dir = tmp_path / "full_pkg"
     empty_dir.mkdir()
@@ -772,11 +708,6 @@ def test_union_exclude_composes_with_multiple_roots(tmp_path):
 
 @pytest.mark.system
 def test_zero_positionals_triggers_autodiscovery(tmp_path):
-    """Issue #22 item 3: no new flag, the absence of positionals is the
-    autodiscovery trigger. This repo's own pyproject.toml has no
-    [tool.uv.workspace], so autodiscovery from REPO_ROOT errors there —
-    which is itself proof that autodiscovery ran, not the old "missing
-    positional" usage error."""
     result = subprocess.run(
         [sys.executable, "-m", "mutate4py", "--scan"],
         capture_output=True,
@@ -788,9 +719,6 @@ def test_zero_positionals_triggers_autodiscovery(tmp_path):
     assert result.stdout == ""
     assert os.path.join(REPO_ROOT, "pyproject.toml") in result.stderr
     assert "[tool.uv.workspace]" in result.stderr
-
-
-# ── uv workspace autodiscovery (issue #22 items 3, 8-12): CLI-level ────────────
 
 
 def _write_workspace(tmp_path, members=None, exclude=None):
@@ -835,8 +763,6 @@ def test_autodiscovery_multi_member_workspace_unions_all_roots(tmp_path):
 
 @pytest.mark.system
 def test_autodiscovery_exclude_removes_member_files_from_the_union(tmp_path):
-    """Item 10: an excluded member's files are absent from the union even
-    though they physically sit under the workspace root's recursive walk."""
     ws = _write_workspace(tmp_path, members=["pkgs/*"], exclude=["pkgs/b"])
     a_dir, b_dir = ws / "pkgs" / "a", ws / "pkgs" / "b"
     a_dir.mkdir(parents=True)

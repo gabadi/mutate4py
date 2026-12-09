@@ -1,9 +1,4 @@
-"""`just install-tools` puts CI's pinned drywall and gherkin-parser in ~/.local/bin (#112).
-
-uname, curl, git and go are stubbed, so nothing reaches the network. The tests
-check what the recipe asks for (the pinned release asset, the pinned commit,
-the pinned build) and that a second run asks for nothing it already has.
-"""
+"""`just install-tools` puts CI's pinned drywall and gherkin-parser in ~/.local/bin (#112)."""
 
 import os
 import re
@@ -17,9 +12,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 JUSTFILE = REPO_ROOT / "justfile"
 
-# Each stub logs its argv to $CALLS. The fakes model what the real tools do
-# for this recipe: curl writes the asset, git checkout records the commit, and
-# go build writes a binary whose build info names that commit (go version -m).
 _STUBS = {
     "uname": ('#!/bin/sh\ncase "$1" in\n  -s) echo "$FAKE_OS" ;;\n  -m) echo "$FAKE_ARCH" ;;\nesac\n'),
     "curl": (

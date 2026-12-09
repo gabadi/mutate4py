@@ -1,6 +1,4 @@
-"""Unit tests for run_parallel's dispatch: the plan's selection tally reaches each
-Worker, an unrecognized selection outcome aborts before any Worker is provisioned,
-executors are primed per Worker. Internals are covered in test_workers.py."""
+"""Unit tests for run_parallel's dispatch: the selection tally, early aborts, and per-Worker priming."""
 
 import pytest
 
@@ -18,9 +16,6 @@ from ._selection_fake import FakeSelectionSource as _FakeSelectionSource
 from ._worker_fakes_helpers import FakeExecutor, noop_on_result
 
 _FIVE_SECOND_POLICY = TimeoutPolicy(factor=1.0, min_timeout=5.0, overhead=0.0, budget_of=lambda node_ids: 0.0)
-
-
-# ── run_parallel: ParallelRunError on result count mismatch ──────────────────
 
 
 @pytest.mark.unit
@@ -141,14 +136,9 @@ def test_run_parallel_in_a_fresh_project_leaves_the_self_ignoring_state_folder(t
     assert (tmp_path / ".mutate4py" / ".gitignore").read_text().strip() == "*"
 
 
-# ── run_parallel: narrowing composes with Worker dispatch (issue 04b) ────────
-
-
 @pytest.mark.unit
 def test_run_parallel_composes_narrowed_dispatch_with_workers(tmp_path, monkeypatch):
-    """A test-context db in play must reach each Worker's dispatch args, not
-    just the serial loop's — the old parallel engine never built a Mutant's
-    dispatch args at all."""
+    """A test-context db in play reaches each Worker's dispatch args, not only the serial loop's."""
     import mutate4py._workers as workers_mod
 
     monkeypatch.setattr(workers_mod, "_provision_worker", lambda root, required: None)
@@ -253,8 +243,6 @@ def test_run_parallel_composes_static_dispatch_with_workers(tmp_path, monkeypatc
 
 @pytest.mark.unit
 def test_run_parallel_unrecognized_outcome_aborts_before_any_worker_is_provisioned(tmp_path, monkeypatch):
-    """Sites are planned before dispatch, so an unrecognized selection outcome
-    aborts the parallel run before any Worker is provisioned or dispatched."""
     import mutate4py._workers as workers_mod
 
     provisioned: list[str] = []
@@ -292,8 +280,7 @@ def test_run_parallel_unrecognized_outcome_aborts_before_any_worker_is_provision
 
 @pytest.mark.unit
 def test_run_parallel_node_id_file_missing_aborts_before_any_worker_is_provisioned(tmp_path, monkeypatch):
-    """A node id whose file is not under the run directory is a pytest exit 4 for every Mutant.
-    The plan says so before any Worker is provisioned, whatever the Mutant timeout is."""
+    """A node id whose file is not under the run directory is a pytest exit 4 for every Mutant."""
     import mutate4py._workers as workers_mod
 
     provisioned: list[str] = []
@@ -330,14 +317,9 @@ def test_run_parallel_node_id_file_missing_aborts_before_any_worker_is_provision
     assert executor.calls == []
 
 
-# ── run_parallel: one Worker is primed once and serves every assigned site ───
-
-
 @pytest.mark.unit
 def test_run_parallel_primes_worker_executor_once_for_multiple_sites(tmp_path, monkeypatch):
-    """max_workers=1 keeps everything in one Worker/one thread, so prime()
-    and run() call counts are deterministic without reasoning about
-    thread-interleaving across multiple Worker groups."""
+    """max_workers=1 runs every site in one Worker thread, so prime() and run() counts are deterministic."""
     import mutate4py._workers as workers_mod
 
     monkeypatch.setattr(workers_mod, "_provision_worker", lambda root, required: None)
@@ -370,10 +352,7 @@ def test_run_parallel_primes_worker_executor_once_for_multiple_sites(tmp_path, m
 
 @pytest.mark.unit
 def test_run_parallel_shared_injected_executor_primed_per_worker_thread(tmp_path, monkeypatch):
-    """A single injected fake executor handed to multiple Worker threads
-    (max_workers>=2) is primed once per Worker thread that uses it, and
-    every site still gets exactly one run() call — the per-thread .prime()
-    calls race on the same instance but must not lose or duplicate results."""
+    """An executor shared by several Worker threads is primed once per thread; each site still runs once."""
     import mutate4py._workers as workers_mod
 
     monkeypatch.setattr(workers_mod, "_provision_worker", lambda root, required: None)
@@ -407,9 +386,6 @@ def test_run_parallel_shared_injected_executor_primed_per_worker_thread(tmp_path
     assert result.counts == {"killed": 0, "timeout": 0, "survived": 4}
     assert executor.prime_calls == 2
     assert len(executor.calls) == 4
-
-
-# ── run_parallel: the result says how its Workers ran and how long Mutants took ──
 
 
 @pytest.mark.unit
@@ -465,8 +441,6 @@ def test_run_parallel_times_each_mutant_into_the_bucket_its_status_names(tmp_pat
     )
     assert (result.timing.timeouts_count, result.timing.mutants_count) == (2, 0)
 
-
-# ── run_parallel: each Worker confirms its own Survivors in its own clone ────
 
 _FULL_SET = ["-q", "tests"]
 _TWO_FUNCTIONS = "def f(a, b):\n    return a > b\ndef g(a, b):\n    return a < b\n"

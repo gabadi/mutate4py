@@ -100,13 +100,13 @@ def test_support_modules_are_loaded_files_under_a_test_root_other_than_tests_and
         test_files=("/proj/tests/unit/test_a.py",),
         plugin_files=("/proj/tests/conftest.py",),
         module_files=(
-            "/proj/tests/unit/test_a.py",  # a collected test file
-            "/proj/tests/conftest.py",  # a conftest
-            "/proj/tests/unit/factories.py",  # beside a test file
-            "/proj/tests/helpers/builders.py",  # sibling dir under an ancestor root
-            "/proj/acceptance/coverage_helpers.py",  # outside every test root
-            "/proj/src/pkg/mod.py",  # project code
-            "/proj/setup_helpers.py",  # rootdir itself is not a test root
+            "/proj/tests/unit/test_a.py",
+            "/proj/tests/conftest.py",
+            "/proj/tests/unit/factories.py",
+            "/proj/tests/helpers/builders.py",
+            "/proj/acceptance/coverage_helpers.py",
+            "/proj/src/pkg/mod.py",
+            "/proj/setup_helpers.py",
             "/venv/lib/site.py",
         ),
     )
@@ -119,18 +119,13 @@ def test_support_modules_are_loaded_files_under_a_test_root_other_than_tests_and
 
 @pytest.mark.unit
 def test_a_test_file_whose_tests_were_all_deselected_is_not_a_support_module():
-    """A `-m`-deselected test module is a test file, not a helper (#110).
-
-    pytest imports it to collect it, but none of its tests runs, so it must not
-    enter every function's digest: editing a system-only test file would
-    otherwise re-score every function under unit-only scoring.
-    """
+    """A module of deselected tests is a test file, not a helper, so it stays out of every digest."""
     facts = _session(
         test_files=("/proj/tests/test_a.py",),
         deselected_files=("/proj/tests/test_slow.py", "/proj/tests/test_a.py"),
         module_files=(
             "/proj/tests/test_a.py",
-            "/proj/tests/test_slow.py",  # every test in it was deselected
+            "/proj/tests/test_slow.py",
             "/proj/tests/factories.py",
         ),
     )

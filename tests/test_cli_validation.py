@@ -1,10 +1,4 @@
-"""Unit tests for mutate4py._cli_validation (issue #38 gate 12).
-
-Assert on raised errors, not process exit and captured stderr — this module
-never calls sys.exit or print (that's the CLI adapter's job; see
-tests/test_main.py for adapter-level coverage of exit codes and stderr
-text, via subprocess CLI invocations and in-process main()/argv tests).
-"""
+"""Unit tests for mutate4py._cli_validation, which raises errors instead of exiting or printing."""
 
 import argparse
 import os
@@ -49,9 +43,6 @@ def _make_args(**kwargs):
     )
     defaults.update(kwargs)
     return argparse.Namespace(**defaults)
-
-
-# ── Mutant-killing gap tests ──────────────────────────────────────────────────
 
 
 COVERAGE = "the run measures coverage itself"
@@ -101,9 +92,6 @@ def test_check_removed_flags_no_flags_passes():
 @pytest.mark.unit
 def test_check_removed_flags_reuse_coverage_false_passes():
     _check_removed_flags(_make_args(reuse_coverage=False))
-
-
-# ── _validate_mutual_exclusions: direct unit coverage ─────────────────────────
 
 
 @pytest.mark.unit
@@ -174,7 +162,7 @@ def test_validate_scan_with_pytest_args_raises():
 
 @pytest.mark.unit
 def test_validate_no_flags_passes():
-    _validate_mutual_exclusions(_make_args())  # must not raise
+    _validate_mutual_exclusions(_make_args())
 
 
 @pytest.mark.unit
@@ -193,12 +181,8 @@ def test_validate_check_manifest_with_update_manifest_raises():
     assert "--check-manifest" in str(exc.value)
 
 
-# ── check_project_env (foreign-interpreter guard) ───────────────────────────
-
-
 def _make_project(root, *, venv: bool) -> str:
-    """Create a project root with pyproject.toml and, optionally, a .venv
-    python. Return the absolute venv path (whether or not it exists)."""
+    """Create a project with pyproject.toml and an optional .venv; return the venv path, existing or not."""
     root.mkdir(parents=True, exist_ok=True)
     (root / "pyproject.toml").write_text("[project]\nname = 'demo'\n")
     venv_dir = root / ".venv"
@@ -238,8 +222,6 @@ def test_check_project_env_matching_prefix_passes(tmp_path):
 
 @pytest.mark.unit
 def test_check_project_env_symlinked_venv_passes_when_prefix_is_the_real_venv(tmp_path):
-    """A `.venv` symlink points at the real venv the running interpreter
-    reports as its prefix: same environment, so nothing is rejected."""
     root = tmp_path / "proj"
     root.mkdir()
     (root / "pyproject.toml").write_text("[project]\nname = 'demo'\n")
@@ -255,8 +237,6 @@ def test_check_project_env_symlinked_venv_passes_when_prefix_is_the_real_venv(tm
 
 @pytest.mark.unit
 def test_check_project_env_symlinked_project_root_passes_when_prefix_is_the_real_venv(tmp_path):
-    """The target is reached through a symlinked project directory; the real
-    venv is the one the running interpreter reports, so nothing is rejected."""
     real_root = tmp_path / "real-proj"
     real_env = _make_project(real_root, venv=True)
     linked_root = tmp_path / "linked-proj"
@@ -277,8 +257,7 @@ def test_check_project_env_without_venv_passes(tmp_path):
 
 @pytest.mark.unit
 def test_check_project_env_nested_target_uses_nearest_pyproject_root(tmp_path):
-    """The outer project's venv would mismatch, but the nearest root is the
-    inner project, whose venv matches: nothing must be raised."""
+    """An outer project's mismatched venv is ignored: the nearest pyproject root decides."""
     outer = tmp_path / "outer"
     _make_project(outer, venv=True)
     inner = outer / "packages" / "inner"
@@ -319,8 +298,7 @@ def test_check_project_env_without_paths_checks_cwd(tmp_path):
 
 @pytest.mark.unit
 def test_check_project_env_checks_cwd_even_when_targets_are_given(tmp_path):
-    """Workspace autodiscovery resolves to the cwd's `.venv` even when a member
-    target is named, so a member without its own `.venv` must not hide it."""
+    """A member without its own .venv must not hide the cwd's .venv when a target is named."""
     workspace = tmp_path / "ws"
     env = _make_project(workspace, venv=True)
     member = workspace / "packages" / "member"
@@ -358,9 +336,7 @@ def _make_site_packages(env: str) -> str:
 
 @pytest.mark.unit
 def test_check_project_env_uv_run_overlay_passes_when_project_site_packages_on_sys_path(tmp_path):
-    """`uv run --with <path>` runs under a temporary overlay prefix, but it puts
-    the project's site-packages on sys.path: that overlay is the project
-    environment."""
+    """A uv run --with overlay prefix is the project environment, as its site-packages is on sys.path."""
     root = tmp_path / "proj"
     env = _make_project(root, venv=True)
     site = _make_site_packages(env)
@@ -392,8 +368,7 @@ def test_check_project_env_foreign_env_without_project_site_packages_still_exits
 
 @pytest.mark.unit
 def test_check_project_env_pythonpath_site_packages_still_exits_2(tmp_path, monkeypatch):
-    """PYTHONPATH is not site processing: a project site-packages named only
-    there does not make a foreign interpreter the project's environment."""
+    """Site-packages named only in PYTHONPATH do not make a foreign interpreter the project's environment."""
     root = tmp_path / "proj"
     env = _make_project(root, venv=True)
     site = _make_site_packages(env)
@@ -407,8 +382,7 @@ def test_check_project_env_pythonpath_site_packages_still_exits_2(tmp_path, monk
 
 @pytest.mark.unit
 def test_check_project_env_other_minor_version_site_packages_still_exits_2(tmp_path):
-    """A venv's site-packages for another Python minor version is not the running
-    interpreter's environment, even when it is on sys.path."""
+    """A venv's site-packages for another Python minor version is not this interpreter's environment."""
     root = tmp_path / "proj"
     env = _make_project(root, venv=True)
     other = os.path.join(env, "lib", "python9.9", "site-packages")

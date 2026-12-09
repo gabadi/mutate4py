@@ -1,10 +1,4 @@
-"""No-change rerun (design #89 §5b): a rerun whose code and tests are unchanged since a scored run
-skips its Measurement and its Mutants, prints the Survivors the stored Manifest records, writes
-nothing, and exits as the scored run did. A changed test file runs the Mutants again, and a default
-run scores every Unscored function, so a 0.1.4 sidecar is scored once and then skips.
-
-Each test drives the real CLI in a throwaway project, so every run is a real scored or skipped run.
-"""
+"""A rerun whose code and tests are unchanged skips the Measurement and the Mutants."""
 
 import json
 import os
@@ -16,12 +10,10 @@ import pytest
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SKIPPED_LINE = "Measurement: skipped (code and tests unchanged since the last scored run)"
 
-# Every relational mutant of `a > b` is killed by these assertions, so the scored run has no Survivor.
 _KILLING_TESTS = (
     "from calc import f\n\n\ndef test_f():\n    assert f(2, 1)\n    assert not f(1, 2)\n    assert not f(1, 1)\n"
 )
 _SRC = "def f(a, b):\n    return a > b\n"
-# `h` is never called by the killing tests, so none of its Sites is covered.
 _SRC_WITH_UNREACHED_FUNCTION = _SRC + "\n\ndef h(a, b):\n    return a > b\n"
 
 

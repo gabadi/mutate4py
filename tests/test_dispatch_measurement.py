@@ -1,9 +1,4 @@
-"""Unit tests for the directory run's single Measurement (_dispatch.py).
-
-A directory run measures its targets once, before any file is dispatched.
-These tests pin when that Measurement is taken, what it is handed, and how a
-coverage error, a failed suite and a refused coverage core exit the batch.
-"""
+"""Unit tests for the single Measurement a directory run takes (_dispatch.py)."""
 
 import os
 

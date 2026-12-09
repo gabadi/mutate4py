@@ -1,7 +1,4 @@
-"""Runner wiring for a run handed a Measurement (issue #96): a narrowed Mutant
-keeps the Measurement's positional args, and the timeout policy budgets the
-full set as the Measurement's ALL plus the measured Per-Mutant overhead.
-"""
+"""Runner wiring for a run handed a Measurement: narrowed Mutants and the timeout budget."""
 
 import pytest
 
@@ -74,7 +71,6 @@ def test_the_timeout_policy_budgets_the_full_set_as_all_and_adds_the_measured_ov
 
     policy = _prepare_baseline_and_executor(request, setup, measurement, [], use_parallel=False).timeout_policy
 
-    # max(1.0, 3.0 x 2.0) + 0.5 for both the full set and one Mutant's own tests.
     assert policy.timeout_for(None) == 6.5
     assert policy.timeout_for(frozenset({"tests/test_calc.py::test_gt"})) == 6.5
     assert budgeted == [ALL, frozenset({"tests/test_calc.py::test_gt"})]
