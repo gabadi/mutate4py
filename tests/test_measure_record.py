@@ -1,5 +1,7 @@
 """The Measurement's record format: the pure half of the in-session plugin."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from mutate4py._measure_record import (
@@ -11,6 +13,7 @@ from mutate4py._measure_record import (
     core_from_sys_info,
     dump_record,
     load_record,
+    module_paths_of,
 )
 
 
@@ -167,3 +170,14 @@ def test_the_import_edges_module_paths_and_session_roots_are_kept_and_survive_th
     assert record.module_paths == {"calc": "/proj/calc.py"}
     assert record.session_roots == ("/venv/pytest_cov/plugin.py", "/proj/myplugin.py")
     assert load_record(dump_record(record)) == record
+
+
+@pytest.mark.unit
+def test_module_paths_of_keeps_only_the_modules_with_a_file_path():
+    modules = {
+        "pkg": SimpleNamespace(__file__="/proj/pkg/__init__.py"),
+        "builtin": SimpleNamespace(),
+        "namespace": SimpleNamespace(__file__=None),
+    }
+
+    assert module_paths_of(modules) == {"pkg": "/proj/pkg/__init__.py"}

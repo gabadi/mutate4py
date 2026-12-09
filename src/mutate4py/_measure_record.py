@@ -12,7 +12,7 @@ No dependencies: the plugin imports this module from inside the session.
 
 import json
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 
 __all__ = [
@@ -26,6 +26,7 @@ __all__ = [
     "dump_record",
     "load_record",
     "file_of_test",
+    "module_paths_of",
     "test_roots",
 ]
 
@@ -44,6 +45,17 @@ def core_from_sys_info(sys_info: Iterable[tuple[str, object]]) -> str:
 def file_of_test(nodeid: str) -> str:
     """The test file part of a node id, relative to rootdir like the id itself."""
     return nodeid.split("::", 1)[0]
+
+
+def module_paths_of(modules: Mapping[str, object]) -> dict[str, str]:
+    """The file each loaded module was loaded from. Modules with no file path (builtins,
+    namespace packages) are left out."""
+    paths = {}
+    for name, module in list(modules.items()):
+        path = getattr(module, "__file__", None)
+        if isinstance(path, str):
+            paths[name] = path
+    return paths
 
 
 @dataclass(frozen=True)

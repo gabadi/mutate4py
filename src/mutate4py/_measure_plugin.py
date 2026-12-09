@@ -13,7 +13,13 @@ import time
 
 import pytest
 
-from mutate4py._measure_record import SessionFacts, SessionLog, core_from_sys_info, dump_record
+from mutate4py._measure_record import (
+    SessionFacts,
+    SessionLog,
+    core_from_sys_info,
+    dump_record,
+    module_paths_of,
+)
 
 __all__ = ["MeasurePlugin"]
 
@@ -74,7 +80,7 @@ class MeasurePlugin:
             test_files=tuple(sorted({str(item.path) for item in self._items})),
             deselected_files=tuple(sorted(self._deselected)),
             imports=self._imports.edges,
-            module_paths=_module_paths(sys.modules),
+            module_paths=module_paths_of(sys.modules),
         )
         with open(self._record_path, "w") as f:
             f.write(dump_record(self._log.finish(facts)))
@@ -82,12 +88,3 @@ class MeasurePlugin:
 
 def _files(modules) -> tuple[str, ...]:
     return tuple(path for path in (getattr(module, "__file__", None) for module in modules) if isinstance(path, str))
-
-
-def _module_paths(modules) -> dict[str, str]:
-    paths = {}
-    for name, module in list(modules.items()):
-        path = getattr(module, "__file__", None)
-        if isinstance(path, str):
-            paths[name] = path
-    return paths
