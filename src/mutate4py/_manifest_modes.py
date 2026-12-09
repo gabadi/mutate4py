@@ -32,8 +32,7 @@ def update_manifest(*, path: str, source: str, manifest_file: bool = False) -> i
     existing, _ = _read_existing_manifest(source, loc)
     clean = strip_manifest(source)
     candidate = build_manifest(clean)
-    manifest_to_embed = reconcile_manifest(existing, candidate)
-    manifest_changed = manifest_to_embed is not existing
+    manifest_to_embed, manifest_changed = reconcile_manifest(existing, candidate)
 
     if manifest_file:
         source_has_stale_footer = clean != source

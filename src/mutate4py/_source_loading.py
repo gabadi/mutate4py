@@ -122,7 +122,7 @@ def _finalize_source(  # noqa: PLR0913 - keeps the positional contract tests/tes
     scores = _function_scores(scored_run, candidate_manifest)
     manifest_to_embed = existing_manifest
     if write_manifest:
-        manifest_to_embed = reconcile_manifest(
+        manifest_to_embed, _ = reconcile_manifest(
             existing_manifest, candidate_manifest, scores, fresh_digests=fresh_digests
         )
     _write_final_source(

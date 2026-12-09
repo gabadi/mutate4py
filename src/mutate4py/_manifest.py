@@ -6,6 +6,7 @@ import json
 import re
 from collections import Counter
 from operator import itemgetter
+from typing import NamedTuple
 
 from mutate4py._sidecar_io import parse_json_text
 from mutate4py._unit_extraction import ast_sha256, extract_units
@@ -15,6 +16,11 @@ _END = "# mutate4py-manifest-end"
 _BEGIN_RE = re.compile(r"^" + re.escape(_BEGIN) + r"$", re.MULTILINE)
 _END_RE = re.compile(r"^" + re.escape(_END) + r"$", re.MULTILINE)
 _RETIRED_KEYS = ("tested_at", "tests_fingerprint")
+
+
+class Reconciled(NamedTuple):
+    manifest: dict
+    changed: bool
 
 
 def strip_manifest(source: str) -> str:
@@ -167,16 +173,20 @@ def reconcile_manifest(
     candidate: dict,
     scores: dict[str, dict] | None = None,
     fresh_digests: dict[str, str] | None = None,
-) -> dict:
+) -> Reconciled:
     base = existing or {}
     prior = {fn["id"]: fn for fn in base.get("functions", [])}
     entries = [_carry_entry(fn, prior.get(fn["id"]), scores, fresh_digests) for fn in candidate["functions"]]
     merged = {**base, **candidate, "functions": entries}
     for retired in _RETIRED_KEYS:
         merged.pop(retired, None)
-    if _unchanged(existing, merged):
-        return existing
-    return merged
+    if existing is None or any(retired in existing for retired in _RETIRED_KEYS):
+        return Reconciled(merged, changed=True)
+    before = dict(zip(map(itemgetter("id"), existing["functions"]), map(_scored_fields, existing["functions"])))
+    after = dict(zip(map(itemgetter("id"), merged["functions"]), map(_scored_fields, merged["functions"])))
+    if manifests_structurally_equal(existing, merged) and before == after:
+        return Reconciled(existing, changed=False)
+    return Reconciled(merged, changed=True)
 
 
 def _carry_entry(
@@ -186,14 +196,6 @@ def _carry_entry(
     entry = {k: fn[k] for k in _UNIT_KEYS}
     entry.update(_fields_for(fn, prev, scores, fresh_digests) or {})
     return entry
-
-
-def _unchanged(existing: dict | None, merged: dict) -> bool:
-    if existing is None or any(retired in existing for retired in _RETIRED_KEYS):
-        return False
-    before = dict(zip(map(itemgetter("id"), existing["functions"]), map(_scored_fields, existing["functions"])))
-    after = dict(zip(map(itemgetter("id"), merged["functions"]), map(_scored_fields, merged["functions"])))
-    return manifests_structurally_equal(existing, merged) and before == after
 
 
 def functions_with_survivors(manifest: dict | None) -> set[str]:

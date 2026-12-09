@@ -39,7 +39,7 @@ def _fn(manifest, fid):
     return next(fn for fn in manifest["functions"] if fn["id"] == fid)
 
 
-# ── reconcile_manifest: keep, drop, override, identity ───────────────────────
+# ── reconcile_manifest: keep, drop, override, changed ────────────────────────
 
 
 @pytest.mark.unit
@@ -49,7 +49,7 @@ def test_reconcile_keeps_scored_fields_for_unchanged_function():
     existing = _scored(SRC)
     candidate = build_manifest(SRC_G_CHANGED)
 
-    result = reconcile_manifest(existing, candidate)
+    result = reconcile_manifest(existing, candidate).manifest
 
     f = _fn(result, "func/f")
     assert f["score"] == _F_SCORE
@@ -64,7 +64,7 @@ def test_reconcile_drops_scored_fields_for_changed_function():
     existing = _scored(SRC)
     candidate = build_manifest(SRC_G_CHANGED)
 
-    result = reconcile_manifest(existing, candidate)
+    result = reconcile_manifest(existing, candidate).manifest
 
     g = _fn(result, "func/g")
     assert set(g) == {"id", "name", "line", "end_line", "hash"}
@@ -79,22 +79,50 @@ def test_reconcile_run_scores_override_existing():
     new_f_score = {"killed": 1, "survived": 0, "uncovered": 0}
     scores = {"func/f": {"score": new_f_score, "survivors": [], "accepted": []}}
 
-    result = reconcile_manifest(existing, candidate, scores)
+    result = reconcile_manifest(existing, candidate, scores).manifest
 
     assert _fn(result, "func/f")["score"] == new_f_score
     assert _fn(result, "func/f")["survivors"] == []
 
 
 @pytest.mark.unit
-def test_reconcile_returns_existing_object_when_structure_and_scores_equal():
+def test_reconcile_reports_no_change_when_structure_and_scores_equal():
     from mutate4py._manifest import reconcile_manifest
 
     existing = _scored(SRC)
     candidate = build_manifest(SRC)
 
-    result = reconcile_manifest(existing, candidate, _SCORES)
+    result, changed = reconcile_manifest(existing, candidate, _SCORES)
 
-    assert result is existing
+    assert not changed
+    assert result == existing
+
+
+@pytest.mark.unit
+def test_reconcile_reports_no_change_when_only_the_source_sha_differs():
+    from mutate4py._manifest import reconcile_manifest
+
+    existing = _scored(SRC)
+    candidate = build_manifest(SRC + "# a trailing comment\n")
+
+    result, changed = reconcile_manifest(existing, candidate, _SCORES)
+
+    assert not changed
+    assert result == existing
+
+
+@pytest.mark.unit
+def test_reconcile_reports_no_change_for_a_copy_of_the_stored_manifest():
+    import copy
+
+    from mutate4py._manifest import reconcile_manifest
+
+    existing = _scored(SRC)
+    candidate = build_manifest(SRC)
+
+    _, changed = reconcile_manifest(copy.deepcopy(existing), candidate, _SCORES)
+
+    assert not changed
 
 
 @pytest.mark.unit
@@ -108,9 +136,9 @@ def test_reconcile_returns_new_manifest_when_only_scores_change():
         "func/g": {"score": _G_SCORE, "survivors": [], "accepted": []},
     }
 
-    result = reconcile_manifest(existing, candidate, scores)
+    result, changed = reconcile_manifest(existing, candidate, scores)
 
-    assert result is not existing
+    assert changed
     assert "tested_at" not in result
     assert _fn(result, "func/f")["score"] == {"killed": 1, "survived": 0, "uncovered": 0}
 
@@ -129,7 +157,7 @@ def test_reconcile_writes_canonical_key_order():
         "func/g": {"score": _G_SCORE, "survivors": [], "accepted": []},
     }
 
-    result = reconcile_manifest(None, candidate, scores)
+    result = reconcile_manifest(None, candidate, scores).manifest
 
     f = _fn(result, "func/f")
     assert list(f) == ["id", "name", "line", "end_line", "hash", "score", "survivors", "accepted"]
@@ -140,7 +168,7 @@ def test_reconcile_writes_canonical_key_order():
 def test_reconcile_writes_no_tested_at_on_a_new_manifest():
     from mutate4py._manifest import reconcile_manifest
 
-    result = reconcile_manifest(None, build_manifest(SRC), _SCORES)
+    result = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
 
     assert "tested_at" not in result
 
@@ -151,9 +179,9 @@ def test_reconcile_drops_a_stored_tested_at_on_the_first_reconcile():
 
     stored = {**_scored(SRC), "tested_at": "2020-01-01T00:00:00Z"}
 
-    result = reconcile_manifest(stored, build_manifest(SRC), _SCORES)
+    result, changed = reconcile_manifest(stored, build_manifest(SRC), _SCORES)
 
-    assert result is not stored
+    assert changed
     assert "tested_at" not in result
     assert _fn(result, "func/f")["score"] == _F_SCORE
 
@@ -164,9 +192,9 @@ def test_reconcile_drops_a_stored_tested_at_when_the_manifest_is_unscored():
 
     stored = {**build_manifest(SRC), "tested_at": "2020-01-01T00:00:00Z"}
 
-    result = reconcile_manifest(stored, build_manifest(SRC))
+    result, changed = reconcile_manifest(stored, build_manifest(SRC))
 
-    assert result is not stored
+    assert changed
     assert "tested_at" not in result
 
 
@@ -175,11 +203,11 @@ def test_reconcile_writes_nothing_once_the_stored_tested_at_is_dropped():
     from mutate4py._manifest import reconcile_manifest
 
     stored = {**_scored(SRC), "tested_at": "2020-01-01T00:00:00Z"}
-    once = reconcile_manifest(stored, build_manifest(SRC), _SCORES)
+    once, _ = reconcile_manifest(stored, build_manifest(SRC), _SCORES)
 
-    again = reconcile_manifest(once, build_manifest(SRC), _SCORES)
+    _, changed = reconcile_manifest(once, build_manifest(SRC), _SCORES)
 
-    assert again is once
+    assert not changed
 
 
 @pytest.mark.unit
@@ -419,9 +447,9 @@ def test_rescored_function_takes_the_fresh_digest():
     existing = _with_digest(_scored(SRC), {"func/f": "old"})
     candidate = build_manifest(SRC)
 
-    result = reconcile_manifest(existing, candidate, _SCORES, fresh_digests={"func/f": "new"})
+    result, changed = reconcile_manifest(existing, candidate, _SCORES, fresh_digests={"func/f": "new"})
 
-    assert result is not existing
+    assert changed
     assert _fn(result, "func/f")["tests_digest"] == "new"
 
 
@@ -433,9 +461,11 @@ def test_digest_only_change_on_a_rescored_function_returns_a_new_manifest():
     existing = _with_digest(_scored(SRC), {"func/f": "same", "func/g": "old"})
     candidate = build_manifest(SRC)
 
-    result = reconcile_manifest(existing, candidate, _SCORES, fresh_digests={"func/f": "same", "func/g": "moved"})
+    result, changed = reconcile_manifest(
+        existing, candidate, _SCORES, fresh_digests={"func/f": "same", "func/g": "moved"}
+    )
 
-    assert result is not existing
+    assert changed
     assert _fn(result, "func/g")["tests_digest"] == "moved"
     assert _fn(result, "func/g")["score"] == _fn(existing, "func/g")["score"]
 
@@ -447,7 +477,7 @@ def test_stored_digest_is_carried_while_the_hash_is_unchanged():
     existing = _with_digest(_scored(SRC), {"func/f": "old"})
     candidate = build_manifest(SRC_G_CHANGED)
 
-    result = reconcile_manifest(existing, candidate)
+    result = reconcile_manifest(existing, candidate).manifest
 
     assert _fn(result, "func/f")["tests_digest"] == "old"
 
@@ -459,7 +489,7 @@ def test_stored_digest_is_dropped_when_the_hash_changes():
     existing = _with_digest(_scored(SRC), {"func/g": "old"})
     candidate = build_manifest(SRC_G_CHANGED)
 
-    result = reconcile_manifest(existing, candidate)
+    result = reconcile_manifest(existing, candidate).manifest
 
     assert "tests_digest" not in _fn(result, "func/g")
 
@@ -471,9 +501,9 @@ def test_stored_digest_that_differs_is_kept_when_the_function_is_not_rescored():
     existing = _with_digest(_scored(SRC), {"func/g": "old"})
     candidate = build_manifest(SRC)
 
-    result = reconcile_manifest(existing, candidate, fresh_digests={"func/g": "new"})
+    result, changed = reconcile_manifest(existing, candidate, fresh_digests={"func/g": "new"})
 
-    assert result is existing
+    assert not changed
     assert _fn(result, "func/g")["tests_digest"] == "old"
 
 
@@ -484,9 +514,9 @@ def test_clean_entry_without_digest_adopts_the_fresh_digest_without_a_rescore():
     existing = _scored(SRC)
     candidate = build_manifest(SRC)
 
-    result = reconcile_manifest(existing, candidate, fresh_digests={"func/g": "fresh"})
+    result, changed = reconcile_manifest(existing, candidate, fresh_digests={"func/g": "fresh"})
 
-    assert result is not existing
+    assert changed
     assert _fn(result, "func/g")["tests_digest"] == "fresh"
     assert _fn(result, "func/g")["score"] == _G_SCORE
 
@@ -498,7 +528,7 @@ def test_entry_with_survivors_does_not_adopt_a_digest():
     existing = _scored(SRC)
     candidate = build_manifest(SRC)
 
-    result = reconcile_manifest(existing, candidate, fresh_digests={"func/f": "fresh"})
+    result = reconcile_manifest(existing, candidate, fresh_digests={"func/f": "fresh"}).manifest
 
     assert "tests_digest" not in _fn(result, "func/f")
 
@@ -510,9 +540,9 @@ def test_unscored_entry_does_not_adopt_a_digest():
     existing = build_manifest(SRC)
     candidate = build_manifest(SRC)
 
-    result = reconcile_manifest(existing, candidate, fresh_digests={"func/g": "fresh"})
+    result, changed = reconcile_manifest(existing, candidate, fresh_digests={"func/g": "fresh"})
 
-    assert result is existing
+    assert not changed
     assert "tests_digest" not in _fn(result, "func/g")
 
 
@@ -523,7 +553,7 @@ def test_entry_from_0_2_x_keeps_its_score_and_has_no_tests_digest_key():
     existing = _scored(SRC)
     candidate = build_manifest(SRC)
 
-    result = reconcile_manifest(existing, candidate)
+    result = reconcile_manifest(existing, candidate).manifest
 
     assert result["version"] == 1
     assert _fn(result, "func/f")["score"] == _F_SCORE

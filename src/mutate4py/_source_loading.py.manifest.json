@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "module_hash": "81824ce501bffb7d128ccbc92019db4fedb2bd010dcc84890c81f71c112e8503",
-  "source_sha256": "53a9acece844251cd46d90388e1bac7ffd9417364fc3ee186a9d81b289f6d9cd",
+  "module_hash": "ca7db91e5c596de06aea9970abf141cbabfd4f7914f0114ca1220bafc3135c45",
+  "source_sha256": "67b9d7df11cd53cd8097ccbd94bc081030dc6a6c765490ba5f47bcb472826b49",
   "functions": [
     {
       "id": "func/_restore_from_backup",
@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "8a6f574437d83b51d2950a33f489d31f8d3c211fe6d4134e01f41aa7656ac273"
+      "tests_digest": "6106ac8d80abd6f1f9ebf229f978465cbbb8e17477092e588dd920b3f5139483"
     },
     {
       "id": "class/ManifestDiff",
@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "ef6c2eb56d4ef50a32deb1b7dbefed065c16cf002b1ff37d7386c95b5ad58940"
+      "tests_digest": "2810dcd8c5b4eaf787d33103990447746a626a7ffbebc67c21fc183175c56e68"
     },
     {
       "id": "func/_function_scores",
@@ -76,14 +76,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "ef6c2eb56d4ef50a32deb1b7dbefed065c16cf002b1ff37d7386c95b5ad58940"
+      "tests_digest": "2810dcd8c5b4eaf787d33103990447746a626a7ffbebc67c21fc183175c56e68"
     },
     {
       "id": "func/_finalize_source",
       "name": "_finalize_source",
       "line": 103,
       "end_line": 135,
-      "hash": "66c0d8cd83099982eea0ed386450a90c6e09fbee02e716c196e16637b5be5315",
+      "hash": "2fb95560f6a18d69df39c9fa13d1de7843d74cf2650ee4fd841b94521ae00cb7",
       "score": {
         "killed": 4,
         "survived": 0,
@@ -91,7 +91,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "d4221f13abeb8fd2317b08652be409b82e935ac16919f69d9fcf251b59edb263"
+      "tests_digest": "92da4e8d1e224db2aa6112b9e3c6480af1ecde2930d4b3eb737e4c505b6d1281"
     },
     {
       "id": "class/LoadedSource",
@@ -121,7 +121,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "8a6f574437d83b51d2950a33f489d31f8d3c211fe6d4134e01f41aa7656ac273"
+      "tests_digest": "6106ac8d80abd6f1f9ebf229f978465cbbb8e17477092e588dd920b3f5139483"
     },
     {
       "id": "func/_changed_site_count",
@@ -136,7 +136,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "62b233685db09e8072fba0e67eb7f1f61581df2e51b1090183da6266289f2a71"
+      "tests_digest": "a560e15f78b473e972dd7e02f98e9b6190fa42126e967069e60670d488b13a70"
     },
     {
       "id": "func/apply_digest_changes",
@@ -181,7 +181,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "8a6f574437d83b51d2950a33f489d31f8d3c211fe6d4134e01f41aa7656ac273"
+      "tests_digest": "6106ac8d80abd6f1f9ebf229f978465cbbb8e17477092e588dd920b3f5139483"
     }
   ]
 }

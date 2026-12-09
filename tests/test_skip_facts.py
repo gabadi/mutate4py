@@ -24,7 +24,7 @@ def _project(root: Path) -> None:
 
 def _embed_scored(path: Path, fingerprint: str, *, scores=_SCORES, digests=_DIGESTS, sidecar=False) -> str:
     source = path.read_text()
-    manifest = reconcile_manifest(None, build_manifest(source), scores, fresh_digests=digests)
+    manifest = reconcile_manifest(None, build_manifest(source), scores, fresh_digests=digests).manifest
     if sidecar:
         write_sidecar_manifest(str(path), manifest)
     else:
@@ -91,7 +91,7 @@ def test_a_manifest_that_differs_from_its_recorded_hash_blocks_the_skip(tmp_path
     target = Path(path)
     edited = copy.deepcopy(build_manifest(SRC))
     edited["functions"][0]["score"] = {"killed": 0, "survived": 1, "uncovered": 0}
-    target.write_text(embed_manifest(SRC, reconcile_manifest(None, edited, _SCORES)))
+    target.write_text(embed_manifest(SRC, reconcile_manifest(None, edited, _SCORES).manifest))
 
     assert _skip([path], tmp_path) is None
 

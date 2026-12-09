@@ -31,40 +31,40 @@ _SCORES = {
 
 @pytest.mark.unit
 def test_a_scored_reconcile_never_writes_a_tests_fingerprint_into_the_manifest():
-    result = reconcile_manifest(None, build_manifest(SRC), _SCORES)
+    result = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
 
     assert "tests_fingerprint" not in result
     assert result["functions"][0]["score"] == _SCORES["func/f"]["score"]
 
 
 @pytest.mark.unit
-def test_an_unchanged_manifest_keeps_the_existing_object():
-    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES)
+def test_an_unchanged_manifest_reports_no_change():
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
 
-    result = reconcile_manifest(existing, build_manifest(SRC), _SCORES)
+    _, changed = reconcile_manifest(existing, build_manifest(SRC), _SCORES)
 
-    assert result is existing
+    assert not changed
 
 
 @pytest.mark.unit
 def test_a_stored_tests_fingerprint_is_dropped_by_the_first_reconcile_only():
-    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES)
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
     existing["tests_fingerprint"] = "fp-old"
 
-    first = reconcile_manifest(existing, build_manifest(SRC), _SCORES)
-    second = reconcile_manifest(first, build_manifest(SRC), _SCORES)
+    first, first_changed = reconcile_manifest(existing, build_manifest(SRC), _SCORES)
+    _, second_changed = reconcile_manifest(first, build_manifest(SRC), _SCORES)
 
     assert "tests_fingerprint" not in first
-    assert first is not existing
-    assert second is first
+    assert first_changed
+    assert not second_changed
 
 
 @pytest.mark.unit
 def test_a_stored_tested_at_and_tests_fingerprint_are_both_dropped_together():
-    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES)
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
     existing.update(tested_at="2026-01-01T00:00:00Z", tests_fingerprint="fp-old")
 
-    result = reconcile_manifest(existing, build_manifest(SRC), _SCORES)
+    result = reconcile_manifest(existing, build_manifest(SRC), _SCORES).manifest
 
     assert "tested_at" not in result
     assert "tests_fingerprint" not in result
@@ -109,7 +109,7 @@ def test_finalize_source_of_an_unscored_run_records_no_fingerprint(tmp_path):
     src_path = str(tmp_path / "f.py")
     with open(src_path, "w") as f:
         f.write(SRC)
-    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES)
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
 
     _finalize_source(
         SRC,
@@ -136,7 +136,7 @@ def test_finalize_source_of_a_run_that_scored_nothing_still_records_its_fingerpr
     src_path = str(tmp_path / "f.py")
     with open(src_path, "w") as f:
         f.write(SRC)
-    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES)
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
 
     written = _finalize_source(
         SRC,
@@ -148,7 +148,7 @@ def test_finalize_source_of_a_run_that_scored_nothing_still_records_its_fingerpr
         cwd=str(tmp_path),
     )
 
-    assert written is existing
+    assert written == existing
     assert proven_fingerprint(str(tmp_path), src_path, _embedded_manifest(src_path)) == "fp-new"
 
 
@@ -176,7 +176,7 @@ def test_run_setup_fingerprints_the_tests_the_run_will_measure(tmp_path):
 def test_update_manifest_drops_a_stored_tests_fingerprint_once(tmp_path):
     src_path = str(tmp_path / "f.py")
     (tmp_path / "f.py").write_text(SRC)
-    stored = reconcile_manifest(None, build_manifest(SRC), _SCORES)
+    stored = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
     stored["tests_fingerprint"] = "fp-old"
     write_sidecar_manifest(src_path, stored)
 

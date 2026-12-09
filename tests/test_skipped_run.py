@@ -21,7 +21,7 @@ SURVIVED = {
 
 
 def _manifest(scores: dict) -> dict:
-    return reconcile_manifest(None, build_manifest(SRC), scores)
+    return reconcile_manifest(None, build_manifest(SRC), scores).manifest
 
 
 @pytest.mark.unit

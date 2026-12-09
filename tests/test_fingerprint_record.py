@@ -11,7 +11,7 @@ _SCORED = reconcile_manifest(
     None,
     build_manifest(SRC),
     {"func/f": {"score": {"killed": 1, "survived": 0, "uncovered": 0}, "survivors": [], "accepted": []}},
-)
+).manifest
 
 
 def _record_file(root) -> str:
