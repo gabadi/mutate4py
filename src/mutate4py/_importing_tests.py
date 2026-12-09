@@ -78,12 +78,21 @@ class _ImportGraph:
             if current in seen:
                 continue
             seen.add(current)
-            if current in self._test_files:
-                tests.add(self._relative(current))
-            if current in self._conftests:
-                tests.update(self._under_conftest(current))
-            stack.extend(importer for importer in self._importers.get(current, ()) if self._is_test_owned(importer))
+            tests |= self._named_by(current)
+            stack.extend(self._test_owned_importers(current))
         return tests
+
+    def _named_by(self, module: str) -> set[str]:
+        """The test files a test file or conftest names: itself, or every test file under a conftest."""
+        named: set[str] = set()
+        if module in self._test_files:
+            named.add(self._relative(module))
+        if module in self._conftests:
+            named |= self._under_conftest(module)
+        return named
+
+    def _test_owned_importers(self, module: str) -> set[str]:
+        return {importer for importer in self._importers.get(module, ()) if self._is_test_owned(importer)}
 
     def _is_test_owned(self, module: str) -> bool:
         return module in self._test_files or module in self._conftests
