@@ -363,3 +363,19 @@ def test_the_package_logger_does_not_pass_its_records_to_the_root_logger():
     mutate4py._configure_logging()
 
     assert logging.getLogger("mutate4py").propagate is False
+
+
+@pytest.mark.unit
+def test_live_stream_handler_writes_to_the_stream_current_at_emit(monkeypatch):
+    import io
+
+    import mutate4py
+
+    handler = mutate4py._LiveStreamHandler("stdout")
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    replacement = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", replacement)
+
+    handler.emit(logging.LogRecord("mutate4py.probe", logging.INFO, __file__, 1, "emitted", None, None))
+
+    assert replacement.getvalue() == "emitted\n"

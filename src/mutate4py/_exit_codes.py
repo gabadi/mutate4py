@@ -5,13 +5,13 @@ EXIT_FAILURE = 1
 EXIT_USAGE = 2
 EXIT_SURVIVORS = 3
 
-_SEVERITY_ORDER = (EXIT_USAGE, EXIT_FAILURE, EXIT_SURVIVORS, EXIT_OK)  # most severe first
+_SEVERITY_MOST_FIRST = (EXIT_USAGE, EXIT_FAILURE, EXIT_SURVIVORS, EXIT_OK)
 
 
 def _rank(code: int) -> int:
     """Lower rank is more severe; a code outside the table ranks above EXIT_USAGE."""
-    if code in _SEVERITY_ORDER:
-        return _SEVERITY_ORDER.index(code)
+    if code in _SEVERITY_MOST_FIRST:
+        return _SEVERITY_MOST_FIRST.index(code)
     return -1
 
 

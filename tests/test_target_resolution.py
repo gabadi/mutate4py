@@ -107,6 +107,17 @@ def test_collect_py_files_prune_dirs_skips_the_whole_subtree(tmp_path):
 
 
 @pytest.mark.unit
+def test_collect_py_files_prune_dirs_are_not_listed_as_excluded(tmp_path):
+    d = tmp_path / "pkg"
+    vendor = d / "vendor"
+    vendor.mkdir(parents=True)
+    (d / "a.py").write_text("x = 1\n")
+    (vendor / "b.py").write_text("x = 2\n")
+    result = _collect_py_files(str(d), prune_dirs=[str(vendor)])
+    assert result.excluded == []
+
+
+@pytest.mark.unit
 def test_collect_py_files_prune_dirs_does_not_use_glob_matching(tmp_path):
     """A pruned directory with a glob metacharacter must not affect a sibling that matches it as a pattern."""
     d = tmp_path / "pkg"

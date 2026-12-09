@@ -56,9 +56,9 @@ def test_a_target_the_orchestrator_imported_still_forks_from_the_fork_server(tmp
 
     executor = _serial_executor(tmp_path, target)
     try:
-        assert executor.run(_ARGS, timeout=30.0) == "survived"
+        assert executor.run(_ARGS, timeout=30.0, control=False) == "survived"
         (tmp_path / "calc.py").write_text("def add(a, b):\n    return a - b\n")
-        assert executor.run(_ARGS, timeout=30.0) == "killed"
+        assert executor.run(_ARGS, timeout=30.0, control=False) == "killed"
         assert executor.describe() == ExecutorDescription(mode="forking", fresh_import=2, file_mode="fresh import")
     finally:
         _close(executor)
@@ -69,9 +69,9 @@ def test_a_hanging_mutant_times_out_and_the_fork_server_keeps_serving(tmp_path):
     target = _write_calc_project(tmp_path, body="    while True:\n        pass\n")
     executor = _serial_executor(tmp_path, target)
     try:
-        assert executor.run(_ARGS, timeout=1.0) == "timeout"
+        assert executor.run(_ARGS, timeout=1.0, control=False) == "timeout"
         (tmp_path / "calc.py").write_text("def add(a, b):\n    return a + b\n")
-        assert executor.run(_ARGS, timeout=30.0) == "survived"
+        assert executor.run(_ARGS, timeout=30.0, control=False) == "survived"
     finally:
         _close(executor)
 
@@ -83,9 +83,9 @@ def test_forking_and_subprocess_executors_classify_the_same_mutant_identically(t
     forking = _serial_executor(tmp_path, target)
     plain = _serial_executor(tmp_path, target, no_fork_reason="--no-fork")
     try:
-        assert [forking.run(_ARGS, 30.0), plain.run(_ARGS, 30.0)] == ["survived"] * 2
+        assert [forking.run(_ARGS, 30.0, control=False), plain.run(_ARGS, 30.0, control=False)] == ["survived"] * 2
         (tmp_path / "calc.py").write_text("def add(a, b):\n    return a - b\n")
-        assert [forking.run(_ARGS, 30.0), plain.run(_ARGS, 30.0)] == ["killed"] * 2
+        assert [forking.run(_ARGS, 30.0, control=False), plain.run(_ARGS, 30.0, control=False)] == ["killed"] * 2
     finally:
         _close(forking)
 
@@ -219,7 +219,7 @@ def _classify_each(executor, target, mutants) -> list[str]:
     for clean, mutated in mutants:
         assert clean in _SELF_IMPORTED
         open(target, "w").write(_SELF_IMPORTED.replace(clean, mutated, 1))
-        statuses.append(executor.run(_ARGS, timeout=30.0))
+        statuses.append(executor.run(_ARGS, timeout=30.0, control=False))
     open(target, "w").write(_SELF_IMPORTED)
     return statuses
 
@@ -264,9 +264,9 @@ def test_a_hanging_swapped_mutant_times_out_and_the_fork_server_keeps_serving(tm
     executor = _serial_executor(tmp_path, target)
     try:
         open(target, "w").write(_SELF_IMPORTED.replace("    return a + b\n", "    while True:\n        pass\n"))
-        assert executor.run(_ARGS, timeout=2.0) == "timeout"
+        assert executor.run(_ARGS, timeout=2.0, control=False) == "timeout"
         open(target, "w").write(_SELF_IMPORTED)
-        assert executor.run(_ARGS, timeout=30.0) == "survived"
+        assert executor.run(_ARGS, timeout=30.0, control=False) == "survived"
         assert executor.describe().swap == 2
     finally:
         _close(executor)
@@ -280,9 +280,9 @@ def test_a_hanging_mutant_in_a_fresh_interpreter_times_out_and_the_fork_server_k
     executor = _serial_executor(tmp_path, target)
     try:
         (tmp_path / "calc.py").write_text("def add(a, b):\n    while True:\n        pass\n")
-        assert executor.run(_ARGS, timeout=2.0) == "timeout"
+        assert executor.run(_ARGS, timeout=2.0, control=False) == "timeout"
         (tmp_path / "calc.py").write_text("def add(a, b):\n    return a + b\n")
-        assert executor.run(_ARGS, timeout=30.0) == "survived"
+        assert executor.run(_ARGS, timeout=30.0, control=False) == "survived"
     finally:
         _close(executor)
 
@@ -319,12 +319,12 @@ def test_a_target_that_is_a_fork_server_module_runs_each_mutant_in_a_fresh_inter
     assert _EXIT_STATUS_LINE in clean
     executor = _serial_executor(tmp_path, target)
     try:
-        assert executor.run(_ARGS, timeout=60.0) == "survived"
+        assert executor.run(_ARGS, timeout=60.0, control=False) == "survived"
         mutant = clean.replace(
             _EXIT_STATUS_LINE, "        return 0 * int(pytest_module.main(args, plugins=list(plugins)))\n"
         )
         open(target, "w").write(mutant)
-        assert executor.run(_ARGS, timeout=60.0) == "killed"
+        assert executor.run(_ARGS, timeout=60.0, control=False) == "killed"
         assert executor.describe().render() == "forking (fresh import 0, swap 0, fresh interpreter 2)"
     finally:
         _close(executor)

@@ -1,14 +1,4 @@
-"""Executor selection: the forking executor when requested and
-eligible for this process, the subprocess executor otherwise.
-
-Eligibility is a property of *this interpreter* (its platform, its pytest,
-the plugins its prime session registers), so the choice is made once per
-process attempting it: a Worker server's own process (`_worker_server.py`),
-whether it is one Worker of a parallel run or the fork server the orchestrator
-starts over the project tree, for a serial run and a parallel one. The
-orchestrator itself never primes a forking executor. See tach.toml for why this module may not sit in a layer above
-`execution_backends`.
-"""
+"""Executor selection: the forking executor when requested and eligible for this process, subprocess otherwise."""
 
 import dataclasses
 import logging
@@ -24,9 +14,7 @@ __all__ = ["ForkingOptions", "_prepare_executor", "select_executor"]
 
 @dataclasses.dataclass(frozen=True)
 class ForkingOptions:
-    """What a forking executor primes with: the run's own `-p no:<name>` blocks, and
-    the guarded file's lines the Measurement saw run at import, whose changed
-    bodies swap mode refuses to swap."""
+    """What a forking executor primes with: the run's -p no:<name> blocks and the lines seen run at import."""
 
     prime_args: tuple[str, ...] = ()
     ran_at_import: frozenset[int] = frozenset()
@@ -40,15 +28,7 @@ def select_executor(
     pytest_args: Sequence[str] = (),
     ran_at_import: frozenset[int] = frozenset(),
 ) -> Executor:
-    """Pick the executor for a run the caller supplied none for (a parallel run also
-    primes one in each Worker's own process): a primed fork server
-    when the forking executor is wanted and this platform can fork; a primed
-    subprocess executor otherwise. no_fork_reason is None
-    when the forking executor is wanted; otherwise it is the reason the
-    subprocess executor reports for not forking. The fork server primes with
-    the run's own `-p no:<name>` blocks from pytest_args; ran_at_import are the
-    guarded file's lines the Measurement saw run at import (swap mode refuses them).
-    """
+    """Pick a primed fork server when forking is wanted and possible, else a primed subprocess executor."""
     if no_fork_reason is None and _can_fork():
         return _primed_fork_server(cwd, guarded_path, pytest_args, ran_at_import)
     return _prepare_executor(
@@ -85,14 +65,7 @@ def _prepare_executor(
     no_fork_reason: str = "--no-fork",
     forking: ForkingOptions = ForkingOptions(),
 ) -> Executor:
-    """Return a primed Executor: the forking executor when requested and
-    eligible, the subprocess executor otherwise.
-
-    Never raises: any unavailability or priming failure (wrong platform,
-    pytest not importable in this process, or a fork-unsafe plugin in the
-    prime session) is reported, through the subprocess executor's reason, and
-    treated as "fall back", never as a hard error.
-    """
+    """Return a primed Executor: the forking executor when requested and eligible, subprocess otherwise."""
     reason = no_fork_reason
     if requested:
         from mutate4py._forking_executor import ForkingExecutor, ForkingExecutorUnavailable, is_available

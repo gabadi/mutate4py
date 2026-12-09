@@ -1,16 +1,4 @@
-"""What a forked child of the forking executor decides before pytest starts,
-kept out of the fork plumbing so it can be tested in-process.
-
-`child_mode` turns the guarded file's mode (decided at prime) into how this
-one Mutant runs: "fresh import", "swap" or "fresh interpreter". In swap mode
-the fork server primed a guarded file that prime itself imported (a conftest
-or a plugin did), so every forked child holds the clean module: `swap_in`
-plans the body swap from the clean source (`swap_side`, read at prime) to the
-mutated file on disk (`_code_swap.plan_swap`) and applies it to the live
-functions prime built. Any refusal means a fresh interpreter instead. The
-child reports its mode through a pipe; `read_report` and `reported_mode`
-turn that back into the mode `describe` counts.
-"""
+"""How a forked child runs its Mutant (fresh import, swap or fresh interpreter), and the report it sends back."""
 
 import dataclasses
 import gc
@@ -37,9 +25,7 @@ _REPORTED_MODES = (FileMode.FRESH_IMPORT, FileMode.SWAP, FileMode.FRESH_INTERPRE
 
 @dataclasses.dataclass(frozen=True)
 class SwapSource:
-    """The clean side of every swap: the guarded file's source as prime saw it, the
-    filename its live code was compiled under, and the lines the Measurement saw
-    run under the Empty context (a changed body among them ran at import)."""
+    """The clean side of every swap: the guarded file's source, its live filename and the lines run at import."""
 
     clean_source: str
     filename: str
@@ -47,8 +33,7 @@ class SwapSource:
 
 
 def swap_side(file_mode: str, guarded_path: str, ran_at_import: frozenset[int]) -> tuple[SwapSource, list]:
-    """What every swap child plans from, read at prime: the clean source and the live
-    functions built from it. Nothing for a file not in swap mode."""
+    """What every swap child plans from, read at prime: the clean side and live functions, empty unless in swap mode."""
     if file_mode != FileMode.SWAP:
         return SwapSource("", guarded_path, ran_at_import), []
     with open(guarded_path) as f:
@@ -59,18 +44,14 @@ def swap_side(file_mode: str, guarded_path: str, ran_at_import: frozenset[int]) 
 
 
 def child_mode(file_mode: str, source: SwapSource, guarded_path: str, live: Sequence[FunctionType]) -> FileMode:
-    """How this child runs its Mutant, from the guarded file's mode: a fresh import
-    in-process, a swap (refused into a fresh interpreter by `swap_in`), or, for a
-    harness file, a fresh interpreter."""
+    """How this child runs its Mutant, from the guarded file's mode: fresh import, swap or fresh interpreter."""
     if file_mode == FileMode.SWAP:
         return swap_in(source, guarded_path, live)
     return FileMode.FRESH_IMPORT if file_mode == FileMode.FRESH_IMPORT else FileMode.FRESH_INTERPRETER
 
 
 def swap_in(source: SwapSource, guarded_path: str, live: Sequence[FunctionType]) -> FileMode:
-    """Swap the mutated file's function bodies into `live`: "swap" when the swap
-    applied, "fresh interpreter" when the planner or the live functions refused it
-    (nothing is changed then)."""
+    """Swap the mutated file's function bodies into `live`, or refuse into a fresh interpreter, changing nothing."""
     with open(guarded_path) as f:
         mutated = f.read()
     try:
@@ -99,8 +80,7 @@ def live_functions_of(guarded_path: str) -> list[FunctionType]:
 
 
 def read_report(read_fd: int) -> bytes:
-    """What the child wrote before it ended, closing `read_fd`; never blocks on a
-    writer the child left behind (a grandchild that inherited it)."""
+    """Read what the child wrote to its report pipe, closing `read_fd` without blocking on a leftover writer."""
     os.set_blocking(read_fd, False)
     try:
         return os.read(read_fd, 64)
@@ -117,8 +97,6 @@ def report_mode(write_fd: int, mode: str) -> None:
 
 
 def reported_mode(report: bytes) -> FileMode:
-    """How a child ran its Mutant, from what it wrote to its report pipe. Anything
-    else (an empty report included: the child ended before it reported) counts as
-    a fresh interpreter, so an in-process run is never claimed unseen."""
+    """How a child ran its Mutant, from its report; anything else counts as a fresh interpreter."""
     mode = report.decode(errors="replace")
     return FileMode(mode) if mode in _REPORTED_MODES else FileMode.FRESH_INTERPRETER

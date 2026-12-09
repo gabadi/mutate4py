@@ -14,12 +14,6 @@ from mutate4py._target_resolution import TargetResolutionError
 
 DEFAULT_WARNING_THRESHOLD = 50
 
-# Hardcoded rather than __name__: `python -m mutate4py` runs this file with
-# __name__ == "__main__" (a top-level logger with no parent), while the
-# installed console-script entry point imports it normally as
-# "mutate4py.__main__". Hardcoding keeps this logger a child of the
-# "mutate4py" logger that the package's __init__.py configures on import
-# (which always runs first, under either entry point).
 _logger = logging.getLogger("mutate4py.__main__")
 
 
@@ -84,8 +78,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Skip files whose path matches PATTERN "
         "('*' matches one path segment, '**' matches zero or more; repeatable)",
     )
-    # Removed in 0.3.0: parsed so that _check_removed_flags can refuse them
-    # with a message naming the flag, and hidden from --help.
     parser.add_argument("--cov-cmd", dest="cov_cmd", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--lcov", dest="lcov", default=None, help=argparse.SUPPRESS)
     parser.add_argument(
@@ -154,15 +146,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "it isn't safe or applicable, so this is only needed to force the "
         "old behavior, e.g. for debugging)",
     )
-    # `file` (singular) is not a flag: it's the resolved single-root scratch
-    # field the legacy single-target dispatch functions read. Declaring it
-    # here (rather than leaving `_dispatch` inject it unannounced) gives it
-    # a static home; `_dispatch` is the one place that populates it, from
-    # `files` (plural, the actual positional) via `_expand_roots`.
-    # `prune_dirs` is likewise not a flag: workspace autodiscovery populates
-    # it with real [tool.uv.workspace].exclude directories for _collect_py_files
-    # to skip by path identity; every other run leaves it empty.
-    parser.set_defaults(file=None, prune_dirs=())
     return parser
 
 

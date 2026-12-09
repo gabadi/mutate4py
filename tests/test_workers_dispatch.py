@@ -43,7 +43,7 @@ def test_run_parallel_short_result_raises(tmp_path, monkeypatch):
                 timeout_policy=_FIVE_SECOND_POLICY,
                 max_workers=2,
                 on_result=noop_on_result,
-                executor=FakeExecutor("survived"),
+                injected_executor=FakeExecutor("survived"),
             )
         )
 
@@ -74,7 +74,7 @@ def test_run_parallel_refuses_a_target_outside_the_working_directory_before_prov
                 timeout_policy=_FIVE_SECOND_POLICY,
                 max_workers=2,
                 on_result=noop_on_result,
-                executor=FakeExecutor("killed"),
+                injected_executor=FakeExecutor("killed"),
             )
         )
 
@@ -103,7 +103,7 @@ def test_run_parallel_refuses_a_target_in_a_sibling_directory_sharing_the_workin
                 timeout_policy=_FIVE_SECOND_POLICY,
                 max_workers=2,
                 on_result=noop_on_result,
-                executor=FakeExecutor("killed"),
+                injected_executor=FakeExecutor("killed"),
             )
         )
 
@@ -129,11 +129,41 @@ def test_run_parallel_in_a_fresh_project_leaves_the_self_ignoring_state_folder(t
             timeout_policy=_FIVE_SECOND_POLICY,
             max_workers=2,
             on_result=noop_on_result,
-            executor=FakeExecutor("killed"),
+            injected_executor=FakeExecutor("killed"),
         )
     )
 
     assert (tmp_path / ".mutate4py" / ".gitignore").read_text().strip() == "*"
+
+
+@pytest.mark.unit
+def test_run_parallel_dispatches_each_mutant_as_a_counted_run_and_closes_the_executor(tmp_path, monkeypatch):
+    import mutate4py._workers as workers_mod
+
+    monkeypatch.setattr(workers_mod, "_provision_worker", lambda root, required: None)
+    monkeypatch.setattr(workers_mod, "_link_import_root", lambda worker_root, package_dir: worker_root + "-import")
+
+    src = "def f(a, b):\n    return a > b\n"
+    src_file = tmp_path / "calc.py"
+    src_file.write_text(src)
+    executor = FakeExecutor("killed")
+
+    run_parallel(
+        ParallelRunRequest(
+            selected_sites=discover_sites(src),
+            clean_source=src,
+            source_path=str(src_file),
+            cwd=str(tmp_path),
+            pytest_args=[],
+            timeout_policy=_FIVE_SECOND_POLICY,
+            max_workers=1,
+            on_result=noop_on_result,
+            injected_executor=executor,
+        )
+    )
+
+    assert executor.controls == [False]
+    assert executor.closed
 
 
 @pytest.mark.unit
@@ -164,7 +194,7 @@ def test_run_parallel_composes_narrowed_dispatch_with_workers(tmp_path, monkeypa
             on_result=noop_on_result,
             selection_source=_FakeSelectionSource("narrowed", ("tests/test_calc.py::test_f",), rootdir=str(tmp_path)),
             abs_source_path=str(src_file),
-            executor=executor,
+            injected_executor=executor,
         )
     )
     assert result.counts == {"killed": 2, "timeout": 0, "survived": 0}
@@ -202,7 +232,7 @@ def test_run_parallel_dispatches_node_ids_rebased_from_the_rootdir_to_the_run_di
                 "narrowed", ("member/tests/test_calc.py::test_f",), rootdir=str(tmp_path)
             ),
             abs_source_path=str(src_file),
-            executor=executor,
+            injected_executor=executor,
         )
     )
 
@@ -234,7 +264,7 @@ def test_run_parallel_composes_static_dispatch_with_workers(tmp_path, monkeypatc
             on_result=noop_on_result,
             selection_source=_FakeSelectionSource("static", rootdir=str(tmp_path)),
             abs_source_path=str(src_file),
-            executor=executor,
+            injected_executor=executor,
         )
     )
     assert result.selection_counts.counts == {"narrowed": 0, "static": 2, "full": 2}
@@ -270,7 +300,7 @@ def test_run_parallel_unrecognized_outcome_aborts_before_any_worker_is_provision
                 on_result=noop_on_result,
                 selection_source=_FakeSelectionSource("bogus", rootdir=str(tmp_path)),
                 abs_source_path=str(src_file),
-                executor=executor,
+                injected_executor=executor,
             )
         )
     assert provisioned == []
@@ -310,7 +340,7 @@ def test_run_parallel_node_id_file_missing_aborts_before_any_worker_is_provision
                     "narrowed", ("member/tests/test_calc.py::test_f",), rootdir=str(tmp_path)
                 ),
                 abs_source_path=str(src_file),
-                executor=executor,
+                injected_executor=executor,
             )
         )
     assert provisioned == []
@@ -342,7 +372,7 @@ def test_run_parallel_primes_worker_executor_once_for_multiple_sites(tmp_path, m
             timeout_policy=_FIVE_SECOND_POLICY,
             max_workers=1,
             on_result=noop_on_result,
-            executor=executor,
+            injected_executor=executor,
         )
     )
     assert result.counts == {"killed": 0, "timeout": 0, "survived": 3}
@@ -380,7 +410,7 @@ def test_run_parallel_shared_injected_executor_primed_per_worker_thread(tmp_path
             timeout_policy=_FIVE_SECOND_POLICY,
             max_workers=2,
             on_result=noop_on_result,
-            executor=executor,
+            injected_executor=executor,
         )
     )
     assert result.counts == {"killed": 0, "timeout": 0, "survived": 4}
@@ -409,7 +439,7 @@ def test_run_parallel_reports_the_executor_description_its_workers_gave(tmp_path
             timeout_policy=_FIVE_SECOND_POLICY,
             max_workers=2,
             on_result=noop_on_result,
-            executor=FakeExecutor("survived"),
+            injected_executor=FakeExecutor("survived"),
         )
     )
     assert result.executor_description.render() == "subprocess (--no-fork)"
@@ -436,7 +466,7 @@ def test_run_parallel_times_each_mutant_into_the_bucket_its_status_names(tmp_pat
             timeout_policy=_FIVE_SECOND_POLICY,
             max_workers=1,
             on_result=noop_on_result,
-            executor=FakeExecutor("timeout"),
+            injected_executor=FakeExecutor("timeout"),
         )
     )
     assert (result.timing.timeouts_count, result.timing.mutants_count) == (2, 0)
@@ -472,7 +502,7 @@ def _parallel_run_over_two_functions(tmp_path, monkeypatch, executor, confirmati
             timeout_policy=_FIVE_SECOND_POLICY,
             max_workers=2,
             on_result=noop_on_result,
-            executor=executor,
+            injected_executor=executor,
             confirmation=confirmation,
         )
     )

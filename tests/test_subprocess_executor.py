@@ -38,6 +38,11 @@ def test_describe_renders_the_subprocess_executor_with_its_reason(tmp_path):
 
 
 @pytest.mark.unit
+def test_closing_a_subprocess_executor_has_nothing_to_release():
+    assert SubprocessExecutor(cwd="/tmp", guarded_path="/tmp/under_test.py").close() is None
+
+
+@pytest.mark.unit
 def test_a_subprocess_executor_is_its_own_fresh_interpreter():
     executor = SubprocessExecutor(cwd="/tmp", guarded_path="/tmp/under_test.py")
     assert executor.fresh_interpreter() is executor
@@ -47,7 +52,7 @@ def test_a_subprocess_executor_is_its_own_fresh_interpreter():
 def test_run_survives_when_tests_pass(tmp_path):
     cwd = _write_project(tmp_path, target_body="def add(a, b):\n    return a + b\n", test_body=_ADD_TEST_BODY)
     executor = _executor(cwd)
-    assert executor.run(["-q", "tests"], timeout=30.0) == "survived"
+    assert executor.run(["-q", "tests"], timeout=30.0, control=False) == "survived"
 
 
 @pytest.mark.system
@@ -62,7 +67,7 @@ def test_a_control_run_is_run_like_any_other_dispatch(tmp_path):
 def test_run_killed_when_tests_fail(tmp_path):
     cwd = _write_project(tmp_path, target_body="def add(a, b):\n    return a - b\n", test_body=_ADD_TEST_BODY)
     executor = _executor(cwd)
-    assert executor.run(["-q", "tests"], timeout=30.0) == "killed"
+    assert executor.run(["-q", "tests"], timeout=30.0, control=False) == "killed"
 
 
 @pytest.mark.system
@@ -70,7 +75,7 @@ def test_run_reports_no_tests_collected_when_filter_deselects_everything(tmp_pat
     """A -k filter matching no test (pytest exit 5) must not be scored killed."""
     cwd = _write_project(tmp_path, target_body="def add(a, b):\n    return a + b\n", test_body=_ADD_TEST_BODY)
     executor = _executor(cwd)
-    assert executor.run(["-q", "tests", "-k", "no_such_test_name"], timeout=30.0) == "no-tests-collected"
+    assert executor.run(["-q", "tests", "-k", "no_such_test_name"], timeout=30.0, control=False) == "no-tests-collected"
 
 
 @pytest.mark.system
@@ -78,7 +83,7 @@ def test_run_reports_usage_error_for_a_stale_node_id(tmp_path):
     """A stale or renamed node ID (pytest exit 4) must not be scored killed either."""
     cwd = _write_project(tmp_path, target_body="def add(a, b):\n    return a + b\n", test_body=_ADD_TEST_BODY)
     executor = _executor(cwd)
-    status = executor.run(["-q", "tests/test_under_test.py::test_does_not_exist"], timeout=30.0)
+    status = executor.run(["-q", "tests/test_under_test.py::test_does_not_exist"], timeout=30.0, control=False)
     assert status == "usage-error"
 
 
@@ -90,7 +95,7 @@ def test_run_reports_timeout(tmp_path):
         test_body="import time\ndef test_slow():\n    time.sleep(5)\n",
     )
     executor = _executor(cwd)
-    assert executor.run(["-q", "tests"], timeout=0.5) == "timeout"
+    assert executor.run(["-q", "tests"], timeout=0.5, control=False) == "timeout"
 
 
 @pytest.mark.unit
@@ -108,7 +113,7 @@ def test_run_invokes_sys_executable_module_pytest(tmp_path, monkeypatch):
     monkeypatch.setenv("MUTATE4PY_ENV_PROBE", "kept")
     monkeypatch.setattr("mutate4py._subprocess_executor.run_argv", fake_run_argv)
     executor = _executor(str(tmp_path))
-    status = executor.run(["-x", "-k", "foo"], timeout=12.0)
+    status = executor.run(["-x", "-k", "foo"], timeout=12.0, control=False)
 
     assert status == "survived"
     assert captured_argv["argv"] == [sys.executable, "-m", "pytest", "-x", "-k", "foo"]
@@ -128,7 +133,7 @@ def test_run_does_not_leak_child_output(tmp_path, capsys):
         ),
     )
     executor = _executor(cwd)
-    executor.run(["-q", "tests"], timeout=30.0)
+    executor.run(["-q", "tests"], timeout=30.0, control=False)
     captured = capsys.readouterr()
     assert "SHOULD_NOT_APPEAR" not in captured.out
     assert "SHOULD_NOT_APPEAR" not in captured.err
@@ -140,7 +145,7 @@ def test_run_writes_no_bytecode(tmp_path, monkeypatch):
     monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
     cwd = _write_project(tmp_path, target_body="def add(a, b):\n    return a + b\n", test_body=_ADD_TEST_BODY)
     executor = _executor(cwd)
-    assert executor.run(["-q", "tests"], timeout=30.0) == "survived"
+    assert executor.run(["-q", "tests"], timeout=30.0, control=False) == "survived"
     assert not list(Path(cwd).rglob("*.pyc"))
 
 
@@ -158,4 +163,4 @@ def test_run_does_not_load_a_stale_pyc_for_a_same_size_same_mtime_mutant(tmp_pat
     target.write_text("def add(a, b):\n    return a - b\n")
     os.utime(target, ns=(original.st_atime_ns, original.st_mtime_ns))
     executor = SubprocessExecutor(cwd=str(tmp_path), guarded_path=str(target))
-    assert executor.run(["-q", "tests"], timeout=30.0) == "killed"
+    assert executor.run(["-q", "tests"], timeout=30.0, control=False) == "killed"

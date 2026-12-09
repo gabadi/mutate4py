@@ -1,13 +1,4 @@
-"""Pure planner for swapping mutated code into already-running functions.
-
-`plan_swap` compiles the clean and the mutated source of one guarded file and
-decides whether the difference is confined to function bodies that can be
-swapped into live function objects. `SwapPlan.apply` performs the swap. Any
-other difference is refused with a `Refusal` naming the rule, so the caller can
-fall back to a fresh interpreter.
-
-Pure: no I/O and no other mutate4py module (see tach.toml's header).
-"""
+"""Pure planner that decides whether mutated code can be swapped into live functions, and the swap itself."""
 
 from __future__ import annotations
 
@@ -33,23 +24,13 @@ class Refusal:
 
 @dataclass(frozen=True)
 class SwapPlan:
-    """Mutated code objects to install over the clean ones they replace.
-
-    `pairs` are the outermost changed functions, each of which must be live.
-    `nested` are the changed functions inside them: a closure made before the
-    swap (a decorator's wrapper built at import) is swapped too when live;
-    one made later picks up the mutated code from its swapped parent.
-    """
+    """Mutated code objects to install over the clean ones they replace, outermost changed functions first."""
 
     pairs: tuple[tuple[CodeType, CodeType], ...]
     nested: tuple[tuple[CodeType, CodeType], ...] = ()
 
     def apply(self, live: Iterable[object]) -> int | Refusal:
-        """Point every live function built from a clean code object at its mutant.
-
-        All-or-nothing: each of `pairs` must match at least one live function
-        before any `__code__` is assigned. Returns the number of functions swapped.
-        """
+        """Point every live function built from a clean code object at its mutant; all-or-nothing, returns the count."""
         functions = _live_functions(live)
         targets = _targets(self.pairs, functions)
         if isinstance(targets, Refusal):
@@ -88,8 +69,7 @@ def _swappable_tops(before: _Index, changed: list[_NodeKey]) -> list[_NodeKey]:
 
 
 def _changed_nested(before: _Index, changed: list[_NodeKey], tops: list[_NodeKey]) -> list[_NodeKey]:
-    """Every function-like node below a swapped top whose code differs: each changed
-    function-like node and its function-like ancestors, tops left out."""
+    """Each changed function-like node below a swapped top, with its function-like ancestors, tops left out."""
     nested: dict[_NodeKey, None] = {}
     for key in changed:
         node: _NodeKey | None = key
@@ -108,8 +88,6 @@ def _refusal(
     ran_at_import: frozenset[int],
 ) -> Refusal | None:
     """The first rule the change breaks, or None when the change can be swapped."""
-    # A class body can change only because a method's closure changed, so the
-    # freevar check runs first and names the root cause.
     if _freevars_changed(before, after, swapped):
         return Refusal("freevars")
     if _import_time_changed(before, changed):
@@ -136,15 +114,12 @@ def _function_like(code: CodeType) -> bool:
 
 
 def _runs_at_import(code: CodeType) -> bool:
-    """Module and class bodies run once, at import. Since Python 3.14, annotations
-    are evaluated by a function-like `__annotate__` built at import, so that counts too."""
+    """Module and class bodies, and the 3.14+ __annotate__ function, run once at import."""
     return not _function_like(code) or code.co_name == "__annotate__"
 
 
 def _outermost_function(key: _NodeKey, index: _Index) -> _NodeKey:
-    """The node a live function must be swapped as: the outermost function-like
-    node at or above `key`. A closure has no live object of its own, so its
-    enclosing function is replaced instead."""
+    """Outermost function-like node at or above key; a closure is swapped through its enclosing function."""
     top = key
     parent = index[key][1]
     while parent is not None:
@@ -158,11 +133,7 @@ _PROLOGUE_OPS = frozenset({"RESUME", "MAKE_CELL", "COPY_FREE_VARS"})
 
 
 def _body_lines(code: CodeType) -> frozenset[int]:
-    """Lines holding the function's own statements.
-
-    The prologue sits on the def line, so it is left out. A one-line body shares
-    that line and keeps it, because its statement is real body code.
-    """
+    """Lines holding the function's own statements, leaving out the def-line prologue."""
     body = [instruction for instruction in dis.get_instructions(code) if instruction.opname not in _PROLOGUE_OPS]
     lines = {instruction.positions.lineno for instruction in body}
     return frozenset(line for line in lines if line is not None)

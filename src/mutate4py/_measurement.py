@@ -1,11 +1,4 @@
-"""The Measurement: one pytest session under coverage.py's ctrace core, with
-one context per test.
-
-`measure(MeasureRequest) -> Measurement` is the whole interface. Behind it:
-the session subprocess, the bootstrap that starts coverage before pytest is
-imported, the forced core and its read-back, pytest-cov neutralising, and the
-Test map index. Design: issue #89, section 2.
-"""
+"""The Measurement: one pytest session under coverage.py's ctrace core, with one context per test."""
 
 import contextlib
 import json
@@ -41,11 +34,6 @@ __all__ = [
     "raise_for_session",
 ]
 
-# Run with `python -c`, not `-m`: coverage starts before pytest, any conftest
-# or plugin, and the `mutate4py` package itself are imported, so a run that
-# targets `mutate4py/__init__.py` still sees its import-time lines.
-# `config_file=False` keeps the user's coverage config (a `core = sysmon`, a
-# dynamic-context setting, an omit) out of the session.
 _BOOTSTRAP = """
 import json, sys
 config = json.load(open(sys.argv[1]))
@@ -70,8 +58,6 @@ finally:
 sys.exit(int(status))
 """
 _NO_TESTS_EXIT = 5
-# Inherited settings that would start a second collector in the session, or
-# point coverage at the user's config.
 _DROPPED_ENV = ("COVERAGE_PROCESS_START", "COVERAGE_RCFILE")
 _DROPPED_ENV_PREFIX = "COV_CORE_"
 
@@ -95,7 +81,6 @@ class MeasureRequest:
     scratch_dir: str
 
     def __post_init__(self) -> None:
-        # coverage.py measures every file when `include` is empty.
         if not self.target_files:
             raise ValueError("the Measurement needs at least one target file")
 
@@ -129,12 +114,11 @@ def _canonical(path: str) -> str:
 
 @dataclass(frozen=True)
 class Measurement:
-    """One passing Measurement session: the Baseline, the Coverage gate's input
-    and the Test map, read from the same data so they never disagree."""
+    """One passing Measurement session: its Baseline, Coverage gate input and Test map, all from one data read."""
 
-    _contexts: MappingProxyType  # canonical path -> line -> frozenset[context]
-    _durations: MappingProxyType  # node id -> seconds
-    _largest_setup: MappingProxyType  # test file -> seconds
+    _contexts: MappingProxyType[str, MappingProxyType[int, frozenset[str]]]
+    _durations: MappingProxyType[str, float]
+    _largest_setup: MappingProxyType[str, float]
     _importing: MappingProxyType[str, frozenset[str] | AllTests]
     _record: MeasureRecord
     wall: float
@@ -196,8 +180,7 @@ class Measurement:
         return frozenset(line for line, contexts in self._line_contexts(path).items() if _EMPTY_CONTEXT in contexts)
 
     def digest_inputs(self) -> DigestInputs:
-        """The tests digest's inputs: each measured line's reaching test files, and the session's files.
-        The Empty context is not a test, so an import-time line reaches no test file."""
+        """The tests digest's inputs: each measured line's reaching test files, and the session's files."""
         reach = {
             path: {
                 line: frozenset(file_of_test(name) for name in names - {_EMPTY_CONTEXT})
@@ -209,9 +192,7 @@ class Measurement:
 
 
 def _largest_setup_by_file(record: MeasureRecord) -> dict[str, float]:
-    """Per test file, the largest fixture setup its tests can pay: any setup
-    charged to the file, and any session- or package-scoped one its tests
-    request, wherever pytest first set it up."""
+    """Per test file, the largest fixture setup its tests can pay: their own, or a shared-scope one they request."""
     requested_by_file: dict[str, set[str]] = {}
     for node_id, names in record.requested.items():
         requested_by_file.setdefault(file_of_test(node_id), set()).update(names)
@@ -230,9 +211,7 @@ def _payable(setup: FixtureSetup, test_file: str, requested: set[str]) -> bool:
 
 
 def measurement_from(data: CoverageData, record: MeasureRecord, wall: float) -> Measurement:
-    """Index one session's coverage data and record into a Measurement.
-
-    Raises CoverageCoreRefused when the session ran under sysmon."""
+    """Index one session's coverage data and record into a Measurement, refusing a sysmon session."""
     if record.core == "sysmon":
         raise CoverageCoreRefused(record.core, _SYSMON_HINT)
     contexts = {
@@ -308,11 +287,7 @@ def _run_session(request: MeasureRequest, files: dict[str, str]) -> tuple[subpro
 
 
 def measure(request: MeasureRequest) -> Measurement:
-    """Run the Measurement session once and index what it recorded.
-
-    Raises MeasurementFailed when the suite fails or collects nothing, and
-    CoverageCoreRefused when coverage.py ran under sysmon. The session's files
-    live in `scratch_dir` and are removed before this returns."""
+    """Run the Measurement session once and index what it recorded, removing its scratch files before returning."""
     files = {
         name: os.path.join(request.scratch_dir, f"measurement.{name}")
         for name in ("config_file", "data_file", "record_file")

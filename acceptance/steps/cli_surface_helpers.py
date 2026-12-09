@@ -217,7 +217,7 @@ def write_baseline_sentinel(root: str) -> str:
 
 def assert_exit_status(returncode: int, expected: int, output: str = "") -> None:
     message = f"Expected exit status {expected}, got {returncode}"
-    assert returncode == expected, (f"{message}\n{output}" if output else message)
+    assert returncode == expected, f"{message}\n{output}" if output else message
 
 
 def mark_site_lines(source: str, comment: str) -> str:
@@ -261,11 +261,11 @@ def rejected_args(description: str, src: str) -> list[str]:
         "--mutation-warning 0": [src, "--scan", "--mutation-warning", "0"],
         "--max-workers -1": [src, "--scan", "--max-workers", "-1"],
         "--timeout-factor 1.5": [src, "--scan", "--timeout-factor", "1.5"],
-        "--lines 7": [src, "--pytest-args", "", "--lines", "7"],
+        "--lines 7": [src, "--lines", "7"],
         "--scan --max-workers 4": [src, "--scan", "--max-workers", "4"],
-        "--mutate-all": [src, "--pytest-args", "", "--mutate-all"],
+        "--mutate-all": [src, "--mutate-all"],
         "--update-manifest --lines 7": [src, "--update-manifest", "--lines", "7"],
-        "--since-last-run": [src, "--pytest-args", "", "--since-last-run"],
+        "--since-last-run": [src, "--since-last-run"],
         "--bogus-flag": [src, "--bogus-flag"],
         "(a path that does not exist)": ["/nonexistent/no_such_file_qa.py", "--scan"],
         "(no source file argument)": ["--scan"],

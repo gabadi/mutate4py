@@ -552,6 +552,22 @@ def test_apply_mutant_compare_mutates_its_single_operator_once():
     assert orig.count(">") >= 1
 
 
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("src", "mutated"),
+    [
+        ("x = (a  # > tie\n     > b)\n", "x = (a  # > tie\n     >= b)\n"),
+        ("x = (a  # + tie\n     + b)\n", "x = (a  # + tie\n     - b)\n"),
+        ("x = (a  # and tie\n     and b)\n", "x = (a  # and tie\n     or b)\n"),
+        ("x = (a  # is tie\n     is b)\n", "x = (a  # is tie\n     is not b)\n"),
+    ],
+    ids=["compare", "binop", "boolop", "identity"],
+)
+def test_an_operator_token_in_a_comment_between_the_operands_is_left_alone(src, mutated):
+    (site,) = discover_sites(src)
+    assert apply_mutant(src, site) == mutated
+
+
 from mutate4py._discovery import _mutate_constant  # noqa: E402  # type: ignore[attr-defined]
 
 

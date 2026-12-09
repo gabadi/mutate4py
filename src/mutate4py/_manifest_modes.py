@@ -65,8 +65,6 @@ def check_manifest(*, path: str, source: str, manifest_file: bool = False) -> in
     if not manifest_exists:
         _logger.info(f"Manifest missing: {path}")
         return 1
-    # A recorded survivor fails before the fast path: a matching source_sha256
-    # must not hide a function the last scored run left surviving.
     if _report_survivors(path, existing):
         return 1
     suffix = " (unscored)" if is_unscored(existing) else ""
@@ -80,12 +78,7 @@ def check_manifest(*, path: str, source: str, manifest_file: bool = False) -> in
 
 
 def _fast_path_current(existing: dict, clean: str) -> bool:
-    """True when the stored source_sha256 matches and no accepted survivor needs the marker check.
-
-    A matching source_sha256 cannot vouch for an accepted survivor: update_manifest
-    rewrites the sha while keeping the reason, even when the marker is gone. Only
-    manifests with accepted survivors, or a source with a class line, leave the fast path, so the rest stay parse-free.
-    """
+    """True when the stored source_sha256 matches and no accepted survivor or class line needs the parse."""
     return _source_unchanged(existing, clean) and not has_accepted_survivors(existing) and not _CLASS_LINE.search(clean)
 
 

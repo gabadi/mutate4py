@@ -1,9 +1,4 @@
-"""Mutant execution engine for the run loop: builds each mutant's test
-command, runs it (serial loop, forking executor, or parallel workers), and tallies
-counts/survivors. Nothing here writes the manifest or logs a final report —
-callers own both; the one log call left is per-mutant progress feedback,
-using line formatters `_report` already owns.
-"""
+"""Mutant execution engine: runs each selected site's test command serially or in parallel, then confirms survivors."""
 
 import dataclasses
 import logging
@@ -13,7 +8,7 @@ from typing import TYPE_CHECKING
 from mutate4py._discovery import Site, apply_mutant
 from mutate4py._executor import Executor, ExecutorDescription, FileMode, MutantTiming
 from mutate4py._report import SelectionTally, _on_parallel_result, _serial_progress_line
-from mutate4py._subprocess_executor import SubprocessExecutor
+from mutate4py._selection_outcome import SelectionSource
 from mutate4py._test_dispatch import (
     ControlRuns,
     ControlTarget,
@@ -47,14 +42,11 @@ class MutantExecCtx:
     use_parallel: bool = False
     worker_executor: Executor | None = None
     abs_source_path: str = ""
-    selection_source: object = None  # the Measurement; None selects nothing
+    selection_source: SelectionSource | None = None
     forking_requested: bool = True
     positionals: tuple[str, ...] = ()
-    # The guarded file's lines the Measurement saw run at import, which swap mode refuses to swap.
     ran_at_import: frozenset[int] = frozenset()
-    # The full test set's argv (plugin kill switches included); equivalent markers, whose lines are
-    # never confirmed; and the timing, filled in as the Mutants and confirmations execute.
-    confirm_args: list[str] = dataclasses.field(default_factory=list)
+    full_test_args: list[str] = dataclasses.field(default_factory=list)
     markers: dict[int, str] = dataclasses.field(default_factory=dict)
     timing: MutantTiming = dataclasses.field(default_factory=MutantTiming)
 
@@ -64,17 +56,7 @@ def _run_mutation_loop(
     clean_source: str,
     ctx: MutantExecCtx,
 ) -> tuple[dict, list[Site], SelectionTally | None]:
-    """Run each selected site through ctx.executor; the third return is the
-    narrowed/static tally, or None when no selection source is in play.
-    Raises NoTestsCollectedError if a mutant's test run exercised no test at all.
-
-    ctx.executor is always primed by the time this loop starts (whichever
-    implementation _prepare_executor chose), so this loop never branches on
-    which one it has — it only ever calls executor.run(args, timeout).
-
-    A Mutant whose pytest exits 4 or 5 gets a Control run on the original code
-    (`ControlRuns`): killed if tests run there, an abort if they do not.
-    """
+    """Run each selected site through ctx.executor; return counts, survivors, and the tally or None."""
     total_selected = len(selected_sites)
     counts: dict[str, int] = {"killed": 0, "timeout": 0, "survived": 0}
     survivors: list[Site] = []
@@ -94,11 +76,8 @@ def _run_mutation_loop(
         with open(ctx.path, "w") as f:
             f.write(mutated)
         started = time.monotonic()
-        status = ctx.executor.run(plan.args, plan.timeout)
+        status = ctx.executor.run(plan.args, plan.timeout, control=False)
         elapsed = time.monotonic() - started
-        # Raises before tallying: a Mutant pytest never exercised must never
-        # reach the tally as `killed` (issue #55). The splice already
-        # happened, but the caller's finally block restores the source.
         status = controls.settle(status, plan, site, target)
         counts[status] += 1
         ctx.timing.record(status, elapsed)
@@ -114,13 +93,7 @@ def _run_parallel_workers(
     clean_source: str,
     ctx: MutantExecCtx,
 ) -> "tuple[ParallelRunResult | None, str | None]":
-    """Dispatch the parallel engine; return (result, error_msg), one of them None.
-
-    A NoTestsCollectedError raised inside a Worker's
-    dispatch propagates uncaught, same as the serial loop — only
-    WorkerFailureError/ParallelRunError (real dispatch-mechanics failures)
-    are translated into an error message here.
-    """
+    """Dispatch the parallel engine; return (result, error_msg), one of them None."""
     from mutate4py._workers import ParallelRunError, ParallelRunRequest, WorkerFailureError, run_parallel
 
     try:
@@ -137,7 +110,7 @@ def _run_parallel_workers(
                 selection_source=ctx.selection_source,
                 abs_source_path=ctx.abs_source_path,
                 forking_requested=ctx.forking_requested,
-                executor=ctx.worker_executor,
+                injected_executor=ctx.worker_executor,
                 positionals=ctx.positionals,
                 ran_at_import=ctx.ran_at_import,
                 confirmation=_confirmation_in_clones(ctx),
@@ -152,12 +125,7 @@ def _run_parallel_workers(
 
 @dataclasses.dataclass
 class ExecutionOutcome:
-    """Result of running mutations: counts/survivors on success, or an error message.
-
-    error_msg is set (and counts/survivors/selection_counts left at their
-    defaults) when the parallel engine failed before producing a tally — the
-    caller checks it before using the other fields.
-    """
+    """Counts and survivors of a run, or an error_msg when the parallel engine failed before a tally."""
 
     counts: dict[str, int] | None = None
     survivors: list[Site] | None = None
@@ -176,7 +144,7 @@ def _confirm_survivors(
     executor: Executor,
 ) -> tuple[list[Site], int, int]:
     """Re-run each Survivor with the full test set; return (still surviving, runs, kills)."""
-    confirmation = SurvivorConfirmation(confirm_plan(ctx.confirm_args, ctx.timeout_policy), ctx.markers)
+    confirmation = SurvivorConfirmation(confirm_plan(ctx.full_test_args, ctx.timeout_policy), ctx.markers)
     target = ControlTarget(ctx.path, clean_source, executor, ctx.abs_source_path)
     result = confirm_survivors(survivors, target, confirmation, ctx.timing)
     return result.still, result.runs, result.kills
@@ -189,13 +157,13 @@ def _on_fork_server(executor: Executor) -> bool:
 def _confirmation_executor(ctx: MutantExecCtx) -> Executor:
     if _on_fork_server(ctx.executor):
         return ctx.executor
-    return SubprocessExecutor(ctx.cwd, ctx.abs_source_path)
+    return ctx.executor.fresh_interpreter()
 
 
 def _confirmation_in_clones(ctx: MutantExecCtx) -> SurvivorConfirmation | None:
     if _on_fork_server(ctx.executor):
         return None
-    return SurvivorConfirmation(confirm_plan(ctx.confirm_args, ctx.timeout_policy), ctx.markers)
+    return SurvivorConfirmation(confirm_plan(ctx.full_test_args, ctx.timeout_policy), ctx.markers)
 
 
 def _execute_mutations(
@@ -204,17 +172,7 @@ def _execute_mutations(
     clean_source: str,
     ctx: MutantExecCtx,
 ) -> ExecutionOutcome:
-    """Run serial or parallel mutations, then confirm their Survivors; return counts/survivors.
-
-    A fresh-imported guarded file's Survivors are confirmed on the orchestrator's
-    fork server, for a serial and a parallel run alike. Any other file's are
-    confirmed in a fresh interpreter: a serial run through the subprocess
-    executor, a parallel run by each Worker in its own clone. The caller owns
-    the final report and error output. A
-    NoTestsCollectedError from the serial loop propagates to the caller,
-    which must still finalize the source exactly as a completed run would
-    leave it.
-    """
+    """Run serial or parallel mutations, then confirm their Survivors; return counts and survivors."""
     confirmed = None
     if ctx.use_parallel:
         parallel, error_msg = _run_parallel_workers(selected_sites, clean_source, ctx)

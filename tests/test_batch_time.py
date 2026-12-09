@@ -35,6 +35,9 @@ class _StatusExecutor:
     def describe(self) -> ExecutorDescription:
         return ExecutorDescription(mode="subprocess", reason="--no-fork")
 
+    def fresh_interpreter(self):
+        return self
+
 
 def _two_file_project(tmp_path) -> list[str]:
     files = []

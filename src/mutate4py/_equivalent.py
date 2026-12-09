@@ -12,10 +12,7 @@ class EquivalentMarkerError(ValueError):
 
 
 def marker_lines(source: str) -> dict[int, str]:
-    """Map line -> reason for every marker comment in source. Never raises: an empty reason maps to "".
-
-    Only COMMENT tokens are scanned, so `#` inside a string never counts.
-    """
+    """Map line to reason for every marker comment in source; an empty reason maps to an empty string."""
     markers: dict[int, str] = {}
     for tok in tokenize.generate_tokens(io.StringIO(source).readline):
         if tok.type != tokenize.COMMENT:

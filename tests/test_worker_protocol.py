@@ -252,6 +252,8 @@ def test_fresh_interpreter_runs_ask_the_worker_for_a_fresh_interpreter(monkeypat
         ["-q"], 5.0, control=True, fresh=True
     )
     assert fresh.fresh_interpreter() is fresh
+    assert fresh.close() is None
+    assert stdin.getvalue().count("\n") == 2
 
 
 @pytest.mark.unit

@@ -1,11 +1,4 @@
-"""The pytest plugin inside the Measurement session.
-
-Boundary code: it runs only in the spawned Measurement session, which measures
-only the Mutation target files, so no Mutant run ever sees it. Keep it to
-forwarding pytest's hooks; the decisions live in `_measure_record`, which has
-unit tests. `_measurement`'s bootstrap starts coverage.py, then imports this
-module and hands the plugin the running `Coverage` object.
-"""
+"""The pytest plugin inside the Measurement session: it forwards pytest's hooks and writes the record."""
 
 import sys
 import time
@@ -34,8 +27,6 @@ class MeasurePlugin:
 
     @pytest.hookimpl(wrapper=True)
     def pytest_runtest_protocol(self, item, nextitem):
-        # One context per test, spanning setup, call and teardown: lines run
-        # between tests fall back to the Empty context.
         self._log.test_started(item.nodeid, item.fixturenames)
         self._cov.switch_context(item.nodeid)
         try:
@@ -69,9 +60,7 @@ class MeasurePlugin:
         facts = SessionFacts(
             core=core_from_sys_info(self._cov.sys_info()),
             collected=len(self._items),
-            # The explicit positionals only: config.args falls back to the ini
-            # testpaths when none were given, which is not what the run was asked for.
-            args=tuple(config.known_args_namespace.file_or_dir),
+            args=_explicit_positionals(config),
             rootdir=str(config.rootpath),
             inipath=str(config.inipath) if config.inipath else None,
             plugin_files=_files(config.pluginmanager.get_plugins()),
@@ -87,3 +76,7 @@ class MeasurePlugin:
 
 def _files(modules) -> tuple[str, ...]:
     return tuple(path for path in (getattr(module, "__file__", None) for module in modules) if isinstance(path, str))
+
+
+def _explicit_positionals(config) -> tuple[str, ...]:
+    return tuple(config.known_args_namespace.file_or_dir)

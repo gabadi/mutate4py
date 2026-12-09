@@ -500,8 +500,14 @@ def test_assert_baseline_run_fails_when_marker_absent(tmp_path):
 
 
 @pytest.mark.unit
-def test_rejected_args_pairs_a_removed_flag_with_a_scored_run():
-    assert rejected_args("--mutate-all", "s.py") == ["s.py", "--pytest-args", "", "--mutate-all"]
+def test_rejected_args_pairs_a_removed_flag_with_no_pytest_args():
+    assert rejected_args("--mutate-all", "s.py") == ["s.py", "--mutate-all"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("flag", ["--lines 7", "--since-last-run", "--mutate-all"])
+def test_rejected_args_removed_flags_carry_no_empty_pytest_args(flag):
+    assert "--pytest-args" not in rejected_args(flag, "s.py")
 
 
 @pytest.mark.unit

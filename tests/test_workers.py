@@ -20,12 +20,13 @@ from mutate4py._workers import (
     WorkerFailureError,
     WorkerRunSettings,
     _assign_sites_to_workers,
-    _close_worker_executor,
+    _dispatch_worker_groups,
     _drop_one_result_if_injected,
     _prime_worker_executor,
     _provision_worker,
     _provision_workers,
     _run_one_site,
+    _WorkerDispatchPlan,
 )
 
 from ._scripted_executor import ScriptedExecutor
@@ -58,20 +59,7 @@ class _PrimeOnlyExecutor:
         if self._prime_error is not None:
             raise self._prime_error
 
-    def close(self):
-        self.calls.append("close")
-
     def describe(self) -> ExecutorDescription:  # pragma: no cover - not exercised by the lifecycle tests
-        return ExecutorDescription(mode="subprocess", reason="--no-fork")
-
-
-class _NoCloseExecutor:
-    """An `Executor` with no close(), like the injected test executor."""
-
-    def prime(self):  # pragma: no cover - not exercised by the close tests
-        pass
-
-    def describe(self) -> ExecutorDescription:  # pragma: no cover - not exercised by the close tests
         return ExecutorDescription(mode="subprocess", reason="--no-fork")
 
 
@@ -88,18 +76,6 @@ def test_prime_worker_executor_restates_a_protocol_failure_as_a_worker_failure()
     with pytest.raises(WorkerFailureError, match="worker-2 could not start: pipe died") as exc:
         _prime_worker_executor(executor, 2)
     assert isinstance(exc.value.__cause__, WorkerProcessError)
-
-
-@pytest.mark.unit
-def test_close_worker_executor_closes_a_closable_executor():
-    executor = _PrimeOnlyExecutor()
-    _close_worker_executor(executor)
-    assert executor.calls == ["close"]
-
-
-@pytest.mark.unit
-def test_close_worker_executor_tolerates_an_executor_without_close():
-    _close_worker_executor(_NoCloseExecutor())
 
 
 @pytest.mark.unit
@@ -846,3 +822,22 @@ def test_run_one_site_dispatches_the_plan_its_assignment_carries(tmp_path, monke
     assert executor.dispatched == [(["-q", "tests/test_calc.py::test_f"], 7.5)]
     assert result["selection"] == "narrowed"
     assert worker_file.read_text() == src
+
+
+@pytest.mark.unit
+def test_dispatch_worker_groups_reads_each_site_plan_by_its_one_based_site_idx(tmp_path):
+    src = "def f(a, b):\n    return a > b\n"
+    site = discover_sites(src)[0]
+    (tmp_path / "calc.py").write_text(src)
+    plan = _WorkerDispatchPlan(
+        by_worker={1: [(0, site, 1)]},
+        worker_roots=[str(tmp_path)],
+        executors=[FakeExecutor("survived")],
+        source_rel="calc.py",
+        total=1,
+        plans={1: MutantPlan(args=[], timeout=5.0, selection=None)},
+        settings=WorkerRunSettings(clean_source=src, on_result=noop_on_result),
+        n_workers=1,
+    )
+    (group,) = _dispatch_worker_groups(plan)
+    assert [r["site_idx"] for r in group.results] == [1]

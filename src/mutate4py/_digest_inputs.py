@@ -1,9 +1,4 @@
-"""Build the plain DigestInputs a function digest reads, from one session's record.
-
-The record holds resolved absolute paths. They are re-expressed relative to
-rootdir here, the form `_tests_digest` hashes, so a digest does not depend on
-where the project sits. Files outside every test root never reach this module.
-"""
+"""Build the plain DigestInputs a function digest reads, with record paths made relative to rootdir."""
 
 import os
 from collections.abc import Iterable, Mapping

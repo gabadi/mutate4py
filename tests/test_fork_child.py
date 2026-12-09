@@ -145,9 +145,7 @@ def test_a_reported_mode_reads_back_as_itself(mode):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize(
-    "report", [pytest.param(b"", id="child-died-before-reporting"), b"sw", b"\xff"]
-)
+@pytest.mark.parametrize("report", [pytest.param(b"", id="child-died-before-reporting"), b"sw", b"\xff"])
 def test_any_other_report_counts_as_a_fresh_interpreter(report):
     assert reported_mode(report) == "fresh interpreter"
 

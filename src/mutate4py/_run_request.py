@@ -10,9 +10,7 @@ __all__ = ["RunMutationsRequest"]
 
 @dataclasses.dataclass
 class RunMutationsRequest:
-    """Everything a mutation run needs: target, test invocation,
-    selection/execution knobs, and manifest storage.
-    """
+    """Everything a mutation run needs: target, test invocation, selection/execution knobs, and manifest storage."""
 
     path: str
     source: str
@@ -26,8 +24,5 @@ class RunMutationsRequest:
     forking_requested: bool = True
     executor: Executor | None = None
     allow_survivors: bool = False
-    # The run's Measurement when the caller took it (a batch run takes one for all its
-    # files); None makes the run measure itself and print the Measurement lines.
     measurement: Measurement | None = None
-    # A batch's running Time total: this run's timing is added to it once the run reports.
     timing_sink: MutantTiming | None = None

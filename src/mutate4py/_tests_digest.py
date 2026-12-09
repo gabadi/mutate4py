@@ -31,11 +31,7 @@ class FunctionUnit:
 
 
 def _content_sha(rootdir: Path, relpath: str) -> str:
-    """SHA-256 of a file's bytes, except pyproject.toml: only its [tool.pytest] table counts.
-
-    Edits to [project] or other tools' tables cannot change a pytest run, so they must not
-    invalidate every function's digest.
-    """
+    """SHA-256 of a file's bytes; for pyproject.toml, of its [tool.pytest] table only."""
     path = rootdir / relpath
     if path.name != "pyproject.toml":
         return hashlib.sha256(path.read_bytes()).hexdigest()

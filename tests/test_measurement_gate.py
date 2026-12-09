@@ -46,6 +46,9 @@ class _FakeExecutor:
     def describe(self) -> ExecutorDescription:
         return ExecutorDescription(mode="subprocess", reason="--no-fork")
 
+    def fresh_interpreter(self):
+        return self
+
 
 def _write_source(tmp_path) -> str:
     src_path = str(tmp_path / "calc.py")
@@ -204,13 +207,11 @@ class _SurvivingExecutor(_FakeExecutor):
 @pytest.mark.system
 def test_the_measurement_line_is_set_apart_from_the_survivors_block(tmp_path, caplog, monkeypatch):
     """The Measurement line is set apart from the Survivors block by a blank line."""
-    import mutate4py._execution as execution_mod
 
     caplog.set_level(logging.INFO)
     src_path = _write_source(tmp_path)
     measurement = _measured_test(tmp_path, src_path)
     monkeypatch.setattr("mutate4py._runner.measure_in_scratch", lambda **kwargs: measurement)
-    monkeypatch.setattr(execution_mod, "SubprocessExecutor", lambda cwd, guarded_path: _SurvivingExecutor())
 
     rc, _ = _run_without_coverage_flags(tmp_path, src_path, None, _SurvivingExecutor())
 

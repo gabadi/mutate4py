@@ -25,11 +25,7 @@ class Reconciled(NamedTuple):
 
 
 def strip_manifest(source: str) -> str:
-    """Remove the manifest footer from source, returning the clean body.
-
-    If no begin marker is found, returns source unchanged.
-    Result always ends with exactly one newline (trailing-newline trim, then add one).
-    """
+    """Remove the manifest footer from source, returning the clean body with exactly one trailing newline."""
     m = _BEGIN_RE.search(source)
     if m is None:
         return source
@@ -38,14 +34,7 @@ def strip_manifest(source: str) -> str:
 
 
 def embed_manifest(source: str, manifest: dict) -> str:
-    """Embed manifest into source, replacing any existing footer.
-
-    Format (ruff-format-compatible: two blank lines before a trailing
-    top-level comment block, none if the body is empty):
-      <body, trailing newlines trimmed> + "\n\n\n" (omitted if body is empty)
-      + "# mutate4py-manifest-begin\n# " + <single-line JSON> + "\n"
-      + "# mutate4py-manifest-end\n"
-    """
+    """Embed manifest into source as a comment footer, replacing any existing footer."""
     clean = strip_manifest(source).rstrip("\n")
     json_line = json.dumps(manifest, separators=(",", ":"))
     separator = "\n\n\n" if clean else ""
@@ -72,11 +61,7 @@ def _find_manifest_block(source: str) -> str | None:
 
 
 def extract_manifest(source: str) -> tuple[dict | None, bool]:
-    """Extract the manifest from source.
-
-    Returns (manifest_dict, True) on success, (None, False) on missing markers
-    or parse failure.
-    """
+    """Extract the manifest from source: (manifest_dict, True), or (None, False) on missing markers or bad JSON."""
     block = _find_manifest_block(source)
     if block is None:
         return None, False
@@ -85,13 +70,7 @@ def extract_manifest(source: str) -> tuple[dict | None, bool]:
 
 
 def source_sha256(source: str) -> str:
-    """SHA-256 of manifest-stripped source bytes — the level-1 fast-path fingerprint.
-
-    Byte-level, not AST-level: a comment-only edit changes this value even though
-    it leaves every Unit hash unchanged. One-way only — a match proves nothing
-    changed; a mismatch proves nothing about what changed, it just means the real
-    parse (level 2) must run.
-    """
+    """SHA-256 of the manifest-stripped source bytes: the byte-level fast-path fingerprint, not an AST hash."""
     return hashlib.sha256(source.encode()).hexdigest()
 
 
@@ -107,13 +86,7 @@ _UNIT_KEYS = ("id", "name", "line", "end_line", "hash")
 
 
 def _scored_fields(fn: dict) -> dict | None:
-    """The canonical score block of a function entry, or None when it is unscored.
-
-    Missing values read as defaults: a missing score int is 0, a missing or
-    null list is [], a missing desc or reason is "", a missing line is 0. A list
-    entry that is not a dict is skipped. The tests_digest is kept only when the
-    entry stores one, so a 0.2.x entry reads with no tests_digest key.
-    """
+    """The canonical score block of a function entry, or None when it is unscored."""
     score = fn.get("score")
     if not isinstance(score, dict):
         return None
@@ -142,13 +115,7 @@ def _dict_entries(fn: dict, key: str) -> list[dict]:
 def _fields_for(
     fn: dict, prev: dict | None, scores: dict[str, dict] | None, fresh_digests: dict[str, str] | None
 ) -> dict | None:
-    """Score fields for one candidate function: rescored this run, else kept
-    while its hash is unchanged, else None (changed or new, so unscored).
-
-    A rescored function takes the fresh tests digest. A kept entry with no
-    digest adopts the fresh one when it has no survivors. A stored
-    digest is kept even when it differs from the fresh one.
-    """
+    """Score fields for one candidate function: rescored this run, kept while its hash is unchanged, else None."""
     fid = fn["id"]
     fresh = (fresh_digests or {}).get(fid)
     if scores is not None and fid in scores:
@@ -159,8 +126,7 @@ def _fields_for(
 
 
 def _fields_with_digest(entry: dict, fresh: str | None, *, replace: bool) -> dict | None:
-    """The entry's score fields, given the fresh tests digest. A replacing call always takes the fresh
-    digest; otherwise it is adopted only when the entry has none and no survivors."""
+    """The entry's score fields with the fresh tests digest, if replacing or if it has none and no survivors."""
     fields = _scored_fields(entry)
     if fields is None or fresh is None:
         return fields
@@ -204,11 +170,7 @@ def _carry_entry(
 
 
 def functions_with_survivors(manifest: dict | None) -> set[str]:
-    """Ids of functions with recorded survivors and no tests digest: they are not current.
-
-    A digest-less entry is re-scored once, as 0.2.x did every run, so it gains a digest. Once it has
-    one, the digest decides whether the function is current (#106). None gives an empty set.
-    """
+    """Ids of functions with recorded survivors and no tests digest, which are not current."""
     if manifest is None:
         return set()
     digested = {fn["id"] for fn in manifest["functions"] if "tests_digest" in fn}
@@ -216,15 +178,7 @@ def functions_with_survivors(manifest: dict | None) -> set[str]:
 
 
 def functions_with_unmarked_acceptances(manifest: dict | None, current: dict, markers: dict[int, str]) -> set[str]:
-    """Ids of functions whose accepted survivor lost its marker.
-
-    That covers a marker removed, its reason reworded, or one of several
-    same-reason markers removed. markers maps line -> reason for the current
-    source. A marker counts for a function when it sits inside that function's
-    current span and outside the units nested in it, so a function whose code
-    merely moved keeps its acceptance and a method's marker never counts for its class.
-    None gives an empty set.
-    """
+    """Ids of functions whose accepted survivor lost its marker from the function's own lines."""
     if manifest is None:
         return set()
     current_by_id = {fn["id"]: fn for fn in current["functions"]}
@@ -237,12 +191,7 @@ def functions_with_unmarked_acceptances(manifest: dict | None, current: dict, ma
 
 
 def _acceptance_unmarked(fn: dict, cur: dict, units: list[dict], markers: dict[int, str]) -> bool:
-    """True when cur's own lines hold fewer markers of some accepted reason than fn's accepted survivors need.
-
-    A marker accepts every survivor on its line, so each distinct (line, reason)
-    needs one marker of that reason. Two same-reason survivors on two lines need
-    two markers, so removing one of them is caught.
-    """
+    """True when cur's own lines hold fewer markers of some accepted reason than fn's accepted survivors need."""
     accepted = (_scored_fields(fn) or {}).get("accepted")
     if not accepted:
         return False
@@ -281,13 +230,7 @@ def build_manifest(source: str) -> dict:
 
 
 def diff_manifests(previous: dict | None, current: dict) -> set[str]:
-    """Return the set of changed function ids.
-
-    previous is None => every current id is changed.
-    A current id is changed iff its hash differs from previous (or is new).
-    Removed ids (in previous, not current) are silently dropped.
-    module_hash is NOT part of the diff set.
-    """
+    """Ids of current functions that are new or changed since previous; all of them when previous is None."""
     if previous is None:
         return {fn["id"] for fn in current["functions"]}
 

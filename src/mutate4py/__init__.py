@@ -1,9 +1,4 @@
-"""Package init: configures logging once, at import time, so every module's
-logging.getLogger(__name__) call (a child of the "mutate4py" logger below) is
-routed correctly regardless of entry point — the CLI, the installed
-console-script, or a test importing a submodule directly without ever going
-through __main__.main().
-"""
+"""Package init: configures the "mutate4py" logger once, at import time, for every entry point."""
 
 import logging
 import sys
@@ -23,11 +18,7 @@ class _MaxLevelFilter(logging.Filter):
 
 
 class _LiveStreamHandler(logging.StreamHandler):
-    """Resolves sys.stdout/sys.stderr at emit time, not at construction time —
-    matching print()'s own lookup behavior, so pytest's capsys (which swaps
-    sys.stdout/sys.stderr for the duration of each test) captures logged
-    output exactly as it captured the print() calls this replaces.
-    """
+    """Stream handler that looks up sys.stdout or sys.stderr at each emit."""
 
     def __init__(self, stream_attr: str) -> None:
         logging.Handler.__init__(self)

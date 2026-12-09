@@ -1,7 +1,4 @@
-"""Site selection for the run loop: differential narrowing of which sites get
-mutated (only the Sites of changed functions once a Manifest exists), and the
-serial/parallel switch.
-"""
+"""Site selection for the run loop: differential narrowing to changed functions, and the serial/parallel switch."""
 
 from mutate4py._discovery import Site
 

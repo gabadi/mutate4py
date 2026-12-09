@@ -1,16 +1,4 @@
-"""CLI dispatch and execution: turns resolved targets into file reads, mode
-routing, and process exit codes — root resolution, single-file vs. batch
-routing by arity, per-file mode dispatch, and worst-code exit aggregation.
-
-This module never builds an `argparse.ArgumentParser`; it only reads the
-`Namespace` it is handed. Parsing and validation stay in `__main__.py`.
-
-Like `_workspace.py`, it exits the process directly (`sys.exit`) rather than
-raising a typed error for a caller to translate: it is a second adapter-tier
-module, not a domain module, so nothing needs to catch its errors
-programmatically. The one exception is `NoFilesToProcessError` from
-`_target_resolution`, which `main()` catches to apply its own exit code.
-"""
+"""CLI dispatch: resolve targets, route by arity to a single-file or batch run, and aggregate exit codes."""
 
 import argparse
 import dataclasses
@@ -90,8 +78,7 @@ def _run_scan(args: argparse.Namespace, path: str, source: str) -> None:
 
 @dataclasses.dataclass
 class BatchShare:
-    """What a directory run's files share: the one Measurement (None when no file runs Mutants)
-    and the Time total each file's run adds its own timing to (None for a lone file)."""
+    """The Measurement (None when no file runs Mutants) and timing total (None for a lone file) a run shares."""
 
     measurement: Measurement | None
     timing: MutantTiming | None
@@ -139,8 +126,7 @@ def _needs_measurement(files: list[str], args: argparse.Namespace) -> bool:
 
 
 def _exit_if_skipped(args: argparse.Namespace, files: list[str]) -> None:
-    """Exit with the skipped-run report when every target's stored Manifest lets this run skip
-    its Measurement (design #89 §5b); return otherwise, so the run goes on as usual."""
+    """Exit with the skipped-run report when every target's stored Manifest lets this run skip its Measurement."""
     if not _needs_measurement(files, args):
         return
     cwd = os.getcwd()
@@ -158,10 +144,7 @@ def _exit_if_skipped(args: argparse.Namespace, files: list[str]) -> None:
 
 
 def _prepare_directory_measurement(args: argparse.Namespace, files: list[str], cwd: str) -> Measurement:
-    """Take the one Measurement a directory run shares across all its files.
-
-    Exits the process on failure, matching the single-file dispatch behavior.
-    """
+    """Take the one Measurement a directory run shares across its files; exit on failure."""
     try:
         return measure_in_scratch(
             cwd=cwd,
@@ -180,14 +163,12 @@ def _report_excluded(excluded: list[str]) -> None:
         _logger.info(f"Excluded: {path}")
 
 
-def _collect_union_files(args: argparse.Namespace, roots: list[str]) -> list[str]:
-    """The union's .py files across all roots: root order, deduped, raises
-    NoFilesToProcessError if the whole union is empty; an individual empty
-    root is silent."""
+def _collect_union_files(args: argparse.Namespace, roots: list[str], prune_dirs: tuple[str, ...]) -> list[str]:
+    """Collect the .py files across all roots in root order, deduped; raise if the union is empty."""
     kept: list[str] = []
     excluded: list[str] = []
     for root in roots:
-        result = _collect_py_files(root, args.exclude or (), args.prune_dirs)
+        result = _collect_py_files(root, args.exclude or (), prune_dirs)
         kept.extend(result.kept)
         excluded.extend(result.excluded)
     kept = _dedup_by_realpath(kept)
@@ -204,10 +185,7 @@ def _run_each_file(
     cwd: str,
     batch: BatchShare,
 ) -> tuple[int, int]:
-    """Run the configured mode over every file; return (worst code, parse failures).
-
-    A failing file never stops the batch, including a file that fails to parse:
-    it contributes code 2 and is counted in the parse-failure total."""
+    """Run the mode over every file; return (worst code, parse failures) without stopping at a failure."""
     exit_code = 0
     parse_failures = 0
     for py_file in files:
@@ -221,11 +199,7 @@ def _run_each_file(
 
 
 def _run_files_and_exit(args: argparse.Namespace, files: list[str]) -> None:
-    """Run the configured mode over every file; exit with the most severe
-    per-file code, 2 > 1 > 3 > 0, so a survivor never masks a parse or usage
-    error. A failing file never stops the batch — including a file that fails
-    to parse, which contributes code 2 and is tallied into the trailing
-    parse-failure summary line."""
+    """Run the mode over every file and exit with the most severe per-file code."""
     started = time.monotonic()
     cwd = os.getcwd()
     _exit_if_skipped(args, files)
@@ -239,66 +213,44 @@ def _run_files_and_exit(args: argparse.Namespace, files: list[str]) -> None:
     sys.exit(exit_code)
 
 
-def _dispatch_batch(args: argparse.Namespace, roots: list[str]) -> None:
-    """One or more resolved roots: one shared Measurement, and one exit code — the
-    worst per-file code across the batch."""
-    _run_files_and_exit(args, _collect_union_files(args, roots))
+def _dispatch_batch(args: argparse.Namespace, roots: list[str], prune_dirs: tuple[str, ...]) -> None:
+    """Run one or more resolved roots as one batch with one shared Measurement and one exit code."""
+    _run_files_and_exit(args, _collect_union_files(args, roots, prune_dirs))
 
 
-def _raise_if_target_excluded(args: argparse.Namespace) -> None:
-    """Raise NoFilesToProcessError when the single-file target itself
-    matches an --exclude pattern."""
-    if not _is_excluded(args.file, args.exclude or ()):
+def _raise_if_target_excluded(args: argparse.Namespace, target: str) -> None:
+    """Raise NoFilesToProcessError when the single-file target matches an --exclude pattern."""
+    if not _is_excluded(target, args.exclude or ()):
         return
     if args.verbose:
-        _logger.info(f"Excluded: {args.file}")
+        _logger.info(f"Excluded: {target}")
     raise NoFilesToProcessError()
 
 
 def _resolve_roots(args: argparse.Namespace) -> tuple[list[str], tuple[str, ...]]:
-    """Positionals/globs, or uv workspace autodiscovery when none are given.
-    Autodiscovery also returns the real
-    [tool.uv.workspace].exclude directories, so the shared collector skips
-    them by path identity in every walk — not by
-    re-encoding a literal directory path as a glob pattern, which a "*" in
-    the directory's own name would misinterpret."""
+    """Resolve the positionals (globs included), or autodiscover a uv workspace with its excluded dirs."""
     if args.files:
         return _expand_roots(args.files), ()
     return _discover_workspace_roots(), tuple(_workspace_exclude_dirs())
 
 
 def _dispatch(args: argparse.Namespace) -> None:
-    """Resolve positionals (or autodiscover a workspace), then route by
-    arity.
-
-    A single resolved path that is a file runs the single-file path below,
-    untouched; a single directory or two or more roots run as one batch.
-    Routing a lone directory through _dispatch_batch also gives it
-    _collect_union_files' realpath dedup, which a bare directory walk never
-    applied on its own — a directory containing a symlinked .py
-    file that aliases another file in the same walk now keeps only one of
-    them, where both used to be kept. Narrow (requires an in-tree symlink
-    alias) and arguably a correctness fix (multi-root batches already
-    deduped this way).
-    """
+    """Resolve the positionals (or autodiscover a workspace), then route by arity."""
     args.pytest_args = _parse_pytest_args(args.pytest_args)
-    roots, args.prune_dirs = _resolve_roots(args)
+    roots, prune_dirs = _resolve_roots(args)
     check_run_env(args, roots, os.getcwd())
     if len(roots) > 1:
-        _dispatch_batch(args, roots)
+        _dispatch_batch(args, roots, prune_dirs)
         return
-    # Populates the args.file scratch field declared in _build_parser; the
-    # single-file path below and _dispatch_batch's excluded-target check
-    # both read it from here.
-    args.file = roots[0]
-    if os.path.isdir(args.file):
-        _dispatch_batch(args, [args.file])
+    target = roots[0]
+    if os.path.isdir(target):
+        _dispatch_batch(args, [target], prune_dirs)
         return
-    source = _load_source(args.file)  # a bad path must report itself, not "excluded"
-    _raise_if_target_excluded(args)
-    _exit_if_skipped(args, [args.file])
+    source = _load_source(target)
+    _raise_if_target_excluded(args, target)
+    _exit_if_skipped(args, [target])
     try:
-        sys.exit(_run_on_file(args, args.file, source, os.getcwd()))
+        sys.exit(_run_on_file(args, target, source, os.getcwd()))
     except SyntaxError as exc:
-        _report_parse_error(args.file, exc)
+        _report_parse_error(target, exc)
         sys.exit(2)

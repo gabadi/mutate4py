@@ -25,8 +25,9 @@ from ._selection_fake import FakeSelectionSource as _FakeSelectionSource
 
 
 class _FakeExecutor:
-    def __init__(self, status="survived"):
+    def __init__(self, status="survived", fresh=None):
         self._status = status
+        self.fresh = fresh
         self.calls = []
 
     def prime(self):
@@ -38,6 +39,9 @@ class _FakeExecutor:
 
     def describe(self):
         return ExecutorDescription(mode="subprocess", reason="--no-fork")
+
+    def fresh_interpreter(self):
+        return self.fresh or self
 
 
 def _parallel_result(counts, survivors=()):
@@ -484,7 +488,7 @@ def _confirm_ctx(tmp_path, src_file, markers=None) -> MutantExecCtx:
         executor=_FakeExecutor(),
         timeout_policy=_policy(7.5),
         abs_source_path=str(src_file),
-        confirm_args=list(FULL_SET),
+        full_test_args=list(FULL_SET),
         markers=markers or {},
     )
 
@@ -611,7 +615,6 @@ def test_confirm_survivors_aborts_when_the_control_run_on_the_original_code_runs
 @pytest.mark.unit
 def test_parallel_survivors_are_confirmed_by_the_orchestrator_as_the_serial_loop_confirms_them(tmp_path, monkeypatch):
     """The Workers return their Survivors; the orchestrator re-runs each with the full set in a subprocess executor."""
-    import mutate4py._execution as execution_mod
     import mutate4py._workers as workers_mod
 
     src = "def f(a, b):\n    return a > b\n"
@@ -624,7 +627,6 @@ def test_parallel_survivors_are_confirmed_by_the_orchestrator_as_the_serial_loop
         lambda request: _parallel_result({"killed": 0, "timeout": 0, "survived": 1}, survivors=sites),
     )
     confirm = _SourceRecordingExecutor(str(src_file), status="killed")
-    monkeypatch.setattr(execution_mod, "SubprocessExecutor", lambda cwd, guarded_path: confirm)
 
     outcome = _execute_mutations(
         selected_sites=sites,
@@ -633,12 +635,12 @@ def test_parallel_survivors_are_confirmed_by_the_orchestrator_as_the_serial_loop
             path=str(src_file),
             cwd=str(tmp_path),
             pytest_args=["-q"],
-            executor=_FakeExecutor(),
+            executor=_FakeExecutor(fresh=confirm),
             timeout_policy=_policy(7.5),
             max_workers=2,
             use_parallel=True,
             abs_source_path=str(src_file),
-            confirm_args=list(FULL_SET),
+            full_test_args=list(FULL_SET),
         ),
     )
 
@@ -651,7 +653,6 @@ def test_parallel_survivors_are_confirmed_by_the_orchestrator_as_the_serial_loop
 @pytest.mark.unit
 def test_parallel_outcome_carries_the_workers_description_and_their_mutants_timing(tmp_path, monkeypatch):
     """The Executor and Time lines of a parallel run come from what its Workers reported, not the orchestrator's."""
-    import mutate4py._execution as execution_mod
     import mutate4py._workers as workers_mod
 
     src = "def f(a, b):\n    return a > b\n"
@@ -670,7 +671,6 @@ def test_parallel_outcome_carries_the_workers_description_and_their_mutants_timi
             executor_description=ExecutorDescription(mode="forking", fresh_import=3),
         ),
     )
-    monkeypatch.setattr(execution_mod, "SubprocessExecutor", lambda cwd, guarded_path: _FakeExecutor())
 
     outcome = _execute_mutations(
         selected_sites=discover_sites(src),
@@ -684,7 +684,7 @@ def test_parallel_outcome_carries_the_workers_description_and_their_mutants_timi
             max_workers=2,
             use_parallel=True,
             abs_source_path=str(src_file),
-            confirm_args=list(FULL_SET),
+            full_test_args=list(FULL_SET),
         ),
     )
 
@@ -702,12 +702,11 @@ class _ForkServerFake(_FakeExecutor):
 
 
 def _serial_run_confirming_on(tmp_path, monkeypatch, *, fork, fresh):
-    import mutate4py._execution as execution_mod
 
     src = "def f(a, b):\n    return a > b\n"
     src_file = tmp_path / "calc.py"
     src_file.write_text(src)
-    monkeypatch.setattr(execution_mod, "SubprocessExecutor", lambda cwd, guarded_path: fresh)
+    fork.fresh = fresh
     return _execute_mutations(
         selected_sites=discover_sites(src),
         clean_source=src,
@@ -718,7 +717,7 @@ def _serial_run_confirming_on(tmp_path, monkeypatch, *, fork, fresh):
             executor=fork,
             timeout_policy=_policy(7.5),
             abs_source_path=str(src_file),
-            confirm_args=list(FULL_SET),
+            full_test_args=list(FULL_SET),
         ),
     )
 
@@ -777,7 +776,7 @@ def _parallel_run_confirming(tmp_path, monkeypatch, *, orchestrator, worker_conf
             max_workers=2,
             use_parallel=True,
             abs_source_path=str(src_file),
-            confirm_args=list(FULL_SET),
+            full_test_args=list(FULL_SET),
             markers={9: "category"},
         ),
     )
@@ -832,11 +831,40 @@ def test_parallel_workers_run_the_executor_a_caller_supplied_and_never_the_orche
         tmp_path, monkeypatch, orchestrator=_ForkServerFake(file_mode="swap"), worker_executor=seam
     )
 
-    assert requests[0].executor is seam
+    assert requests[0].injected_executor is seam
 
 
 @pytest.mark.unit
 def test_parallel_workers_get_no_executor_unless_a_caller_supplied_one(tmp_path, monkeypatch):
     _, requests, _ = _parallel_run_confirming(tmp_path, monkeypatch, orchestrator=_ForkServerFake(file_mode="swap"))
 
-    assert requests[0].executor is None
+    assert requests[0].injected_executor is None
+
+
+@pytest.mark.unit
+def test_a_parallel_engine_failure_is_returned_as_an_error_message_with_no_output_of_its_own(
+    tmp_path, monkeypatch, capsys
+):
+    import mutate4py._execution as execution_mod
+
+    src = "def f(a, b):\n    return a > b\n"
+    src_file = tmp_path / "calc.py"
+    src_file.write_text(src)
+    monkeypatch.setattr(execution_mod, "_run_parallel_workers", lambda sites, clean, ctx: (None, "boom"))
+
+    outcome = _execute_mutations(
+        selected_sites=discover_sites(src),
+        clean_source=src,
+        ctx=MutantExecCtx(
+            path=str(src_file),
+            cwd=str(tmp_path),
+            pytest_args=["-q"],
+            executor=_FakeExecutor(),
+            timeout_policy=_policy(7.5),
+            use_parallel=True,
+        ),
+    )
+
+    assert outcome.error_msg == "boom"
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == ("", "")

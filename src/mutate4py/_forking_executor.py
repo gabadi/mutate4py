@@ -1,41 +1,4 @@
-"""Forking executor, primed inside a Worker server: the fork server the
-orchestrator starts over the project tree, or one Worker of a parallel run. The
-orchestrator never primes one itself (`_executor_selection.select_executor`).
-
-A parent process primes pytest/plugins/framework setup once (running a
-collect-only pass against an empty directory, so root conftest.py and
-framework bootstrap — e.g. django.setup() — run without importing any real
-test file), then fork()s a child per mutant. POSIX-only (requires os.fork).
-
-A fork inherits the parent's sys.modules, so `prime` decides once, per guarded
-file, how each child gets the mutated code (`file_mode`):
-
-- **fresh import**: the guarded file is not loaded after prime. Each child
-  calls pytest.main() in-process and imports the file fresh from its current
-  (mutated) on-disk contents.
-- **harness**: the guarded file is one of this process's own modules, loaded
-  before prime (the executor and protocol code the child runs around pytest).
-  Mutated code there could rewrite the child's own result into a false kill or
-  a false Survivor, so every Mutant runs in a fresh interpreter.
-- **swap**: prime imported the guarded file (a conftest or a plugin did), so
-  the child's copy is the clean one. Each child plans a body swap
-  (`_code_swap.plan_swap`) from the clean source read at prime to the mutated
-  file on disk, applies it to the live functions prime's import built, then
-  runs pytest in-process. Any refusal (an import-time change, a body that ran
-  at import per the Measurement's Empty context, no live function, ...) runs
-  that Mutant in a fresh interpreter instead (ADR 0028).
-
-Every child reports how it ran through a pipe the parent reads once it has
-ended, for `describe` (`_fork_child`).
-
-A fresh interpreter is the forked child exec()ing `python -m pytest`: the pid
-stays the same, so the parent's wait, timeout kill and exit-code
-Classification are unchanged.
-
-Pytest is the supported runner by contract — there is no other execution
-shape to sniff for, so priming never inspects the argument list it will
-later be called with.
-"""
+"""Forking executor: primes pytest once inside a Worker server, then forks a child per mutant (POSIX only)."""
 
 import contextlib
 import os
@@ -68,13 +31,6 @@ __all__ = [
 
 _POLL_INTERVAL = 0.01
 
-# pytest-tach's Rust extension spawns native threads during collection and
-# holds a lock across pytest_configure; priming's own collect-only
-# pytest.main() call triggers that once, and a *second* in-process
-# pytest.main() call in a forked child then deadlocks forever trying to
-# re-acquire it post-fork (classic native-lock-held-at-fork-time hazard —
-# matches CPython's own fork()-in-multithreaded-process warning). Confirmed
-# by hanging faulthandler.dump_traceback_later inside tach's Rust parser.
 _FORK_UNSAFE_PLUGIN_MODULES = ("tach.pytest_plugin",)
 
 
@@ -99,9 +55,7 @@ class ForkUnsafePlugin(ForkingExecutorUnavailable):
 
 
 def refuse_fork_unsafe_plugins(plugin_module_names: Sequence[str]) -> None:
-    """Raise `ForkUnsafePlugin` if a pytest session registered, among these plugin
-    module names, one known to deadlock a fork()-after-prime() (see
-    `_FORK_UNSAFE_PLUGIN_MODULES`)."""
+    """Raise `ForkUnsafePlugin` if a registered plugin module is one known to deadlock a forked child."""
     unsafe = [name for name in _FORK_UNSAFE_PLUGIN_MODULES if name in plugin_module_names]
     if unsafe:
         raise ForkUnsafePlugin(unsafe)
@@ -119,9 +73,7 @@ def loaded_files(modules: Mapping[str, object]) -> set[str]:
 
 
 def file_mode(guarded_path: str, *, harness_files: set[str], loaded_after_prime: set[str]) -> FileMode:
-    """How each child gets the guarded file's mutated code: "harness" when it is
-    one of the process's own modules from before prime, "swap" when prime
-    imported it, "fresh import" otherwise. Both sets hold real paths."""
+    """How each child gets the guarded file's mutated code: harness, swap, or fresh import."""
     real = os.path.realpath(guarded_path)
     if real in harness_files:
         return FileMode.HARNESS
@@ -130,12 +82,15 @@ def file_mode(guarded_path: str, *, harness_files: set[str], loaded_after_prime:
     return FileMode.FRESH_IMPORT
 
 
-# The child entry point each mode runs pytest with: in-process, or exec'd fresh.
 _CHILD_ENTRY = {
     FileMode.FRESH_IMPORT: "_run_child",
     FileMode.SWAP: "_run_child",
     FileMode.FRESH_INTERPRETER: "_exec_fresh_interpreter",
 }
+
+
+def _forkserver_scratch_under_cwd(cwd: str) -> str:
+    return os.path.join(ensure_state_folder(cwd), "forkserver")
 
 
 class _PluginRecorder:
@@ -149,13 +104,7 @@ class _PluginRecorder:
 
 
 class ForkingExecutor:
-    """Primes pytest once for `cwd`, then forks a child per mutant.
-
-    Call `prime()` once; it raises `ForkingExecutorUnavailable` (including the
-    narrower `ForkUnsafePlugin`) if the fast path is not safe for this
-    project, in which case the caller should fall back to the subprocess
-    executor instead of calling `run()`.
-    """
+    """Primes pytest once for `cwd`, then forks a child per mutant; `prime()` raises if the fast path is unsafe."""
 
     def __init__(
         self,
@@ -170,8 +119,6 @@ class ForkingExecutor:
         self._ran_at_import = ran_at_import
         self._mode: FileMode | None = None
         self._counts = {FileMode.FRESH_IMPORT: 0, FileMode.SWAP: 0, FileMode.FRESH_INTERPRETER: 0}
-        # Swap mode only, set at prime: the clean side of every swap and the live
-        # functions prime's import built from it.
         self._swap_source = SwapSource("", guarded_path, ran_at_import)
         self._live: list = []
 
@@ -187,28 +134,17 @@ class ForkingExecutor:
     def fresh_interpreter(self) -> SubprocessExecutor:
         return SubprocessExecutor(self._cwd, self._guarded_path)
 
+    def close(self) -> None:
+        pass
+
     def prime(self) -> None:
         try:
             import pytest
         except ImportError as exc:
             raise ForkingExecutorUnavailable(f"pytest is not importable in this process: {exc}") from exc
 
-        # Must live inside cwd (not system tmp): pytest's conftest.py
-        # discovery walks from rootdir down to each collected path, so an
-        # empty dir outside the project tree would never see the project's
-        # own conftest.py (and whatever framework bootstrap it runs) at all
-        # — defeating the whole point of priming.
-        scratch_root = os.path.join(ensure_state_folder(self._cwd), "forkserver")
+        scratch_root = _forkserver_scratch_under_cwd(self._cwd)
         os.makedirs(scratch_root, exist_ok=True)
-        # neutralising_args(prime_args) matters here too, not just on the per-Mutant
-        # args in _runner.py: this call is itself an in-process, pre-fork
-        # pytest.main() re-entry, so a target project's own addopts (e.g.
-        # `--cov=...`) would otherwise spin up a second pytest-cov Coverage
-        # instance inside the same interpreter that is running this
-        # process's own coverage measurement — corrupting sys.monitoring's
-        # already-armed line/branch tracking for the rest of the run.
-        # prime_args (the run's own `-p no:<name>` blocks) keep a plugin the
-        # run disables out of the process every child forks from.
         harness_files = loaded_files(sys.modules)
         recorder = _PluginRecorder()
         with tempfile.TemporaryDirectory(dir=scratch_root, prefix="prime-") as empty_dir:
@@ -228,12 +164,7 @@ class ForkingExecutor:
         self._swap_source, self._live = swap_side(self._mode, self._guarded_path, self._ran_at_import)
 
     def _fork_and_wait(self, child: Callable[[], None], timeout: float) -> str:
-        """Fork, run `child` in the forked process, and classify how it ended.
-
-        `child` never returns — every child entry point ends in os._exit or
-        an exec — so the trailing exit is only there to make an escaped
-        return fatal rather than let a second copy of the parent run on.
-        """
+        """Fork, run `child` in the forked process, and classify how it ended."""
         pid = os.fork()
         if pid == 0:
             child()
@@ -241,9 +172,7 @@ class ForkingExecutor:
         return _wait_for_child(pid, timeout)
 
     def run(self, args: list[str], timeout: float, *, control: bool = False) -> str:
-        """Fork a child that runs pytest once over args; return the classification.
-        The child reports how it ran (`child_mode`), counted for `describe` once it has ended,
-        unless this is a Control run: that is no Mutant, so it is left out of the counts."""
+        """Fork a child that runs pytest over args and return its classification; a Control run is not counted."""
         if self._mode is None:
             raise ForkingExecutorUnavailable("prime() must succeed before run()")
         read_fd, write_fd = os.pipe()
@@ -267,8 +196,7 @@ class ForkingExecutor:
         getattr(self, _CHILD_ENTRY[mode])(args)
 
     def _exec_fresh_interpreter(self, args: list[str]) -> None:
-        """Replace this child with this interpreter's `python -m pytest args`, as
-        the subprocess executor runs it, output suppressed. Never returns."""
+        """Replace this child with `python -m pytest args`, output suppressed; never returns."""
         try:
             invalidate_bytecode_cache(self._guarded_path)
             os.chdir(self._cwd)
@@ -280,12 +208,6 @@ class ForkingExecutor:
     def _run_child(self, args: list[str]) -> None:
         import pytest
 
-        # A prior child may have compiled and cached the guarded file's old
-        # contents to disk (__pycache__ is real filesystem state, shared
-        # across forks, not process-private). Without this, a subsequent
-        # child can read back stale bytecode for a file that was mutated in
-        # between — on filesystems with coarse mtime resolution this is not
-        # just a test artifact, it is a real false-survivor risk.
         invalidate_bytecode_cache(self._guarded_path)
         sys.dont_write_bytecode = True
         try:
@@ -296,8 +218,7 @@ class ForkingExecutor:
 
 
 def fresh_interpreter_argv(args: Sequence[str]) -> list[str]:
-    """The argv a fresh-interpreter child execs: this interpreter's pytest over args.
-    `-m` puts the child's cwd on sys.path, as for any `python -m pytest` (#82)."""
+    """The argv a fresh-interpreter child execs: this interpreter's `python -m pytest` over args."""
     return [sys.executable, "-m", "pytest", *args]
 
 
@@ -314,19 +235,7 @@ def _silence_std_fds() -> None:
 
 
 def _run_pytest_output_suppressed(pytest_module, args: list[str], cwd: str, plugins: Sequence[object] = ()) -> int:
-    """Run pytest.main(args, plugins) with cwd set and stdout/stderr redirected to devnull.
-
-    cwd is on sys.path[0] for the call, as `python -m pytest` would put it (#82).
-
-    Flushes sys.stdout/sys.stderr before restoring the real fds: Python's
-    TextIOWrapper buffers writes at the object level, independent of the fd
-    they currently point at, so an unflushed pytest summary line written
-    while fd 1/2 point at devnull would otherwise surface later — after
-    restoration — once something finally flushes it, leaking onto whatever
-    now owns fd 1/2. Harmless for a human-readable terminal, but the
-    Worker protocol treats every stdout line as a JSON message, so a leaked
-    line there is a framing error, not just noise.
-    """
+    """Run pytest.main(args, plugins) in cwd with stdout and stderr sent to devnull, then restore them."""
     prev_cwd = os.getcwd()
     import_root = os.path.abspath(cwd)
     devnull_fd = os.open(os.devnull, os.O_WRONLY)

@@ -1,13 +1,4 @@
-"""uv workspace autodiscovery.
-
-Zero positional arguments trigger this: climb from cwd to the nearest
-ancestor `pyproject.toml`, require it to declare `[tool.uv.workspace]`, then
-resolve `members`/`exclude` globs against that workspace root (not cwd).
-Mirrors uv's own `find_workspace` — stdlib `tomllib` only, never a `uv`
-subprocess. Requires Python 3.11+ (tomllib is stdlib there); the project's
-`requires-python` floor was bumped to match rather than adding a `tomli`
-dependency.
-"""
+"""uv workspace autodiscovery for the zero-positional path, read with stdlib tomllib (ADR 0017)."""
 
 import glob
 import logging
@@ -20,10 +11,7 @@ _logger = logging.getLogger(__name__)
 
 
 def _find_pyproject(start: str) -> str | None:
-    """Climb from start (inclusive) to the nearest ancestor's pyproject.toml.
-
-    Returns None if none is found up to the filesystem root.
-    """
+    """Return the nearest pyproject.toml at or above start, or None at the filesystem root."""
     current = os.path.abspath(start)
     while True:
         candidate = os.path.join(current, "pyproject.toml")
@@ -58,8 +46,7 @@ def _exit_bad_workspace_key(pyproject_path: str, key: str) -> None:
 
 
 def _load_toml(path: str) -> dict:
-    """Parse path as TOML; exits 2 naming it on any read/parse failure
-    (malformed TOML, permission denied, etc. — never an uncaught crash)."""
+    """Parse path as TOML, exiting 2 naming it on any read or parse failure."""
     try:
         with open(path, "rb") as f:
             return tomllib.load(f)
@@ -72,10 +59,7 @@ def _workspace_table(data: dict) -> dict | None:
 
 
 def _workspace_list(workspace_root: str, workspace: dict, key: str) -> list[str]:
-    """The validated list[str] at workspace[key] (default []); exits 2
-    naming the file if it's present but not a list of strings — including
-    a bare string, which Python would otherwise iterate character-by-
-    character."""
+    """The validated list[str] at workspace[key] (default []); exits 2 if it is not a list of strings."""
     value = workspace.get(key, [])
     if isinstance(value, list) and all(isinstance(v, str) for v in value):
         return value
@@ -97,9 +81,7 @@ def _load_workspace_config() -> tuple[str, dict]:
 
 
 def _resolve_dirs(workspace_root: str, patterns: Sequence[str]) -> list[str]:
-    """Directories matched by patterns, resolved against workspace_root,
-    ".."-normalized, and deduped by realpath (a `**` pattern crossing a
-    symlink cycle can otherwise rediscover the same directory many times)."""
+    """Directories matched by patterns under workspace_root, ".."-normalized and deduped by realpath."""
     dirs: list[str] = []
     seen_real: set[str] = set()
     for pattern in patterns:
@@ -116,8 +98,7 @@ def _resolve_dirs(workspace_root: str, patterns: Sequence[str]) -> list[str]:
 
 
 def _resolve_member_dirs(workspace_root: str, patterns: Sequence[str]) -> list[str]:
-    """Member dirs: glob-matched directories with their own
-    pyproject.toml; a match without one is skipped silently."""
+    """Glob-matched directories that have their own pyproject.toml; others are skipped silently."""
     dirs = _resolve_dirs(workspace_root, patterns)
     return [d for d in dirs if os.path.isfile(os.path.join(d, "pyproject.toml"))]
 
@@ -128,8 +109,7 @@ def _is_excluded_dir(d: str, excluded: Sequence[str]) -> bool:
 
 
 def _discover_workspace_roots() -> list[str]:
-    """Roots for the zero-positional path: the workspace root, then every
-    member directory, root order preserved."""
+    """Roots for the zero-positional path: the workspace root, then every kept member directory."""
     workspace_root, workspace = _load_workspace_config()
     exclude_patterns = _workspace_list(workspace_root, workspace, "exclude")
     member_patterns = _workspace_list(workspace_root, workspace, "members")
@@ -140,8 +120,7 @@ def _discover_workspace_roots() -> list[str]:
 
 
 def _workspace_exclude_dirs() -> list[str]:
-    """Directories to prune from the workspace root's recursive walk;
-    re-parses the same workspace config."""
+    """Directories to prune from the workspace root's recursive walk."""
     workspace_root, workspace = _load_workspace_config()
     exclude_patterns = _workspace_list(workspace_root, workspace, "exclude")
     return _resolve_dirs(workspace_root, exclude_patterns)

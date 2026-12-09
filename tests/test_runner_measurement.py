@@ -308,3 +308,30 @@ def test_a_parallel_run_selects_the_executor_a_serial_run_selects(tmp_path, monk
             "ran_at_import": frozenset({4}),
         }
     ]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("use_parallel", "expected_pytest_args"),
+    [(True, ["tests/"]), (False, ["tests/", "--no-cov"])],
+)
+def test_a_parallel_run_leaves_the_kill_switches_to_its_workers_and_confirms_with_them(
+    use_parallel, expected_pytest_args
+):
+    from types import SimpleNamespace
+
+    from mutate4py._runner import SelectionOutcome, _mutant_exec_ctx
+
+    request = SimpleNamespace(
+        path="calc.py", cwd="/proj", pytest_args=["tests/"], forking_requested=True, executor=None
+    )
+    outcome = SelectionOutcome(
+        executor="the run's executor",
+        use_parallel=use_parallel,
+        mutant_pytest_args=["tests/", "--no-cov"],
+        measurement=SimpleNamespace(positional_args=(), empty_lines=lambda path: frozenset()),
+    )
+
+    ctx = _mutant_exec_ctx(request, outcome)
+
+    assert (ctx.pytest_args, ctx.full_test_args) == (expected_pytest_args, ["tests/", "--no-cov"])

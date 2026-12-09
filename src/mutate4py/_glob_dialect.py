@@ -1,22 +1,11 @@
-"""The shared glob dialect.
-
-`*` matches exactly one path segment and never crosses `/`; `**` matches zero
-or more segments. A small hand-rolled translator to regex, not a general glob
-engine: `pathlib.PurePath.full_match` (which has this dialect built in) is
-3.13+, and this project supports 3.11+.
-"""
+"""Glob matching for the shared path dialect: `*` stays within one segment, `**` spans segments."""
 
 import functools
 import re
 
 
 def _at_boundary(pattern: str, idx: int) -> bool:
-    """True if idx sits before the start, past the end, or on a '/'.
-
-    Used on both sides of a run of stars to decide whether it is a whole
-    `/`-bounded path component (eligible for "**" semantics) or glued to
-    literal text (must degrade to a same-segment wildcard).
-    """
+    """True if idx is before the start, past the end, or on a '/', so a star run there is a whole component."""
     return idx < 0 or idx >= len(pattern) or pattern[idx] == "/"
 
 
@@ -30,11 +19,7 @@ def _star_run_end(pattern: str, i: int) -> int:
 
 
 def _translate_double_star(pattern: str, j: int) -> tuple[str, int]:
-    """Translate a whole-component '**' ending at j; returns (regex, new i).
-
-    Swallows a following '/' into the same optional group so a boundary
-    "**" can also match zero segments.
-    """
+    """Translate a whole-component '**' ending at j into (regex, new i), with a following '/' optional."""
     if j < len(pattern) and pattern[j] == "/":
         return "(?:.*/)?", j + 1
     return ".*", j

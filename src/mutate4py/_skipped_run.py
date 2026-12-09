@@ -1,10 +1,4 @@
-"""The report of a run that skips its Measurement (design 89 §5b).
-
-A skipped run runs no Mutant and writes nothing. It prints the skipped Measurement line, the
-Survivors its stored Manifests record (each labelled with its file, since a batch shares one block),
-and the Time line, which reads zero because no Mutant ran. Its exit code is the one a scored run gives
-for those Survivors. It prints no Mutation Report: nothing was scored in this run.
-"""
+"""The report of a run that skips its Measurement: it runs no Mutant and writes nothing."""
 
 import os
 from collections.abc import Sequence
@@ -19,11 +13,7 @@ SKIPPED_MEASUREMENT_LINE = "Measurement: skipped (code and tests unchanged since
 
 
 def recorded_survivors_kept(written: dict, scored_run: ScoredRun) -> list[tuple[str, dict]]:
-    """The survivors the written Manifest keeps on functions this run did not re-score (#106).
-
-    A skipped function is not re-run, so its recorded survivors stay as they were; they are
-    reported apart from this run's Survivors and count toward the exit code.
-    """
+    """The survivors the written Manifest keeps on functions this run did not re-score."""
     rescored = scored_run.function_scores([fn["id"] for fn in written["functions"]])
     return [(fid, s) for fid, s in recorded_survivors(written) if fid not in rescored]
 

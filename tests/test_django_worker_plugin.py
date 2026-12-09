@@ -42,3 +42,12 @@ def test_pytest_configure_never_overwrites_a_real_xdist_workerinput(monkeypatch)
     config.workerinput = {"workerid": "real-xdist-worker"}
     pytest_configure(config)
     assert config.workerinput == {"workerid": "real-xdist-worker"}
+
+
+@pytest.mark.unit
+def test_the_plugin_module_exposes_its_hook_as_a_plain_function():
+    import inspect
+
+    import mutate4py._django_worker_plugin as plugin
+
+    assert inspect.isfunction(plugin.pytest_configure)

@@ -1,10 +1,4 @@
-"""Neutralises the pytest plugins a Mutant run definitionally cannot use.
-
-Why each plugin gets its own kill switch (`--no-cov`) and never `-p no:<name>`, and why no other plugin
-is touched:
-`docs/adr/0020-single-execution-model-and-plugin-neutralisation.md`.
-Read it before adding, removing, or unguarding an entry in `_KNOWN_PLUGINS`.
-"""
+"""Neutralises the pytest plugins a Mutant run cannot use, each through its own kill switch."""
 
 import importlib.util
 import os
@@ -21,12 +15,7 @@ __all__ = ["disabled_plugin_args", "neutralising_args"]
 
 @dataclass(frozen=True)
 class _Plugin:
-    """A plugin with a kill switch.
-
-    `module` is what must be importable here. `entry_point` is the name pytest registers it under, which
-    `-p no:<entry_point>` blocks. `names` are the `-p` values, `PYTEST_PLUGINS` entries and conftest words
-    that load it: each name, or a module path beneath it.
-    """
+    """A plugin with a kill switch: its module, its flag, its `-p no:` entry point and the names that load it."""
 
     module: str
     flag: str
@@ -52,15 +41,7 @@ def neutralising_args(
     environ: Mapping[str, str] | None = None,
     cwd: str | None = None,
 ) -> list[str]:
-    """One disable flag per known plugin that is importable here and that the child pytest may load.
-
-    A flag is a pytest usage error (exit 4, "unrecognized arguments") in a pytest that does not load its
-    plugin, and a plugin that is loaded but not told to stand down corrupts the Measurement: pytest-cov's
-    Coverage pauses the Measurement's collector, so every Mutant scores Uncovered with exit 0. The second
-    failure is silent, the first is loud, so the rule is: when unsure, keep the switch.
-    A switch is dropped only when `_Session.loads` proves the child pytest, started in `cwd` with
-    `pytest_args` and `environ`, does not load the plugin.
-    """
+    """One disable flag per known plugin that is importable here and that the child pytest may load."""
     env = os.environ if environ is None else environ
     session = _Session(list(pytest_args), env, os.getcwd() if cwd is None else cwd)
     return [
@@ -74,12 +55,7 @@ def _names(plugin: _Plugin, value: str) -> bool:
 
 
 class _Session:
-    """What the pytest a run starts will load, read from the places that configure it.
-
-    The places: the session args, `PYTEST_ADDOPTS`, the `addopts` of the inifile (found the way the tests
-    digest finds it), `PYTEST_PLUGINS`, and the conftests the run loads. A source that does not parse (an
-    unbalanced quote) leaves the answer unknown, and unknown means loaded.
-    """
+    """What the pytest a run starts will load, read from the args, the environment, the inifile and the conftests."""
 
     def __init__(self, args: list[str], env: Mapping[str, str], cwd: str) -> None:
         self._args = args
@@ -93,8 +69,7 @@ class _Session:
 
     @cached_property
     def _env_and_ini(self) -> tuple[list[str], list[list[str]]] | None:
-        """The `PYTEST_ADDOPTS` tokens and the token list of each inifile `addopts` that may be in effect;
-        None when one of them does not parse."""
+        """The `PYTEST_ADDOPTS` tokens and the inifile addopts token lists, or None when one does not parse."""
         try:
             env_tokens = shlex.split(self._env.get(_ADDOPTS, ""))
             return env_tokens, [shlex.split(a) for a in config_addopts(self._cwd, self._args, self._starts)]
@@ -103,8 +78,7 @@ class _Session:
 
     @cached_property
     def _autoload(self) -> bool:
-        """Whether pytest autoloads plugins. Off needs the environment switch set non-empty, or the option in
-        the args, in `PYTEST_ADDOPTS`, or in every inifile `addopts` that may be the one in effect."""
+        """Whether pytest autoloads plugins, unless the switch, the option or every inifile addopts turns it off."""
         env_tokens, ini = self._env_and_ini or ([], [])
         switched_off = bool(self._env.get(_AUTOLOAD_SWITCH)) or _AUTOLOAD_OPTION in (*self._args, *env_tokens)
         return not (switched_off or (ini and all(_AUTOLOAD_OPTION in tokens for tokens in ini)))
@@ -130,11 +104,7 @@ class _Session:
         return False
 
     def loads(self, plugin: _Plugin) -> bool:
-        """Whether the child pytest may load `plugin`: false only when it provably does not.
-
-        It loads when a source names it (whatever else is set), or autoload is on and nothing blocks it with
-        `-p no:<entry point>`. Failing both, only a conftest naming it can still load it.
-        """
+        """Whether the child pytest may load `plugin`: false only when it provably does not."""
         if self._env_and_ini is None or any(_names(plugin, value) for value in self._plugin_values):
             return True
         blocked = _BLOCK + plugin.entry_point in self._plugin_values
@@ -154,9 +124,5 @@ def _plugin_names(tokens: Iterable[str]) -> list[str]:
 
 
 def disabled_plugin_args(pytest_args: list[str]) -> list[str]:
-    """The run's own plugin blocks (`-p no:<name>` or `-pno:<name>`), each as `-p no:<name>`.
-
-    The forking executor primes with these, so a plugin the run disables is
-    never loaded into the process every Mutant's child forks from.
-    """
+    """The run's `-p no:<name>` plugin blocks, in either spelling, each as `-p no:<name>`."""
     return [arg for name in _plugin_names(pytest_args) if name.startswith("no:") for arg in ("-p", name)]

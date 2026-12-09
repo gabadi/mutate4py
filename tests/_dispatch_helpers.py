@@ -20,7 +20,6 @@ def make_args(**kwargs):
         manifest_file=False,
         verbose=False,
         exclude=None,
-        prune_dirs=(),
         no_fork=False,
         allow_survivors=False,
     )

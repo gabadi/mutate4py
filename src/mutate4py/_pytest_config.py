@@ -1,11 +1,4 @@
-"""Where pytest's configuration declares its `testpaths`, read the way pytest reads them.
-
-`_collection_roots` in `_tests_fingerprint` widens a run's walk to these paths when
-the run names no path of its own. pytest takes the first configuration file that
-configures it: pytest.ini, then the `[tool.pytest.ini_options]` table of
-pyproject.toml, then the `[pytest]` section of tox.ini, then `[tool:pytest]` of
-setup.cfg. This module is stdlib-only, so it sits in `primitives` (see tach.toml).
-"""
+"""Where pytest's configuration declares its `testpaths`, read the way pytest reads them."""
 
 import configparser
 import glob
@@ -49,12 +42,7 @@ def _pyproject_testpaths(cwd: str) -> list[str] | None:
 
 
 def _declared_testpaths(cwd: str) -> list[str]:
-    """The `testpaths` patterns of the configuration file pytest reads from `cwd`.
-
-    pytest takes the first file that configures it: pytest.ini (even when empty),
-    then the `[tool.pytest.ini_options]` table of pyproject.toml, then the `[pytest]`
-    section of tox.ini, then the `[tool:pytest]` section of setup.cfg. None of them: no patterns.
-    """
+    """The `testpaths` patterns of the first configuration file pytest reads from `cwd`; none when it has none."""
     pytest_ini = os.path.join(cwd, "pytest.ini")
     if os.path.isfile(pytest_ini):
         return _ini_testpaths(pytest_ini, "pytest") or []
@@ -68,11 +56,7 @@ def _declared_testpaths(cwd: str) -> list[str]:
 
 
 def configured_testpaths(cwd: str) -> list[str]:
-    """The configured `testpaths`, each glob expanded as pytest expands it.
-
-    A file that does not parse, and a glob that matches nothing, yield no root
-    for that entry. When no entry matches, the walk widens to `cwd`, as pytest does.
-    """
+    """The configured `testpaths`, each glob expanded as pytest expands it."""
     found: list[str] = []
     for pattern in _declared_testpaths(cwd):
         found.extend(sorted(glob.glob(os.path.join(cwd, pattern), recursive=True)))

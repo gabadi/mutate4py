@@ -182,13 +182,23 @@ def test_help_lists_exclude(monkeypatch, capsys):
 
 
 @pytest.mark.unit
-def test_build_parser_declares_the_file_scratch_field():
-    """The parser declares args.file as a field of its Namespace, defaulting to None."""
+def test_build_parser_declares_no_scratch_fields():
     from mutate4py.__main__ import _build_parser
 
     args = _build_parser().parse_args(["a.py"])
     assert args.files == ["a.py"]
-    assert args.file is None
+    assert not hasattr(args, "file")
+    assert not hasattr(args, "prune_dirs")
+
+
+@pytest.mark.unit
+def test_main_logger_is_a_child_of_the_mutate4py_logger():
+    import logging
+
+    from mutate4py.__main__ import _logger
+
+    assert _logger.name == "mutate4py.__main__"
+    assert _logger.parent is logging.getLogger("mutate4py")
 
 
 @pytest.mark.unit

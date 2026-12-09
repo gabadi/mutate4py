@@ -1,10 +1,4 @@
-"""Manifest storage adapters for the run loop: sidecar JSON (--manifest-file)
-vs. the embedded source footer, behind one read-by-location / write-by-location
-interface. `_manifest.py` owns the manifest *format*; this module owns
-manifest *storage* — where a manifest lives and how it's read/written, not
-what reconciling two manifests means (that stays in `_runner.py`, alongside
-the one caller that decides it).
-"""
+"""Manifest storage adapters for the run loop: a sidecar JSON file or the embedded source footer."""
 
 import dataclasses
 
@@ -32,11 +26,7 @@ def _sidecar_path(source_path: str) -> str:
 
 
 def read_sidecar_manifest(source_path: str) -> tuple[dict | None, bool]:
-    """Read source_path's manifest from its own sidecar JSON file.
-
-    Missing sidecar, parse failure, or valid-but-non-dict JSON => (None, False),
-    never an error (mirrors extract_manifest).
-    """
+    """Read source_path's manifest from its sidecar JSON file; a missing or invalid one gives (None, False)."""
     return read_json_sidecar(_sidecar_path(source_path))
 
 
@@ -60,12 +50,7 @@ def _write_manifest_output(
     write_source: bool = True,
     write_manifest: bool = True,
 ) -> None:
-    """Write clean_source/manifest to their configured storage (sidecar or in-source footer).
-
-    In embed mode (loc.manifest_file is False) source and footer are always written
-    together as one file, so write_source/write_manifest are ignored there: a manifest of
-    None writes the source with no footer, which is how a run that wrote no manifest leaves a file that had none.
-    """
+    """Write clean_source and manifest to their configured storage, as one file when they are embedded."""
     if loc.manifest_file:
         if write_source:
             with open(loc.path, "w") as f:

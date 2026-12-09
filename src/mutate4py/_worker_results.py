@@ -1,6 +1,4 @@
-"""Pure tallies over a parallel dispatch's per-Mutant result dicts, kept apart from
-`_workers.py`'s provisioning and dispatch so each stays small enough to read whole.
-"""
+"""Pure tallies over a parallel dispatch's per-Mutant result dicts."""
 
 import dataclasses
 from collections import defaultdict
@@ -26,11 +24,7 @@ __all__ = [
 
 @dataclasses.dataclass
 class ParallelRunResult:
-    """What one parallel dispatch hands back: the tallies, the Survivors in site
-    order, the selection tally (None without a selection source), the Mutants'
-    timing, and the Executor description the Workers gave of themselves. `confirmation`
-    is what the Workers' own confirmation of their Survivors gave, None when they made none
-    and the caller confirms `survivors` itself."""
+    """What one parallel dispatch hands back: tallies, Survivors, selection, timing and confirmation."""
 
     counts: dict[str, int]
     survivors: list[Site]
@@ -109,9 +103,6 @@ def _build_result(groups: list[WorkerGroupOutcome], results: list[dict], *, with
 
 
 def _drop_one_result_if_injected(worker_results: list[dict], *, short_fail: bool) -> list[dict]:
-    """Test-injection seam (_MUTATE4PY_TEST_WORKER_SHORT_RESULT=1): silently
-    lose one Worker's last result, so run_parallel's own
-    results-vs-sites reconciliation can be proven to fire."""
     if short_fail and worker_results:
         return worker_results[:-1]
     return worker_results

@@ -1,12 +1,4 @@
-"""The executor interface both mutant-execution paths implement: prime once
-for a given `cwd`, then run a given pytest argument list under a timeout and
-report how the mutant classified.
-
-`ForkingExecutor` (`_forking_executor.py`) and `SubprocessExecutor`
-(`_subprocess_executor.py`) both satisfy this structurally — no inheritance
-required, so the run loop that only ever holds `Executor` never needs to
-know which one it has.
-"""
+"""The executor interface both mutant-execution paths implement: prime once, then run pytest and classify it."""
 
 import dataclasses
 import enum
@@ -75,12 +67,7 @@ def _mixed_description(forked: list[ExecutorDescription], plain: list[ExecutorDe
 
 
 def combine_descriptions(descriptions: list[ExecutorDescription]) -> ExecutorDescription:
-    """One Executor line for a parallel run, from the description each Worker gave of its own executor.
-
-    All forking: forking, with each of the Workers' mode counts summed. None forking:
-    subprocess, with the distinct reasons they gave. A mix: mixed, naming how many
-    Workers forked and why the rest did not.
-    """
+    """One Executor line for a parallel run, combining each Worker's description: forking, subprocess, or mixed."""
     if not descriptions:
         raise ValueError("no Workers to describe")
     forked, plain = _split_by_mode(descriptions)
@@ -93,12 +80,7 @@ def combine_descriptions(descriptions: list[ExecutorDescription]) -> ExecutorDes
 
 @dataclasses.dataclass
 class MutantTiming:
-    """Wall time a run spent on its Mutants and on survivor confirmation, for the report's Time line.
-
-    A timed-out Mutant lands in the timeouts bucket rather than the mutants one,
-    so a run dominated by hangs shows as such. A confirmation timeout folds into
-    killed, the same way the Mutation Report counts it (ADR 0011).
-    """
+    """Wall time a run spent on its Mutants and on survivor confirmation, for the report's Time line."""
 
     mutants_seconds: float = 0.0
     mutants_count: int = 0
@@ -149,15 +131,13 @@ class Executor(Protocol):
         args: list[str],
         timeout: float,
         *,
-        control: bool = False,  # mutate4py: equivalent a Protocol method has no body that reads the flag
+        control: bool,
     ) -> str:
-        """Run pytest once over args and classify how it ended.
-
-        `control` marks a Control run: a re-run of the same args on the original code, which proves nothing
-        about a Mutant. An Executor that counts its Mutants leaves a Control run out of the count.
-        """
+        """Run pytest once over args and classify how it ended; a control run is not counted as a Mutant."""
         ...
 
     def describe(self) -> ExecutorDescription: ...
 
     def fresh_interpreter(self) -> "Executor": ...
+
+    def close(self) -> None: ...

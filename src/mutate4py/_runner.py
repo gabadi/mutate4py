@@ -82,11 +82,7 @@ def run_scan(
 
 @dataclasses.dataclass
 class SelectionOutcome:
-    """Result of the Measurement, site selection, and mutant-run prep.
-
-    error_code is set (and every other field left at its default) when the run
-    must stop early — the caller checks it before touching anything else.
-    """
+    """Result of the Measurement, site selection and mutant-run prep; error_code set means the run stops early."""
 
     error_code: int | None = None
     selected_sites: list[Site] = dataclasses.field(default_factory=list)
@@ -139,15 +135,11 @@ def _prepare_baseline_and_executor(
         overhead=measurement.per_mutant_overhead,
         budget_of=lambda node_ids: measurement.budget_of(ALL if node_ids is None else node_ids),
     )
-    # A run with nothing selected never forks, and the Executor line says why: the user's --no-fork
-    # first, else the empty selection.
     no_fork_reason = None
     if not request.forking_requested:
         no_fork_reason = "--no-fork"
     elif not selected_sites:
         no_fork_reason = "no Mutants selected"
-    # A caller-supplied executor is used as-is, never re-primed: the caller owns it
-    # (a fake in tests, or one primed by a longer-lived caller).
     executor = request.executor
     if executor is None:
         executor = select_executor(
@@ -162,26 +154,15 @@ def _prepare_baseline_and_executor(
 
 
 def _select_and_prepare(request: RunMutationsRequest, setup: RunSetup, max_workers: int) -> SelectionOutcome:
-    """Gate the run's Mutants on the Measurement's covered lines (Empty context included),
-    select sites, print the header, and prepare the executor.
-
-    Returns a SelectionOutcome with error_code set if the Measurement fails — the caller
-    must check that before using any other field.
-    """
+    """Gate the Mutants on the covered lines, select the sites, print the header and prepare the executor."""
     abs_source = os.path.abspath(request.path)
     try:
         measurement = _run_measurement(request, abs_source)
     except (MeasurementFailed, CoverageCoreRefused) as exc:
         code, message = measurement_failure(exc)
-        # .info, not .error: this single-file path has always written its
-        # baseline failures to stdout (unlike _dispatch.py's directory
-        # path, which sends the equivalent messages to stderr) — preserved
-        # verbatim rather than "fixed" as a side effect of this migration.
         _logger.info(message)
         return SelectionOutcome(error_code=code)
     covered_lines = set(measurement.covered_lines(abs_source))
-    # The digests read the Measurement, not the Mutants, so they are taken before any Site is selected: a function
-    # whose stored tests digest moved joins the changed set and is selected like any changed function (#106).
     digests = fresh_digests(measurement, abs_source, setup.loaded.clean_source)
     apply_digest_changes(setup.loaded, digests)
 
@@ -261,9 +242,6 @@ def _scored_run_for(
 def _mutant_exec_ctx(
     request: RunMutationsRequest, outcome: SelectionOutcome, markers: dict[int, str] | None = None
 ) -> MutantExecCtx:
-    # Parallel Workers compute the plugin kill switches inside their own
-    # interpreter (the one that runs pytest); the orchestrator's list is
-    # for the serial path only.
     return MutantExecCtx(
         path=request.path,
         cwd=request.cwd,
@@ -274,34 +252,24 @@ def _mutant_exec_ctx(
         max_workers=outcome.max_workers,
         use_parallel=outcome.use_parallel,
         abs_source_path=os.path.abspath(request.path),
-        # The Measurement selects: it names the tests that reached each line (issue #96).
         selection_source=outcome.measurement,
         forking_requested=request.forking_requested,
         positionals=outcome.measurement.positional_args,
         ran_at_import=outcome.measurement.empty_lines(os.path.abspath(request.path)),
-        # The full set, with the plugin kill switches the orchestrator's serial path also runs under.
-        confirm_args=outcome.mutant_pytest_args,
+        full_test_args=outcome.mutant_pytest_args,
         markers=markers or {},
     )
 
 
 def _close_executor(executor: object) -> None:
-    """Stop the executor this run selected if it holds a process (the fork server).
-
-    A caller-supplied executor is the caller's to close.
-    """
+    """Close the executor if it holds a process, such as the fork server."""
     close = getattr(executor, "close", None)
     if close is not None:
         close()
 
 
 def run_mutations(request: RunMutationsRequest) -> int:
-    """Execute the mutation run loop.
-
-    Returns 0, 1 (baseline/worker failure), 2 (no test ran for a Mutant or
-    usage error), or 3 (the run finished with at least one unaccepted survivor and
-    allow_survivors is false).
-    """
+    """Execute the mutation run loop; 0 ok, 1 baseline or worker failure, 2 no test or usage, 3 survivors."""
     try:
         return _run_loop(request)
     except EquivalentMarkerError as exc:
@@ -350,7 +318,6 @@ def _run_loop(request: RunMutationsRequest) -> int:
             original_source=setup.loaded.source,
         )
     if result.error_msg is not None:
-        # .info, not .error: this has always gone to stdout, like the cov_error branch above.
         _logger.info(result.error_msg)
         return 1
     recorded = recorded_survivors_kept(written, scored_run)
@@ -364,13 +331,7 @@ def _report_run(
     scored_run: ScoredRun,
     recorded: Sequence[tuple[str, dict]] = (),
 ) -> int:
-    """Print the run's report block and return its exit code.
-
-    recorded holds the survivors the Manifest kept on functions this run did not re-score (#106). They print
-    apart from this run's Survivors and count toward the exit code the same way.
-    """
-    # A run handed its Measurement is one file of a batch: the caller prints the
-    # Measurement and overhead lines once for the whole batch.
+    """Print the run's report block, kept survivors included, and return its exit code."""
     measured_here = request.measurement is None
     overhead = overhead_info(outcome.overhead_duration, outcome.baseline_duration) if measured_here else None
     selection = result.selection_counts

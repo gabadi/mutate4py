@@ -22,15 +22,13 @@ from mutate4py._forking_executor import (
     loaded_files,
     refuse_fork_unsafe_plugins,
 )
-from mutate4py._forking_executor import _run_pytest_output_suppressed, _wait_for_child
+from mutate4py._forking_executor import _forkserver_scratch_under_cwd, _run_pytest_output_suppressed, _wait_for_child
 from mutate4py._plugin_neutralisation import neutralising_args
-
-_NO_TACH = ["-p", "no:tach"]
 
 
 @pytest.mark.unit
 def test_run_counts_a_mutant_by_the_mode_its_child_reported_and_leaves_a_control_run_out(tmp_path, monkeypatch):
-    executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(tmp_path / "calc.py"), prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(tmp_path / "calc.py"))
     monkeypatch.setattr(executor, "_mode", "swap")
     monkeypatch.setattr(executor, "_fork_and_wait", lambda child, timeout: "survived")
 
@@ -44,6 +42,19 @@ def test_run_counts_a_mutant_by_the_mode_its_child_reported_and_leaves_a_control
     assert executor.describe().render() == "forking (fresh import 0, swap 0, fresh interpreter 0)"
     assert executor.run(["-q"], 5.0) == "survived"
     assert executor.describe().render() == "forking (fresh import 0, swap 1, fresh interpreter 0)"
+
+
+@pytest.mark.unit
+def test_the_forkserver_scratch_dir_sits_under_cwd_so_the_projects_conftest_is_found(tmp_path):
+    scratch = _forkserver_scratch_under_cwd(str(tmp_path))
+    assert os.path.commonpath([scratch, str(tmp_path)]) == str(tmp_path)
+    assert os.path.basename(scratch) == "forkserver"
+
+
+@pytest.mark.unit
+def test_closing_a_forking_executor_has_nothing_to_release(tmp_path):
+    executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(tmp_path / "calc.py"))
+    assert executor.close() is None
 
 
 @pytest.mark.unit
@@ -150,7 +161,7 @@ def _write_fixture_project(tmp_path, *, target_body: str, test_body: str, confte
 
 
 _ADD_TEST_BODY = "from {mod} import add\ndef test_add():\n    assert add(2, 2) == 4\n"
-_ARGS = [*_NO_TACH, "-q", "tests"]
+_ARGS = ["-q", "tests"]
 
 
 @pytest.mark.system
@@ -160,7 +171,7 @@ def test_prime_succeeds_when_target_not_pre_imported(tmp_path):
         target_body="def add(a, b):\n    return a + b\n",
         test_body=_ADD_TEST_BODY,
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
 
 
@@ -177,7 +188,7 @@ def test_prime_and_run_import_from_cwd_without_root_conftest(tmp_path):
         f"from under_test_{n} import add\n\n\ndef test_add():\n    assert add(2, 2) == 4\n"
     )
     saved = list(sys.path)
-    executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(target), prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(target))
     executor.prime()
     assert executor.run(_ARGS, timeout=30.0) == "survived"
     assert sys.path == saved
@@ -210,11 +221,11 @@ def test_prime_neutralises_plugins_on_its_own_collect_only_call(tmp_path, monkey
 
     monkeypatch.setattr(mutate4py._forking_executor, "_run_pytest_output_suppressed", spy)
 
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
 
     assert captured_args, "prime() must invoke pytest.main() via _run_pytest_output_suppressed"
-    assert set(neutralising_args(_NO_TACH, cwd=cwd)) <= set(captured_args[0])
+    assert set(neutralising_args([], cwd=cwd)) <= set(captured_args[0])
 
 
 @pytest.mark.unit
@@ -228,7 +239,7 @@ def test_prime_in_a_folder_holding_only_a_forkserver_scratch_dir_writes_the_self
 
     monkeypatch.setattr(mutate4py._forking_executor, "neutralising_args", lambda args, cwd: [])
     monkeypatch.setattr(mutate4py._forking_executor, "_run_pytest_output_suppressed", stop_before_collecting)
-    executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(tmp_path / "calc.py"), prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(tmp_path / "calc.py"))
 
     with pytest.raises(RuntimeError, match="stop"):
         executor.prime()
@@ -243,7 +254,7 @@ def test_run_survives_when_tests_pass(tmp_path):
         target_body="def add(a, b):\n    return a + b\n",
         test_body=_ADD_TEST_BODY,
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
     status = executor.run(_ARGS, timeout=30.0)
     assert status == "survived"
@@ -257,7 +268,7 @@ def test_a_control_run_is_left_out_of_the_mode_counts_describe_gives(tmp_path):
         target_body="def add(a, b):\n    return a + b\n",
         test_body=_ADD_TEST_BODY,
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
     assert executor.run(_ARGS, timeout=30.0, control=True) == "survived"
     assert executor.describe().render() == "forking (fresh import 0, swap 0, fresh interpreter 0)"
@@ -272,7 +283,7 @@ def test_run_killed_when_tests_fail(tmp_path):
         target_body="def add(a, b):\n    return a - b\n",
         test_body=_ADD_TEST_BODY,
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
     status = executor.run(_ARGS, timeout=30.0)
     assert status == "killed"
@@ -286,7 +297,7 @@ def test_run_reports_no_tests_collected_when_filter_deselects_everything(tmp_pat
         target_body="def add(a, b):\n    return a + b\n",
         test_body=_ADD_TEST_BODY,
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
     status = executor.run([*_ARGS, "-k", "no_such_test_name"], timeout=30.0)
     assert status == "no-tests-collected"
@@ -300,7 +311,7 @@ def test_run_reports_usage_error_for_a_bad_argument(tmp_path):
         target_body="def add(a, b):\n    return a + b\n",
         test_body=_ADD_TEST_BODY,
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
     status = executor.run([*_ARGS, "--not-a-real-flag-xyz"], timeout=30.0)
     assert status == "usage-error"
@@ -314,7 +325,7 @@ def test_run_picks_up_post_prime_mutation_from_disk(tmp_path):
         target_body="def add(a, b):\n    return a + b\n",
         test_body=_ADD_TEST_BODY,
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
 
     status = executor.run(_ARGS, timeout=30.0)
@@ -342,7 +353,7 @@ def test_run_reports_timeout_and_kills_child(tmp_path):
             "import time\nfrom {mod} import add\ndef test_add():\n    time.sleep(5)\n    assert add(2, 2) == 4\n"
         ),
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
     status = executor.run(_ARGS, timeout=0.5)
     assert status == "timeout"
@@ -368,7 +379,7 @@ def test_describe_counts_each_mutant_run_as_a_fresh_import(tmp_path):
         target_body="def add(a, b):\n    return a + b\n",
         test_body=_ADD_TEST_BODY,
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
     executor.run(_ARGS, timeout=30.0)
     executor.run(_ARGS, timeout=30.0)
@@ -384,7 +395,7 @@ def test_run_does_not_leak_child_stdout(tmp_path, capsys):
             "from {mod} import add\ndef test_add():\n    print('SHOULD_NOT_APPEAR')\n    assert add(2, 2) == 4\n"
         ),
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
     executor.run(_ARGS, timeout=30.0)
     captured = capsys.readouterr()
@@ -413,7 +424,7 @@ def test_a_target_the_conftest_imports_is_swapped_into_its_live_function(tmp_pat
         test_body=_ADD_TEST_BODY,
         conftest_body="import {mod}\n",
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
     assert executor.run(_ARGS, timeout=30.0) == "survived"
     with open(target, "w") as f:
@@ -430,7 +441,7 @@ def test_a_swap_the_import_time_check_refuses_runs_in_a_fresh_interpreter(tmp_pa
         test_body=_ADD_TEST_BODY,
         conftest_body="import {mod}\n",
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH, ran_at_import=frozenset({2}))
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target, ran_at_import=frozenset({2}))
     executor.prime()
     with open(target, "w") as f:
         f.write("def add(a, b):\n    return a - b\n\n\nSEED = add(1, 1)\n")
@@ -600,7 +611,7 @@ def test_describe_names_the_file_mode_prime_settled_on_for_the_guarded_file(tmp_
         target_body="def add(a, b):\n    return a + b\n",
         test_body=_ADD_TEST_BODY,
     )
-    executor = ForkingExecutor(cwd=cwd, guarded_path=target, prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=cwd, guarded_path=target)
     executor.prime()
     assert executor.describe().file_mode == "fresh import"
 
@@ -618,6 +629,6 @@ def test_fresh_interpreter_is_a_subprocess_executor_over_the_same_tree_and_file(
 
 @pytest.mark.unit
 def test_an_executor_that_has_not_primed_describes_an_empty_file_mode(tmp_path):
-    executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(tmp_path / "calc.py"), prime_args=_NO_TACH)
+    executor = ForkingExecutor(cwd=str(tmp_path), guarded_path=str(tmp_path / "calc.py"))
 
     assert executor.describe().file_mode == ""

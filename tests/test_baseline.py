@@ -81,6 +81,7 @@ def test_run_mutations_measurement_failure_exits_1(tmp_path, caplog):
 
     assert rc == 1
     assert "baseline failed: " in caplog.text
+    assert [r.levelno for r in caplog.records if "baseline failed" in r.getMessage()] == [logging.INFO]
     assert "tests/test_always_fails.py::test_fail" in caplog.text
     assert "Mutation Report" not in caplog.text
     assert not os.path.exists(src_path + ".bak")

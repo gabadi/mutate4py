@@ -372,6 +372,12 @@ class _FakeExecutor:
     def describe(self):
         return ExecutorDescription(mode="subprocess", reason="--no-fork")
 
+    def fresh_interpreter(self):
+        return self
+
+    def close(self):
+        pass
+
 
 @pytest.mark.unit
 def test_injected_executor_receives_narrowed_dispatch_and_is_never_primed(tmp_path, monkeypatch):

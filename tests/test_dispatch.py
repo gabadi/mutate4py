@@ -244,8 +244,20 @@ def test_collect_union_files_single_root_returns_survivors(tmp_path):
     from mutate4py._dispatch import _collect_union_files
 
     d = _make_pkg_tree(tmp_path)
-    args = make_args(file=d, exclude=["**/sub/*.py"])
-    assert _collect_union_files(args, [d]) == [
+    args = make_args(exclude=["**/sub/*.py"])
+    assert _collect_union_files(args, [d], ()) == [
+        os.path.join(d, "__init__.py"),
+        os.path.join(d, "mod.py"),
+    ]
+
+
+@pytest.mark.unit
+def test_collect_union_files_skips_the_given_prune_dirs(tmp_path):
+    from mutate4py._dispatch import _collect_union_files
+
+    d = _make_pkg_tree(tmp_path)
+    args = make_args()
+    assert _collect_union_files(args, [d], (os.path.join(d, "sub"),)) == [
         os.path.join(d, "__init__.py"),
         os.path.join(d, "mod.py"),
     ]
@@ -257,9 +269,9 @@ def test_collect_union_files_single_root_raises_when_all_excluded(tmp_path):
     from mutate4py._target_resolution import NoFilesToProcessError
 
     d = _make_pkg_tree(tmp_path)
-    args = make_args(file=d, exclude=["**/*.py"])
+    args = make_args(exclude=["**/*.py"])
     with pytest.raises(NoFilesToProcessError):
-        _collect_union_files(args, [d])
+        _collect_union_files(args, [d], ())
 
 
 @pytest.mark.unit
@@ -268,9 +280,9 @@ def test_collect_union_files_single_root_verbose_reports_before_raising(tmp_path
     from mutate4py._target_resolution import NoFilesToProcessError
 
     d = _make_pkg_tree(tmp_path)
-    args = make_args(file=d, exclude=["**/*.py"], verbose=True)
+    args = make_args(exclude=["**/*.py"], verbose=True)
     with pytest.raises(NoFilesToProcessError):
-        _collect_union_files(args, [d])
+        _collect_union_files(args, [d], ())
     assert capsys.readouterr().out.count("Excluded: ") == 4
 
 
@@ -278,8 +290,8 @@ def test_collect_union_files_single_root_verbose_reports_before_raising(tmp_path
 def test_raise_if_target_excluded_returns_when_no_match(tmp_path):
     from mutate4py._dispatch import _raise_if_target_excluded
 
-    args = make_args(file="pkg/mod.py", exclude=["*/other.py"])
-    _raise_if_target_excluded(args)
+    args = make_args(exclude=["*/other.py"])
+    _raise_if_target_excluded(args, "pkg/mod.py")
 
 
 @pytest.mark.unit
@@ -287,9 +299,9 @@ def test_raise_if_target_excluded_raises_on_match(capsys):
     from mutate4py._dispatch import _raise_if_target_excluded
     from mutate4py._target_resolution import NoFilesToProcessError
 
-    args = make_args(file="pkg/mod.py", exclude=["*/mod.py"])
+    args = make_args(exclude=["*/mod.py"])
     with pytest.raises(NoFilesToProcessError):
-        _raise_if_target_excluded(args)
+        _raise_if_target_excluded(args, "pkg/mod.py")
     assert capsys.readouterr().out == ""
 
 
@@ -298,9 +310,9 @@ def test_raise_if_target_excluded_verbose_names_the_target(capsys):
     from mutate4py._dispatch import _raise_if_target_excluded
     from mutate4py._target_resolution import NoFilesToProcessError
 
-    args = make_args(file="pkg/mod.py", exclude=["*/mod.py"], verbose=True)
+    args = make_args(exclude=["*/mod.py"], verbose=True)
     with pytest.raises(NoFilesToProcessError):
-        _raise_if_target_excluded(args)
+        _raise_if_target_excluded(args, "pkg/mod.py")
     assert capsys.readouterr().out == "Excluded: pkg/mod.py\n"
 
 
@@ -481,7 +493,7 @@ def test_collect_union_files_unions_and_dedups_across_roots(tmp_path):
     (a_dir / "a.py").write_text("x = 1\n")
     (b_dir / "b.py").write_text("x = 2\n")
     args = make_args(exclude=None, verbose=False)
-    files = _collect_union_files(args, [str(a_dir), str(b_dir), str(a_dir)])
+    files = _collect_union_files(args, [str(a_dir), str(b_dir), str(a_dir)], ())
     assert files == [str(a_dir / "a.py"), str(b_dir / "b.py")]
 
 
@@ -496,7 +508,7 @@ def test_collect_union_files_raises_when_the_whole_union_is_empty(tmp_path):
     b_dir.mkdir()
     args = make_args(exclude=None, verbose=False)
     with pytest.raises(NoFilesToProcessError):
-        _collect_union_files(args, [str(a_dir), str(b_dir)])
+        _collect_union_files(args, [str(a_dir), str(b_dir)], ())
 
 
 @pytest.mark.unit
@@ -510,6 +522,33 @@ def test_collect_union_files_verbose_reports_excluded_per_root(tmp_path, capsys)
     (a_dir / "a.py").write_text("x = 1\n")
     (b_dir / "b.py").write_text("x = 2\n")
     args = make_args(exclude=["**/b.py"], verbose=True)
-    files = _collect_union_files(args, [str(a_dir), str(b_dir)])
+    files = _collect_union_files(args, [str(a_dir), str(b_dir)], ())
     assert files == [str(a_dir / "a.py")]
     assert f"Excluded: {b_dir / 'b.py'}" in capsys.readouterr().out
+
+
+@pytest.mark.unit
+def test_collect_union_files_single_root_dedups_symlink_aliases(tmp_path):
+    from mutate4py._dispatch import _collect_union_files
+
+    d = _make_pkg_tree(tmp_path)
+    os.symlink(os.path.join(d, "mod.py"), os.path.join(d, "alias.py"))
+    files = _collect_union_files(make_args(), [d], ())
+    mod_real = os.path.realpath(os.path.join(d, "mod.py"))
+    assert [os.path.realpath(f) for f in files].count(mod_real) == 1
+    assert len(files) == 4
+
+
+@pytest.mark.unit
+def test_dispatch_missing_target_reports_unreadable_before_excluded(monkeypatch, capsys):
+    import mutate4py._dispatch as m
+
+    monkeypatch.setattr(m, "check_run_env", lambda *a: None)
+    monkeypatch.setattr(m, "_resolve_roots", lambda args: (["missing/mod.py"], ()))
+    args = make_args(exclude=["*/mod.py"])
+    with pytest.raises(SystemExit) as exc:
+        m._dispatch(args)
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert "missing/mod.py" in captured.err
+    assert "Excluded" not in captured.out

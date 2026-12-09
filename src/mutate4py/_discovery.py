@@ -15,13 +15,12 @@ class Site:
     col: int
     end_line: int
     end_col: int
-    function_id: str  # empty string for module-level sites
-    orig_text: str  # original source text of the mutable node (operator token for unary sites)
-    mutant_text: str  # mutated replacement text
-    desc: str  # "<node source> -> <mutant node source>"; unary shows the node, not the token
+    function_id: str
+    orig_text: str
+    mutant_text: str
+    desc: str
 
 
-# (line, col, end_line, end_col, function_id, orig_text, mutant_text, desc) before sorting.
 _RawSite = tuple[int, int, int, int, str, str, str, str]
 
 _ARITH_OPS = {ast.Add, ast.Sub, ast.Mult}
@@ -31,7 +30,6 @@ _IDENTITY_OPS = {ast.Is, ast.IsNot}
 _MEMBERSHIP_OPS = {ast.In, ast.NotIn}
 _COMPARE_OPS = _RELATIONAL_OPS | _EQUALITY_OPS | _IDENTITY_OPS | _MEMBERSHIP_OPS
 
-# Operator text tokens (original -> mutant)
 _ARITH_TOKEN_MUTATIONS: dict[type, tuple[str, str]] = {
     ast.Add: ("+", "-"),
     ast.Sub: ("-", "+"),
@@ -56,19 +54,13 @@ _BOOL_OP_TOKEN_MUTATIONS: dict[type, tuple[str, str]] = {
     ast.Or: ("or", "and"),
 }
 
-# Unary operators whose token is deleted (ADR 0024)
 _UNARY_TOKENS: dict[type, str] = {ast.Not: "not", ast.USub: "-"}
 _WORD_CHAR = re.compile(r"\w")
+_COMMENT = re.compile(r"#[^\n]*")
 
 
 def _format_function_id(ancestors: list[ast.AST]) -> str:
-    """Return the formatted function-unit id for a site, given its ancestor chain.
-
-    Nested def/lambda fold into the outermost enclosing named function unit.
-    Method attribution uses the class of that outermost function.
-    A Site in a class body outside every method takes its innermost class's id.
-    Returns empty string for module-level code.
-    """
+    """Formatted function-unit id for a site's ancestor chain; nested defs fold into the outermost function."""
     outermost_fn = None
     outermost_idx = -1
     for i, ancestor in enumerate(ancestors):
@@ -95,18 +87,12 @@ def _build_line_index(source: str) -> list[int]:
 
 @functools.lru_cache(maxsize=4096)
 def _line_utf8_bytes(source: str, line_start: int, line_end: int) -> bytes:
-    """Cache a line's UTF-8 encoding; reused across the several _abs_offset
-    calls made per mutable node and across nodes/mutants sharing the line."""
+    """UTF-8 encoding of one source line, cached across the _abs_offset calls that share it."""
     return source[line_start:line_end].encode("utf-8")
 
 
 def _abs_offset(source: str, line_index: list[int], lineno: int, byte_col_offset: int) -> int:
-    """Convert 1-based lineno + 0-based UTF-8 byte col_offset to absolute character offset.
-
-    ast col_offset/end_col_offset are UTF-8 byte offsets within the line, not
-    character offsets, so any multi-byte character earlier on the line requires
-    re-decoding to find the true character column.
-    """
+    """Convert a 1-based lineno and a 0-based UTF-8 byte col_offset to an absolute character offset."""
     line_start = line_index[lineno - 1]
     line_end = line_index[lineno] if lineno < len(line_index) else len(source)
     line_bytes = _line_utf8_bytes(source, line_start, line_end)
@@ -121,9 +107,13 @@ def _node_text(source: str, line_index: list[int], node: ast.AST) -> str:
     return source[start:end]
 
 
-def _replace_op_token(node_text: str, orig_op: str, mutant_op: str) -> str:
-    """Replace the first occurrence of orig_op (as whole token) in node_text."""
-    return node_text.replace(orig_op, mutant_op, 1)
+def _swap_operator(between: str, orig_op: str, mutant_op: str) -> str:
+    """Replace the operator token in the text between two operands, skipping any comment there."""
+    masked = _COMMENT.sub(lambda comment: " " * len(comment.group()), between)
+    at = masked.find(orig_op)
+    if at < 0:
+        return between
+    return between[:at] + mutant_op + between[at + len(orig_op) :]
 
 
 def _mutate_binop(source: str, line_index: list[int], node: ast.BinOp) -> tuple[str, str] | None:
@@ -137,7 +127,7 @@ def _mutate_binop(source: str, line_index: list[int], node: ast.BinOp) -> tuple[
     right_start = _abs_offset(source, line_index, node.right.lineno, node.right.col_offset)  # type: ignore[attr-defined]
     node_start = _abs_offset(source, line_index, node.lineno, node.col_offset)  # type: ignore[attr-defined]
     between = source[left_end:right_start]
-    new_between = between.replace(orig_op, mutant_op, 1)
+    new_between = _swap_operator(between, orig_op, mutant_op)
     if new_between == between:
         return None
     rel_left_end = left_end - node_start
@@ -159,7 +149,7 @@ def _mutate_compare(source: str, line_index: list[int], node: ast.Compare) -> tu
         right_start = _abs_offset(source, line_index, right_node.lineno, right_node.col_offset)  # type: ignore[attr-defined]
         node_start = _abs_offset(source, line_index, node.lineno, node.col_offset)  # type: ignore[attr-defined]
         between = source[left_end:right_start]
-        new_between = between.replace(orig_op, mutant_op, 1)
+        new_between = _swap_operator(between, orig_op, mutant_op)
         if new_between == between:
             continue
         rel_left_end = left_end - node_start
@@ -180,8 +170,7 @@ def _mutate_boolop(source: str, line_index: list[int], node: ast.BoolOp) -> tupl
     second_start = _abs_offset(source, line_index, node.values[1].lineno, node.values[1].col_offset)  # type: ignore[attr-defined]
     node_start = _abs_offset(source, line_index, node.lineno, node.col_offset)  # type: ignore[attr-defined]
     between = source[first_end:second_start]
-    # Replace " and " or " or " with space-padded mutant
-    new_between = between.replace(orig_op, mutant_op, 1)
+    new_between = _swap_operator(between, orig_op, mutant_op)
     if new_between == between:
         return None
     rel_first_end = first_end - node_start
@@ -196,15 +185,7 @@ def _neighbour_is_word(source: str, offset: int) -> bool:
 
 
 def _mutate_unary(source: str, line_index: list[int], node: ast.UnaryOp) -> tuple[str, str, int, str]:
-    """Return (orig_token, mutant_text, end_col, desc) for a `not` or `-` deletion.
-
-    Only called for a node that `_is_mutable` accepted, so its operator is in
-    `_UNARY_TOKENS`. The splice span is the operator token plus the [ \\t]* run
-    after it, never the operand. end_col is a UTF-8 byte column as ast reports
-    them; the token and the run are ASCII, so the byte width equals the
-    character width. desc is display only: the node source with that run
-    removed (`not x -> x`).
-    """
+    """Return (token, mutant_text, end_col, desc) for a not or - deletion spliced over the token and its blanks."""
     token = _UNARY_TOKENS[type(node.op)]
     start = _abs_offset(source, line_index, node.lineno, node.col_offset)
     run_end = start + len(token)

@@ -18,6 +18,11 @@ class FakeExecutor:
         self._lock = threading.Lock()
         self.calls: list[list[str]] = []
         self.prime_calls = 0
+        self.closed = False
+        self.controls: list[bool] = []
+
+    def close(self) -> None:
+        self.closed = True
 
     def prime(self) -> None:
         with self._lock:
@@ -26,7 +31,11 @@ class FakeExecutor:
     def run(self, args: list[str], timeout: float, *, control: bool = False) -> str:
         with self._lock:
             self.calls.append(args)
+            self.controls.append(control)
         return self._status
 
     def describe(self) -> ExecutorDescription:
         return self._description
+
+    def fresh_interpreter(self) -> "FakeExecutor":
+        return self
