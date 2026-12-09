@@ -1,20 +1,28 @@
 {
   "version": 1,
-  "module_hash": "e22d7c2d055bd0fb82ae5fb7861a0a529596a7c9adf81743d7b7e1df2689e833",
-  "source_sha256": "b658e411b1ed86ca13cfb814c95b1646813624c2038b2e4c34e3e794ec2a11ea",
+  "module_hash": "598e45391dac8db5355ed7db9627c7fe3d2da513f2d94399b919d6c600b5033a",
+  "source_sha256": "f39903adaa0fbd7c562872f47851222dd2936a155c6883bc1aa04edde0c92896",
   "functions": [
     {
       "id": "func/fresh_digests",
       "name": "fresh_digests",
-      "line": 17,
-      "end_line": 28,
-      "hash": "d642d67131319c73a9427ee33c7ca9044c94f0000811a6c938054d14cf87123e"
+      "line": 13,
+      "end_line": 24,
+      "hash": "d642d67131319c73a9427ee33c7ca9044c94f0000811a6c938054d14cf87123e",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
     },
     {
       "id": "func/_reached_sites",
       "name": "_reached_sites",
-      "line": 31,
-      "end_line": 33,
+      "line": 27,
+      "end_line": 29,
       "hash": "37f960fd6dcaba2da231134e8429e1f93395cb77048873bbb169991ebfaab2b5",
       "score": {
         "killed": 3,
@@ -23,13 +31,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b49f2804df50b68d0316e48f6a7e0d6b9e99d2218b5ba00263d944f085411539"
+      "tests_digest": "72999d87d319ebccd448b336c40180cb4c63a13a12494d639a5dd5643a38b1bb"
     },
     {
       "id": "func/_static_sites",
       "name": "_static_sites",
-      "line": 36,
-      "end_line": 38,
+      "line": 32,
+      "end_line": 34,
       "hash": "af9eb856ac58dce78491a310afdaa2fc37bd53e8cd8e576adfe2ffde6189fb56",
       "score": {
         "killed": 0,
@@ -38,8 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
     }
-  ],
-  "tests_fingerprint": "cbf5e43b095b8d37a686182df6e665c038f959cfad322098fafde582c58f5ead"
+  ]
 }

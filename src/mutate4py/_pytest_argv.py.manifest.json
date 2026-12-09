@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "module_hash": "d77bae2377dc69951ab19db5f2922319455c294ff9dc2b10b016da92b9a7c2dd",
-  "source_sha256": "b829b3cd8457f1330a00f6e22b757d334fd6afdf429747c7074511f3696a2a29",
+  "module_hash": "a0abd559810d922baa9a148f6f8a6efecc77416c11f59a59da15cc5026332c58",
+  "source_sha256": "f80f3c8eb687b537ebb11f2de3d9ed008a5ee6bd6a58c50389a5a90c85afe3ea",
   "functions": [
     {
       "id": "func/token_roles",
       "name": "token_roles",
-      "line": 50,
-      "end_line": 70,
-      "hash": "5ae653a6a22f379a1d9ae9e70a8effb4e4562a21441f371840bd4d4c3d97c95b",
+      "line": 40,
+      "end_line": 55,
+      "hash": "fdef981bc13b828ed6fadb6f8dcae55c88fed22328fc9fe41a5d835b2ab0f0cb",
       "score": {
         "killed": 4,
         "survived": 0,
@@ -16,13 +16,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "c466326f35420bdf87cd01187f9daf38de0977a6d29ea468b601ed3320668cb2"
+      "tests_digest": "f3964ea0ef52480ab43cbb64d63a6a42f708e12e49d324f069d6fb7c1a307386"
     },
     {
       "id": "func/flag_tokens",
       "name": "flag_tokens",
-      "line": 73,
-      "end_line": 75,
+      "line": 58,
+      "end_line": 60,
       "hash": "15ee3c5b1bb3a5f52659f00fc93981911edb073003d54a9e8b2bc25d1f713dcf",
       "score": {
         "killed": 1,
@@ -31,13 +31,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "4c52332fa90a3cf8906c85bdc9fa2e8f64cbacb11e8ca295827876e98a3ae874"
+      "tests_digest": "083e4692141295c17d5d0954c85b1f070cec2aefac891b33a8bd25632f0e2105"
     },
     {
       "id": "func/positional_tokens",
       "name": "positional_tokens",
-      "line": 78,
-      "end_line": 80,
+      "line": 63,
+      "end_line": 65,
       "hash": "ecebeebb220cb423966d97c2be61c26d87f4e9426fbfe85f811994671b71ef18",
       "score": {
         "killed": 1,
@@ -46,8 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "4c52332fa90a3cf8906c85bdc9fa2e8f64cbacb11e8ca295827876e98a3ae874"
+      "tests_digest": "083e4692141295c17d5d0954c85b1f070cec2aefac891b33a8bd25632f0e2105"
     }
-  ],
-  "tests_fingerprint": "cbf5e43b095b8d37a686182df6e665c038f959cfad322098fafde582c58f5ead"
+  ]
 }

@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "module_hash": "c684c9f94c8bb279b77601169cad86d4dd6ee5805bcdccc15e8e33bfa7483ba6",
-  "source_sha256": "a7e6322ecb4b2f3c8171db7930460cc9ad9d5f7290d48bc2f271d79ff63fbe24",
+  "module_hash": "2983b1e81fcb74c2d8d2f522f5e67a589a0653140a731f8935e5e0fbd02d6075",
+  "source_sha256": "596231ba7186759f311651e5398dc963c2fbd6953d4d087a8b694c0521dc77ff",
   "functions": [
     {
       "id": "func/walkable_dirs",
       "name": "walkable_dirs",
-      "line": 16,
-      "end_line": 22,
-      "hash": "cd225e55fc0731bc44c86228d59f2b047e5429bd4e5944ea321b45fd2fc0174b",
+      "line": 8,
+      "end_line": 10,
+      "hash": "5444f215a5f2552e12fa77f0067c68c6f6f24f6e6dd4c1bb9dd7e44917972a74",
       "score": {
         "killed": 3,
         "survived": 0,
@@ -16,8 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "7d6f9d8557a34a4a2ea14edccf436aa29a4ac174347771df539fc5efebddb7d0"
+      "tests_digest": "13997a4958e432cdd9b71d5983565b434c85ad86114ca78fd58f1f3eb892836c"
     }
-  ],
-  "tests_fingerprint": "cbf5e43b095b8d37a686182df6e665c038f959cfad322098fafde582c58f5ead"
+  ]
 }
