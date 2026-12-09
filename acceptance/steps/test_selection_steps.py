@@ -246,6 +246,21 @@ def given_import_time_source(m, params):
     )
 
 
+@step(r"a Python source file imported only by a test file that collects no tests")
+def given_import_time_source_no_test_in_importer(m, params):
+    _reset_ctx()
+    d = _ensure_tmpdir()
+    ctx.src_path = os.path.join(d, "sample.py")
+    with open(ctx.src_path, "w") as f:
+        f.write("CHECK = 2 > 1\n")
+    ctx.log_path = os.path.join(d, "invocations.log")
+    # test_dummy.py imports sample at collection time but defines no test, so no node ID
+    # of it budgets the timeout: the static Mutant falls back to the full test set.
+    # test_other.py keeps the session from collecting no tests at all.
+    _write_arg_logging_fixture(d, ctx.log_path, "import sample\n")
+    _write_test(os.path.join(d, "test_other.py"), "def test_other():\n    pass\n")
+
+
 @step(r"a Python source file that no test reaches")
 def given_unreached_source(m, params):
     _reset_ctx()

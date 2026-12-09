@@ -13,6 +13,14 @@ A static Site is import-time code that no single test owns, so the Measurement c
 - A plain import, bare `import pkg` or dotted `import pkg.sub`, binds `pkg`, so the walk widens to every loaded module under `pkg`, its submodules included: a later `pkg.mod.f()` reaches them through the name the import bound. This over-approximates: the digest covers more tests than needed, so it re-scores more often, never less.
 - A function with no static Site hashes what it hashed before this amendment.
 
+## Static Mutants run their Importing tests (amends the decision above, #139)
+
+A static Mutant runs the test files that import its module, not the full test set. Its positional path is replaced by those files, and its timeout is budgeted on the node IDs the Measurement collected in them. A Survivor of such a Mutant is still confirmed on the full test set, so a kill that only the narrowed run gives is checked there.
+
+- The Importing tests of a static Site are the test files above. When that set is ALL, or names no collected node ID (a test file that imports the module and collects no test), the Mutant runs the full `--pytest-args` verbatim.
+- An `uncovered` outcome planned for a Mutant also runs the full test set.
+- The Mutation Report counts the static Mutants that ran on the full set (K) beside the static count: `Test selection: narrowed <n>, static <k> (<K> on the full set)`.
+
 ## Considered Options
 
 - **One digest over the whole tests tree** (the `.harden-proof.json` of a consumer). Each test edit invalidates each proof, which is the problem of issue #88.

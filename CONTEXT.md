@@ -176,15 +176,22 @@ _Avoid_: result, status, outcome (reserve *outcome* for Selection outcome)
 
 **Selection outcome**:
 What the Measurement says about a Site's line — **narrowed** (named tests reach it, so
-only those run) or **static** (import-time code no single test owns, or a line no test
-reached). The Measurement names its Importing tests for it, or gives ALL when it cannot.
+only those run), **static** (import-time code no single test owns: its Importing tests
+run), or **uncovered** (no context reached the line). The Measurement names the Importing
+tests of a static line, or gives ALL when it cannot.
 
 **Importing tests**:
 The test files whose recorded import chain reaches the module of a static Site: the
 Measurement's import records, walked backward from that module. The walk stops at the
 first test file or conftest on each path, then climbs only through the test files and
 conftests that import it. A conftest stands for every test file under it. ALL, every
-collected test file, when a walk cannot name them (ADR 0029).
+collected test file, when a walk cannot name them (ADR 0029). A static Mutant runs its
+Importing test files and budgets its timeout on their node IDs; with ALL, or no node ID,
+it runs the full test set.
+
+**Full set**:
+The run's `--pytest-args` verbatim, with no narrowing. The report's "on the full set"
+count is the static Mutants that ran on it.
 _Avoid_: importers (an importer is the file of one import record), dependents
 
 **Empty context**:

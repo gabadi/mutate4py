@@ -192,9 +192,9 @@ def test_mutation_report_lines_selection_counts_included():
         {"killed": 1, "timeout": 0, "survived": 0},
         [],
         uncovered_count=0,
-        selection=SelectionTally({"narrowed": 3, "static": 1}),
+        selection=SelectionTally({"narrowed": 3, "static": 2, "full": 1}),
     )
-    assert "Test selection: narrowed 3, static 1" in lines
+    assert "Test selection: narrowed 3, static 2 (1 on the full set)" in lines
 
 
 @pytest.mark.unit

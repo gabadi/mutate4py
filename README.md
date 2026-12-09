@@ -186,9 +186,12 @@ in its own context. That one session gives:
 From the Test map most Mutants get **narrowed** to just the tests that reached their
 line. A `static` outcome — the line ran only under coverage's whole-run context, e.g.
 module-level constants, imports, or class headers — is not a narrowing failure: that
-Mutant runs the full test set verbatim. A run with several `static` Mutants will show a
-longer tail than a fully narrowed one; that's expected, not a defect. The report prints
-`Test selection: narrowed <n>, static <k>`.
+Mutant runs only the test files that import its module, its timeout budgeted on their
+tests. It runs the full test set verbatim when the import chain cannot name those files.
+A run with several `static` Mutants will show a longer tail than a fully narrowed one;
+that's expected, not a defect. The report prints
+`Test selection: narrowed <n>, static <k> (<K> on the full set)`, where K counts the
+static Mutants that ran on the full set.
 
 **Survivor confirmation.** A narrowed run can miss a killing test that matters only
 through state it reads. So before a Survivor is reported, it is re-run with the full test

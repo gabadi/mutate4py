@@ -17,14 +17,17 @@ Feature: Per-mutant test selection and directory run mode
   #     tests that reached it (the Test map). Every selected site's line has
   #     exactly one Selection outcome:
   #       narrowed  — named tests reached the line: run only those.
-  #       static    — only the Empty context reached it (import-time code no
-  #                   single test owns): run the full --pytest-args verbatim.
+  #       static    — only the Empty context reached it (import-time code): run
+  #                   only the test files that import its module (their node IDs
+  #                   budget the timeout). When that set is ALL, or names no node
+  #                   ID, run the full --pytest-args verbatim.
   #       uncovered — no context reached it: the site is not mutated; it is
   #                   tallied as Uncovered. A function no covered Site reaches is
   #                   still scored by the default run (spec #115): its sites stay
   #                   Uncovered and are never silently skipped.
   #   report line — the Mutation Report prints "Test selection: narrowed <n>,
-  #     static <k>" after the "Uncovered:" line and before any "Survivors:" block.
+  #     static <k> (<K> on the full set)" after the "Uncovered:" line and before
+  #     any "Survivors:" block. K counts the static Mutants that ran on the full set.
   #   survivors — each Survivor is confirmed by re-running the full test set,
   #     pytest-args verbatim, never narrowed.
   #   no tests — a Measurement whose session collects no tests stops the run
@@ -35,7 +38,10 @@ Feature: Per-mutant test selection and directory run mode
   # CONSTRAINTS:
   #   - Narrowed argv: the run's pytest_args with the positional path removed,
   #     then the node IDs (no shell, no quoting — a plain argument list).
-  #   - Static argv and confirmation argv: pytest_args verbatim.
+  #   - Static argv: the Importing test files, in place of the positional path,
+  #     then nothing else; when that set is ALL or names no node ID, pytest_args
+  #     verbatim. Uncovered argv: pytest_args verbatim.
+  #   - Confirmation argv: pytest_args verbatim.
   #   - Directory run mode: skips __pycache__ directories.
   #   - Directory run mode: files processed in sorted order; per-file run is serial.
   #   - Directory run mode: exits non-zero if ANY file's run exits non-zero.
@@ -58,22 +64,29 @@ Feature: Per-mutant test selection and directory run mode
     Given a Python source file with covered mutation sites
     When mutate4py is run without extra flags
     Then that mutant's test command is "pytest test_dummy.py::test_dummy"
-    And the report line "Test selection: narrowed 1, static 0" is printed
+    And the report line "Test selection: narrowed 1, static 0 (0 on the full set)" is printed
     And the "Test selection:" line follows "Uncovered:" and precedes "Survivors:"
 
-  # static — import-time code: no test owns the line, so the full set runs
-  Scenario: a line executed only at import time runs the full test command
+  # static — import-time code: only the test file that imports the module runs
+  Scenario: a line executed only at import time runs the test files that import it
     Given a Python source file whose only sites run at import time
     When mutate4py is run without extra flags
+    Then that mutant's test command is "pytest test_dummy.py"
+    And the report line "Test selection: narrowed 0, static 2 (0 on the full set)" is printed
+
+  # static on the full set — the importing test file collects no test, so no node ID budgets it
+  Scenario: a line executed at import time by a test file with no tests runs the full test command
+    Given a Python source file imported only by a test file that collects no tests
+    When mutate4py is run without extra flags
     Then that mutant's test command is the full "--pytest-args" verbatim
-    And the report line "Test selection: narrowed 0, static 2" is printed
+    And the report line "Test selection: narrowed 0, static 2 (2 on the full set)" is printed
 
   # uncovered — nothing reached the line, so the default run mutates nothing there
   Scenario: a line no test reached is not mutated by default
     Given a Python source file that no test reaches
     When mutate4py is run without extra flags
     Then the report line "Uncovered: 1" is printed
-    And the report line "Test selection: narrowed 0, static 0" is printed
+    And the report line "Test selection: narrowed 0, static 0 (0 on the full set)" is printed
 
   # a Survivor of a narrowed Mutant is re-run on the full test set
   Scenario: a Survivor is confirmed on the full test set
@@ -94,4 +107,4 @@ Feature: Per-mutant test selection and directory run mode
     Given a Python source file with mutation sites covered by known tests
     When mutate4py is run with "--max-workers 4"
     Then worker-N tokens are present in the progress lines
-    And the report line "Test selection: narrowed 2, static 0" is printed
+    And the report line "Test selection: narrowed 2, static 0 (0 on the full set)" is printed

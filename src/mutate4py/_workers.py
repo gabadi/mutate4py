@@ -208,6 +208,7 @@ def _run_one_site(assignment: SiteAssignment, executor: Executor, settings: Work
         "total": assignment.total,
         "status": status,
         "selection": plan.selection,
+        "full_set": plan.full_set,
         "seconds": seconds,
     }
     settings.on_result(result)

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A static Mutant runs only the test files that import its module, and its timeout is budgeted on
+  their node ids. Before, it ran the full test set. It still runs the full set when the importing
+  tests are ALL or name no collected node id, and an `uncovered` Mutant does too. A Survivor is still
+  confirmed on the full set. The Mutation Report's Test selection line becomes
+  `Test selection: narrowed <n>, static <k> (<K> on the full set)`, where K counts the static Mutants
+  that ran on the full set. Amends ADR 0029.
+
 ## 0.3.3
 
 ### Fixed
