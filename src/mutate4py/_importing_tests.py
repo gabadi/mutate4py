@@ -31,17 +31,10 @@ def importing_tests(record: MeasureRecord, sources: Iterable[str]) -> dict[str, 
 class _ImportGraph:
     def __init__(self, record: MeasureRecord) -> None:
         self._rootdir = _real(record.rootdir)
-        self._test_files = {_real(path) for path in record.test_files}
-        self._conftests = {_real(path) for path in record.conftests}
-        self._session_roots = {_real(path) for path in record.session_roots}
-        self._unattributed: set[str] = set()
-        self._importers: dict[str, set[str]] = {}
-        for edge in record.imports:
-            for target in _targets(edge, record.module_paths):
-                if edge.importer is None:
-                    self._unattributed.add(target)
-                elif _real(edge.importer) != target:
-                    self._importers.setdefault(target, set()).add(_real(edge.importer))
+        self._test_files = _reals(record.test_files)
+        self._conftests = _reals(record.conftests)
+        self._session_roots = _reals(record.session_roots)
+        self._importers, self._unattributed = _index_imports(record)
 
     def importing(self, source: str) -> "frozenset[str] | AllTests":
         tests: set[str] = set()
@@ -55,16 +48,35 @@ class _ImportGraph:
             if current in self._test_files:
                 tests.add(self._relative(current))
             elif current in self._conftests:
-                tests.update(self._relative(test) for test in self._test_files if _under(test, current))
+                tests.update(self._under_conftest(current))
+            elif self._reached_for_all(current):
+                return ALL
             else:
-                importers = self._importers.get(current, set())
-                if not importers or current in self._unattributed or current in self._session_roots:
-                    return ALL
-                stack.extend(importers)
+                stack.extend(self._importers[current])
         return frozenset(tests)
+
+    def _reached_for_all(self, module: str) -> bool:
+        """Nothing imports the module, or the session loads it with no test file to name."""
+        return module not in self._importers or module in self._unattributed or module in self._session_roots
+
+    def _under_conftest(self, conftest: str) -> set[str]:
+        return {self._relative(test) for test in self._test_files if _under(test, conftest)}
 
     def _relative(self, path: str) -> str:
         return os.path.relpath(path, self._rootdir)
+
+
+def _index_imports(record: MeasureRecord) -> tuple[dict[str, set[str]], set[str]]:
+    """Each imported module to the files that import it, and the modules a caller with no file imports."""
+    importers: dict[str, set[str]] = {}
+    unattributed: set[str] = set()
+    for edge in record.imports:
+        for target in _targets(edge, record.module_paths):
+            if edge.importer is None:
+                unattributed.add(target)
+            elif _real(edge.importer) != target:
+                importers.setdefault(target, set()).add(_real(edge.importer))
+    return importers, unattributed
 
 
 def _targets(edge: ImportEdge, module_paths: Mapping[str, str]) -> set[str]:
@@ -78,15 +90,34 @@ def _imported_names(edge: ImportEdge, module_paths: Mapping[str, str]) -> set[st
     absolute = _absolute(edge)
     if absolute is None:
         return set()
+    if _plain_dotted(edge, absolute):
+        return _package_members(absolute.split(".")[0], module_paths)
+    return _ancestors(absolute) | _from_names(edge.fromlist, absolute, module_paths)
+
+
+def _plain_dotted(edge: ImportEdge, absolute: str) -> bool:
+    return edge.via == "import" and not edge.level and not edge.fromlist and "." in absolute
+
+
+def _ancestors(absolute: str) -> set[str]:
+    """The module itself and each of its parent packages."""
     parts = absolute.split(".")
-    if edge.via == "import" and not edge.level and not edge.fromlist and len(parts) > 1:
-        top = parts[0]
-        return {name for name in module_paths if name == top or name.startswith(top + ".")}
-    names = {".".join(parts[:depth]) for depth in range(1, len(parts) + 1)}
-    if "*" in edge.fromlist:
-        names.update(name for name in module_paths if name.startswith(absolute + "."))
-    names.update(f"{absolute}.{item}" for item in edge.fromlist if item != "*")
+    return {".".join(parts[:depth]) for depth in range(1, len(parts) + 1)}
+
+
+def _from_names(fromlist: tuple[str, ...], absolute: str, module_paths: Mapping[str, str]) -> set[str]:
+    names = {f"{absolute}.{item}" for item in fromlist if item != "*"}
+    if "*" in fromlist:
+        names |= _submodules(absolute, module_paths)
     return names
+
+
+def _package_members(package: str, module_paths: Mapping[str, str]) -> set[str]:
+    return {name for name in module_paths if name == package or name.startswith(package + ".")}
+
+
+def _submodules(package: str, module_paths: Mapping[str, str]) -> set[str]:
+    return {name for name in module_paths if name.startswith(package + ".")}
 
 
 def _absolute(edge: ImportEdge) -> str | None:
@@ -110,3 +141,7 @@ def _under(test_file: str, conftest: str) -> bool:
 
 def _real(path: str) -> str:
     return os.path.realpath(path)
+
+
+def _reals(paths: Iterable[str]) -> set[str]:
+    return {_real(path) for path in paths}
