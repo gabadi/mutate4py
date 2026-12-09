@@ -209,7 +209,7 @@ require-tools *gates:
 lint:
     uv run ruff check src/ tests/
     uv run tach check
-    uv run python scripts/comment_ratchet.py
+    uv run python scripts/check_comments.py
 
 [private]
 format-check:

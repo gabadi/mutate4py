@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `scripts/check_comments.py`: a check that `just lint` runs. It fails on each `#` comment. The exceptions are a shebang, an encoding line, and a `noqa`, `type:` or `pragma` comment. It also fails on each docstring that spans more than one line. The check has no baseline and no exceptions list.
+
+### Removed
+
+- `scripts/comment_ratchet.py`, its baseline, and its tests. The check above replaces them.
+
 ## 0.4.0
 
 ### Added

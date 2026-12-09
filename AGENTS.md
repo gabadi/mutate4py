@@ -10,6 +10,7 @@ Navigation and universal invariants for all agents in this project.
 - `just check` — all CI gates, same order as `.github/workflows/ci.yml` (log-per-gate in `check.log`, ✓/✗ printed, tail on failure). `just check <gate> [<gate> ...]` runs a subset; `just --list` shows public recipes.
 - `just mutate <path> [<args>]` — scored mutation run with per-mutant progress captured to a log; only the `Mutation Report` summary is printed. Use this instead of raw `uv run mutate4py <path>` (see `.agents/roles/hardender.md`).
 - While iterating on a change, run `just check test-unit` (make the behaviour work first); the full `just check` runs once before handing off or committing.
+- Python code carries no `#` comments (tool pragmas `noqa`, `type:` and `pragma` excepted), and a docstring is one line that says what the unit does; `just lint` enforces both.
 
 ## Test Levels
 - Three levels (ADR 0030): `unit` (in-process; the only tests code mutation scores, and the only ones coverage measures), `system` (real processes: fork server, worker servers, nested pytest, spawned interpreter; no coverage), and acceptance (Gherkin features).
