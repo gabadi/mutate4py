@@ -8,9 +8,6 @@ import pytest
 
 from mutate4py._manifest import build_manifest
 
-TESTED_AT = "2026-01-01T00:00:00Z"
-TESTED_LATER = "2026-02-02T00:00:00Z"
-
 SRC = "def f(a, b):\n    return a > b\n\n\ndef g(x):\n    return x + 1\n"
 SRC_G_CHANGED = "def f(a, b):\n    return a > b\n\n\ndef g(x):\n    return x + 2\n"
 
@@ -34,8 +31,8 @@ def _apply_scores(manifest, scores):
     return manifest
 
 
-def _scored(source=SRC, tested_at=TESTED_AT):
-    return _apply_scores(build_manifest(source, tested_at=tested_at), _SCORES)
+def _scored(source=SRC):
+    return _apply_scores(build_manifest(source), _SCORES)
 
 
 def _fn(manifest, fid):
@@ -50,7 +47,7 @@ def test_reconcile_keeps_scored_fields_for_unchanged_function():
     from mutate4py._manifest import reconcile_manifest
 
     existing = _scored(SRC)
-    candidate = build_manifest(SRC_G_CHANGED, tested_at=TESTED_LATER)
+    candidate = build_manifest(SRC_G_CHANGED)
 
     result = reconcile_manifest(existing, candidate)
 
@@ -65,7 +62,7 @@ def test_reconcile_drops_scored_fields_for_changed_function():
     from mutate4py._manifest import reconcile_manifest
 
     existing = _scored(SRC)
-    candidate = build_manifest(SRC_G_CHANGED, tested_at=TESTED_LATER)
+    candidate = build_manifest(SRC_G_CHANGED)
 
     result = reconcile_manifest(existing, candidate)
 
@@ -78,7 +75,7 @@ def test_reconcile_run_scores_override_existing():
     from mutate4py._manifest import reconcile_manifest
 
     existing = _scored(SRC)
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    candidate = build_manifest(SRC)
     new_f_score = {"killed": 1, "survived": 0, "uncovered": 0}
     scores = {"func/f": {"score": new_f_score, "survivors": [], "accepted": []}}
 
@@ -92,8 +89,8 @@ def test_reconcile_run_scores_override_existing():
 def test_reconcile_returns_existing_object_when_structure_and_scores_equal():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = _scored(SRC, tested_at=TESTED_AT)
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = _scored(SRC)
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(existing, candidate, _SCORES)
 
@@ -104,8 +101,8 @@ def test_reconcile_returns_existing_object_when_structure_and_scores_equal():
 def test_reconcile_returns_new_manifest_when_only_scores_change():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = _scored(SRC, tested_at=TESTED_AT)
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = _scored(SRC)
+    candidate = build_manifest(SRC)
     scores = {
         "func/f": {"score": {"killed": 1, "survived": 0, "uncovered": 0}, "survivors": [], "accepted": []},
         "func/g": {"score": _G_SCORE, "survivors": [], "accepted": []},
@@ -114,7 +111,7 @@ def test_reconcile_returns_new_manifest_when_only_scores_change():
     result = reconcile_manifest(existing, candidate, scores)
 
     assert result is not existing
-    assert result["tested_at"] == TESTED_LATER
+    assert "tested_at" not in result
     assert _fn(result, "func/f")["score"] == {"killed": 1, "survived": 0, "uncovered": 0}
 
 
@@ -122,7 +119,7 @@ def test_reconcile_returns_new_manifest_when_only_scores_change():
 def test_reconcile_writes_canonical_key_order():
     from mutate4py._manifest import reconcile_manifest
 
-    candidate = build_manifest(SRC, tested_at=TESTED_AT)
+    candidate = build_manifest(SRC)
     scores = {
         "func/f": {
             "score": {"uncovered": 0, "survived": 1, "killed": 0},
@@ -140,11 +137,57 @@ def test_reconcile_writes_canonical_key_order():
 
 
 @pytest.mark.unit
+def test_reconcile_writes_no_tested_at_on_a_new_manifest():
+    from mutate4py._manifest import reconcile_manifest
+
+    result = reconcile_manifest(None, build_manifest(SRC), _SCORES)
+
+    assert "tested_at" not in result
+
+
+@pytest.mark.unit
+def test_reconcile_drops_a_stored_tested_at_on_the_first_reconcile():
+    from mutate4py._manifest import reconcile_manifest
+
+    stored = {**_scored(SRC), "tested_at": "2020-01-01T00:00:00Z"}
+
+    result = reconcile_manifest(stored, build_manifest(SRC), _SCORES)
+
+    assert result is not stored
+    assert "tested_at" not in result
+    assert _fn(result, "func/f")["score"] == _F_SCORE
+
+
+@pytest.mark.unit
+def test_reconcile_drops_a_stored_tested_at_when_the_manifest_is_unscored():
+    from mutate4py._manifest import reconcile_manifest
+
+    stored = {**build_manifest(SRC), "tested_at": "2020-01-01T00:00:00Z"}
+
+    result = reconcile_manifest(stored, build_manifest(SRC))
+
+    assert result is not stored
+    assert "tested_at" not in result
+
+
+@pytest.mark.unit
+def test_reconcile_writes_nothing_once_the_stored_tested_at_is_dropped():
+    from mutate4py._manifest import reconcile_manifest
+
+    stored = {**_scored(SRC), "tested_at": "2020-01-01T00:00:00Z"}
+    once = reconcile_manifest(stored, build_manifest(SRC), _SCORES)
+
+    again = reconcile_manifest(once, build_manifest(SRC), _SCORES)
+
+    assert again is once
+
+
+@pytest.mark.unit
 def test_structural_equality_ignores_score_keys():
     from mutate4py._manifest import manifests_structurally_equal
 
-    plain = build_manifest(SRC, tested_at=TESTED_AT)
-    scored = _scored(SRC, tested_at=TESTED_AT)
+    plain = build_manifest(SRC)
+    scored = _scored(SRC)
 
     assert manifests_structurally_equal(plain, scored)
 
@@ -153,7 +196,7 @@ def test_structural_equality_ignores_score_keys():
 def test_scored_fields_tolerates_missing_lists():
     from mutate4py._manifest import is_unscored, recorded_survivors
 
-    manifest = build_manifest(SRC, tested_at=TESTED_AT)
+    manifest = build_manifest(SRC)
     for fn in manifest["functions"]:
         fn["score"] = {"killed": 1, "survived": 0, "uncovered": 0}
 
@@ -165,7 +208,7 @@ def test_scored_fields_tolerates_missing_lists():
 def test_scored_fields_tolerates_null_lists():
     from mutate4py._manifest import functions_with_survivors, is_unscored, recorded_survivors
 
-    manifest = build_manifest(SRC, tested_at=TESTED_AT)
+    manifest = build_manifest(SRC)
     for fn in manifest["functions"]:
         fn["score"] = {"killed": 1, "survived": 0, "uncovered": 0}
         fn["survivors"] = None
@@ -200,7 +243,7 @@ def test_functions_with_survivors_none_is_empty():
 def test_recorded_survivors_order():
     from mutate4py._manifest import recorded_survivors
 
-    manifest = build_manifest(SRC, tested_at=TESTED_AT)
+    manifest = build_manifest(SRC)
     f_survivors = [{"line": 3, "desc": "second"}, {"line": 2, "desc": "first"}]
     g_survivors = [{"line": 6, "desc": "third"}]
     _fn(manifest, "func/f").update(score=_F_SCORE, survivors=f_survivors, accepted=[])
@@ -220,7 +263,7 @@ def test_recorded_survivors_order():
 def test_is_unscored_for_014_manifest():
     from mutate4py._manifest import is_unscored
 
-    assert is_unscored(build_manifest(SRC, tested_at=TESTED_AT)) is True
+    assert is_unscored(build_manifest(SRC)) is True
 
 
 @pytest.mark.unit
@@ -234,7 +277,7 @@ def test_is_unscored_false_when_all_scored():
 def test_is_unscored_false_with_no_functions():
     from mutate4py._manifest import is_unscored
 
-    manifest = build_manifest("x = 1\n", tested_at=TESTED_AT)
+    manifest = build_manifest("x = 1\n")
 
     assert manifest["functions"] == []
     assert is_unscored(manifest) is False
@@ -257,7 +300,7 @@ _F_ACCEPTED = [{"line": 2, "desc": "a > b -> a >= b", "reason": "same for all in
 
 
 def _accepted_manifest(source):
-    manifest = build_manifest(source, tested_at=TESTED_AT)
+    manifest = build_manifest(source)
     _fn(manifest, "func/f").update(score=_F_SCORE, survivors=[], accepted=_F_ACCEPTED)
     return manifest
 
@@ -268,7 +311,7 @@ def test_unmarked_acceptance_detected_when_marker_removed():
     from mutate4py._manifest import functions_with_unmarked_acceptances
 
     unmarked = "def f(a, b):\n    return a > b\n"
-    current = build_manifest(unmarked, tested_at=TESTED_LATER)
+    current = build_manifest(unmarked)
 
     assert functions_with_unmarked_acceptances(_accepted_manifest(_MARKED_SRC), current, marker_lines(unmarked)) == {
         "func/f"
@@ -281,7 +324,7 @@ def test_unmarked_acceptance_not_detected_when_code_moves():
     from mutate4py._manifest import functions_with_unmarked_acceptances
 
     moved = "\n" + _MARKED_SRC
-    current = build_manifest(moved, tested_at=TESTED_LATER)
+    current = build_manifest(moved)
 
     assert functions_with_unmarked_acceptances(_accepted_manifest(_MARKED_SRC), current, marker_lines(moved)) == set()
 
@@ -292,7 +335,7 @@ def test_unmarked_acceptance_detected_when_reason_edited():
     from mutate4py._manifest import functions_with_unmarked_acceptances
 
     reworded = "def f(a, b):\n    return a > b  # mutate4py: equivalent different reason\n"
-    current = build_manifest(reworded, tested_at=TESTED_LATER)
+    current = build_manifest(reworded)
 
     assert functions_with_unmarked_acceptances(_accepted_manifest(_MARKED_SRC), current, marker_lines(reworded)) == {
         "func/f"
@@ -314,9 +357,9 @@ def test_unmarked_acceptance_detected_when_one_of_two_same_reason_markers_remove
         {"line": 2, "desc": "a > b -> a >= b", "reason": "same for all inputs"},
         {"line": 3, "desc": "a < b -> a <= b", "reason": "same for all inputs"},
     ]
-    manifest = build_manifest(two_sites, tested_at=TESTED_AT)
+    manifest = build_manifest(two_sites)
     _fn(manifest, "func/f").update(score=_F_SCORE, survivors=[], accepted=accepted)
-    current = build_manifest(one_removed, tested_at=TESTED_LATER)
+    current = build_manifest(one_removed)
 
     assert functions_with_unmarked_acceptances(manifest, current, marker_lines(one_removed)) == {"func/f"}
 
@@ -335,14 +378,14 @@ def test_a_method_marker_of_the_same_reason_does_not_hide_a_removed_class_body_m
         f"        return a > b  # mutate4py: equivalent {reason}\n"
     )
     class_marker_removed = marked.replace(f"LIMIT > 0  # mutate4py: equivalent {reason}", "LIMIT > 0")
-    manifest = build_manifest(marked, tested_at=TESTED_AT)
+    manifest = build_manifest(marked)
     _fn(manifest, "class/C").update(
         score=_F_SCORE, survivors=[], accepted=[{"line": 2, "desc": "LIMIT > 0 -> LIMIT >= 0", "reason": reason}]
     )
     _fn(manifest, "func/C.m").update(
         score=_F_SCORE, survivors=[], accepted=[{"line": 5, "desc": "a > b -> a >= b", "reason": reason}]
     )
-    current = build_manifest(class_marker_removed, tested_at=TESTED_LATER)
+    current = build_manifest(class_marker_removed)
 
     unmarked = functions_with_unmarked_acceptances(manifest, current, marker_lines(class_marker_removed))
 
@@ -353,7 +396,7 @@ def test_a_method_marker_of_the_same_reason_does_not_hide_a_removed_class_body_m
 def test_unmarked_acceptances_none_is_empty():
     from mutate4py._manifest import functions_with_unmarked_acceptances
 
-    current = build_manifest(_MARKED_SRC, tested_at=TESTED_LATER)
+    current = build_manifest(_MARKED_SRC)
 
     assert functions_with_unmarked_acceptances(None, current, {}) == set()
 
@@ -373,8 +416,8 @@ def _with_digest(manifest, digests):
 def test_rescored_function_takes_the_fresh_digest():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = _with_digest(_scored(SRC, tested_at=TESTED_AT), {"func/f": "old"})
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = _with_digest(_scored(SRC), {"func/f": "old"})
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(existing, candidate, _SCORES, fresh_digests={"func/f": "new"})
 
@@ -387,8 +430,8 @@ def test_digest_only_change_on_a_rescored_function_returns_a_new_manifest():
     """Acceptance (e): the unchanged check compares digests, so a rescore that moves only the digest writes."""
     from mutate4py._manifest import reconcile_manifest
 
-    existing = _with_digest(_scored(SRC, tested_at=TESTED_AT), {"func/f": "same", "func/g": "old"})
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = _with_digest(_scored(SRC), {"func/f": "same", "func/g": "old"})
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(existing, candidate, _SCORES, fresh_digests={"func/f": "same", "func/g": "moved"})
 
@@ -401,8 +444,8 @@ def test_digest_only_change_on_a_rescored_function_returns_a_new_manifest():
 def test_stored_digest_is_carried_while_the_hash_is_unchanged():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = _with_digest(_scored(SRC, tested_at=TESTED_AT), {"func/f": "old"})
-    candidate = build_manifest(SRC_G_CHANGED, tested_at=TESTED_LATER)
+    existing = _with_digest(_scored(SRC), {"func/f": "old"})
+    candidate = build_manifest(SRC_G_CHANGED)
 
     result = reconcile_manifest(existing, candidate)
 
@@ -413,8 +456,8 @@ def test_stored_digest_is_carried_while_the_hash_is_unchanged():
 def test_stored_digest_is_dropped_when_the_hash_changes():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = _with_digest(_scored(SRC, tested_at=TESTED_AT), {"func/g": "old"})
-    candidate = build_manifest(SRC_G_CHANGED, tested_at=TESTED_LATER)
+    existing = _with_digest(_scored(SRC), {"func/g": "old"})
+    candidate = build_manifest(SRC_G_CHANGED)
 
     result = reconcile_manifest(existing, candidate)
 
@@ -425,8 +468,8 @@ def test_stored_digest_is_dropped_when_the_hash_changes():
 def test_stored_digest_that_differs_is_kept_when_the_function_is_not_rescored():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = _with_digest(_scored(SRC, tested_at=TESTED_AT), {"func/g": "old"})
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = _with_digest(_scored(SRC), {"func/g": "old"})
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(existing, candidate, fresh_digests={"func/g": "new"})
 
@@ -438,8 +481,8 @@ def test_stored_digest_that_differs_is_kept_when_the_function_is_not_rescored():
 def test_clean_entry_without_digest_adopts_the_fresh_digest_without_a_rescore():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = _scored(SRC, tested_at=TESTED_AT)
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = _scored(SRC)
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(existing, candidate, fresh_digests={"func/g": "fresh"})
 
@@ -452,8 +495,8 @@ def test_clean_entry_without_digest_adopts_the_fresh_digest_without_a_rescore():
 def test_entry_with_survivors_does_not_adopt_a_digest():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = _scored(SRC, tested_at=TESTED_AT)
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = _scored(SRC)
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(existing, candidate, fresh_digests={"func/f": "fresh"})
 
@@ -464,8 +507,8 @@ def test_entry_with_survivors_does_not_adopt_a_digest():
 def test_unscored_entry_does_not_adopt_a_digest():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = build_manifest(SRC, tested_at=TESTED_AT)
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = build_manifest(SRC)
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(existing, candidate, fresh_digests={"func/g": "fresh"})
 
@@ -477,8 +520,8 @@ def test_unscored_entry_does_not_adopt_a_digest():
 def test_entry_from_0_2_x_keeps_its_score_and_has_no_tests_digest_key():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = _scored(SRC, tested_at=TESTED_AT)
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = _scored(SRC)
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(existing, candidate)
 
@@ -491,7 +534,7 @@ def test_entry_from_0_2_x_keeps_its_score_and_has_no_tests_digest_key():
 def test_tests_digest_round_trips_through_the_embedded_footer():
     from mutate4py._manifest import embed_manifest, extract_manifest
 
-    manifest = _with_digest(_scored(SRC, tested_at=TESTED_AT), {"func/f": "abc"})
+    manifest = _with_digest(_scored(SRC), {"func/f": "abc"})
 
     stored, ok = extract_manifest(embed_manifest(SRC, manifest))
 

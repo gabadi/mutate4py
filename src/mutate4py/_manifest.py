@@ -87,10 +87,7 @@ def source_sha256(source: str) -> str:
 
 
 def manifests_structurally_equal(a: dict, b: dict) -> bool:
-    """Return True if a and b have the same module_hash and function id→hash mapping.
-
-    Ignores tested_at.
-    """
+    """Return True if a and b have the same module_hash and function id→hash mapping."""
     if a.get("module_hash") != b.get("module_hash"):
         return False
     a_fns = {fn["id"]: fn["hash"] for fn in a.get("functions", [])}
@@ -180,14 +177,16 @@ def reconcile_manifest(
     fingerprint, when given, is the run's tests_fingerprint and is recorded on the manifest;
     otherwise the stored tests_fingerprint is kept, so a run that records no scores never claims one.
 
-    Returns existing itself when nothing but tested_at or source_sha256 would
-    change, so callers detect "unchanged" by identity.
+    Returns existing itself when nothing but source_sha256 would change and existing
+    holds no tested_at, so callers detect "unchanged" by identity. A stored tested_at
+    is dropped here: the first reconcile that sees it returns a new Manifest without it.
     """
     base = existing or {}
     prior = {fn["id"]: fn for fn in base.get("functions", [])}
     entries = [_carry_entry(fn, prior.get(fn["id"]), scores, fresh_digests) for fn in candidate["functions"]]
     # The stored top-level keys the candidate lacks (tests_fingerprint) carry forward; a fingerprint given replaces it.
     merged = {**base, **candidate, "functions": entries}
+    merged.pop("tested_at", None)
     if fingerprint is not None:
         merged["tests_fingerprint"] = fingerprint
     if _unchanged(existing, merged):
@@ -205,16 +204,17 @@ def _carry_entry(
 
 
 def _unchanged(existing: dict | None, merged: dict) -> bool:
-    """True when merged differs from existing only in tested_at or source_sha256.
+    """True when merged differs from existing only in source_sha256.
 
-    Scores and the tests fingerprint must match too.
+    Scores and the tests fingerprint must match too. An existing that still holds
+    tested_at counts as changed, so the reconcile that drops the key is a write.
     """
     return (
         existing is not None
+        and "tested_at" not in existing
         and manifests_structurally_equal(existing, merged)
-        and existing.get("tests_fingerprint") == merged.get("tests_fingerprint")
-        and {fn["id"]: _scored_fields(fn) for fn in existing["functions"]}
-        == {fn["id"]: _scored_fields(fn) for fn in merged["functions"]}
+        and (existing.get("tests_fingerprint"), {fn["id"]: _scored_fields(fn) for fn in existing["functions"]})
+        == (merged.get("tests_fingerprint"), {fn["id"]: _scored_fields(fn) for fn in merged["functions"]})
     )
 
 
@@ -296,8 +296,8 @@ def is_unscored(manifest: dict) -> bool:
     return any(_scored_fields(fn) is None for fn in manifest["functions"])
 
 
-def build_manifest(source: str, *, tested_at: str) -> dict:
-    """Build a manifest for source.
+def build_manifest(source: str) -> dict:
+    """Build a manifest for source. It carries no timestamp.
 
     source should be manifest-stripped before calling this.
     Hash = sha256(ast.unparse(node)) — canonical source, version-stable.
@@ -311,7 +311,6 @@ def build_manifest(source: str, *, tested_at: str) -> dict:
 
     return {
         "version": 1,
-        "tested_at": tested_at,
         "module_hash": module_hash,
         "source_sha256": source_sha256(source),
         "functions": functions,

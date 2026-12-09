@@ -1,6 +1,5 @@
 {
   "version": 1,
-  "tested_at": "2026-12-09T03:10:15Z",
   "module_hash": "3dbda907021b50839fa6e8e7053cbb84ec5066a7dd0b229382188ff7d021f08b",
   "source_sha256": "141a25316a5c0eb3f7fe5f7beafc76ea3e4b391e72ba457fccce335586b62c2b",
   "functions": [
@@ -17,14 +16,22 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
     },
     {
       "id": "func/MeasurePlugin.__init__",
       "name": "__init__",
       "line": 22,
       "end_line": 28,
-      "hash": "fb63a8c8f3f5caaa73ad15cb1b94c61cfd51409bb043f39dad26c441917c9355"
+      "hash": "fb63a8c8f3f5caaa73ad15cb1b94c61cfd51409bb043f39dad26c441917c9355",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
     },
     {
       "id": "func/MeasurePlugin.pytest_runtest_protocol",
@@ -39,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "ea6c954ad1305ee70f2015b6d6a2305e9ef6215aa904313d6f59c846775db6c4"
+      "tests_digest": "a2b6e316b63774301ae40597dfcd1da29cc24a8ed57995f90448c7140c8e49db"
     },
     {
       "id": "func/MeasurePlugin.pytest_fixture_setup",
@@ -54,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "ea6c954ad1305ee70f2015b6d6a2305e9ef6215aa904313d6f59c846775db6c4"
+      "tests_digest": "a2b6e316b63774301ae40597dfcd1da29cc24a8ed57995f90448c7140c8e49db"
     },
     {
       "id": "func/MeasurePlugin.pytest_runtest_logreport",
@@ -69,7 +76,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
     },
     {
       "id": "func/MeasurePlugin.pytest_collectreport",
@@ -84,7 +91,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
     },
     {
       "id": "func/MeasurePlugin.pytest_deselected",
@@ -99,7 +106,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
     },
     {
       "id": "func/MeasurePlugin.pytest_collection_finish",
@@ -114,14 +121,22 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
     },
     {
       "id": "func/MeasurePlugin.pytest_sessionfinish",
       "name": "pytest_sessionfinish",
       "line": 62,
       "end_line": 80,
-      "hash": "c1cce3a9025b34d881a3cf5ddfcaf7406c2c327752a5bd643e9ab9751d11775e"
+      "hash": "c1cce3a9025b34d881a3cf5ddfcaf7406c2c327752a5bd643e9ab9751d11775e",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
     },
     {
       "id": "func/_files",
@@ -136,15 +151,23 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
     },
     {
       "id": "func/_module_paths",
       "name": "_module_paths",
       "line": 87,
       "end_line": 93,
-      "hash": "a352873dba0d408deaddac3f3a6e37a631f5b383750731a71661d650e752057f"
+      "hash": "a352873dba0d408deaddac3f3a6e37a631f5b383750731a71661d650e752057f",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
     }
   ],
-  "tests_fingerprint": "cbf5e43b095b8d37a686182df6e665c038f959cfad322098fafde582c58f5ead"
+  "tests_fingerprint": "0b92feb497f3c15680a6d711c351252e2c909f20cc61fb99794042528d6772f6"
 }

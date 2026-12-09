@@ -94,9 +94,26 @@ def _make_multi_site_source(n_funcs: int) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _always_passing_args(tmp_path) -> list[str]:
+    """Write the always-passing project and return its pytest args with tach's pytest
+    plugin blocked. tach.pytest_plugin is fork-unsafe: a prime session that loads it is
+    refused, the run falls back to the subprocess executor, and every Mutant times out.
+    `-p no:tach` keeps it out of the prime session, as the test-system gate does."""
+    write_always_passing_pytest_project(str(tmp_path))
+    return ["-p", "no:tach", "-q", "tests"]
+
+
+# The timeout floor (min_timeout, 5s by default) bounds every dispatch of the run,
+# including the Survivor confirmation, which runs the full test set. On a loaded host a
+# pytest session over this always-passing project takes about that long, so a confirmation
+# run is killed by timeout and counted as a kill the test does not expect. These tests
+# measure outcomes, not timing, so they raise the floor.
+_LOAD_TOLERANT_MIN_TIMEOUT = 120.0
+
+
 def _run_with_capture(tmp_path, src_path, src, *, max_workers, pytest_args=None):
     if pytest_args is None:
-        pytest_args = write_always_passing_pytest_project(str(tmp_path))
+        pytest_args = _always_passing_args(tmp_path)
     import io
     from contextlib import redirect_stdout
 
@@ -109,6 +126,7 @@ def _run_with_capture(tmp_path, src_path, src, *, max_workers, pytest_args=None)
                 measurement=_measured(src_path, src),
                 pytest_args=pytest_args,
                 timeout_factor=10,
+                min_timeout=_LOAD_TOLERANT_MIN_TIMEOUT,
                 warning_threshold=1000,
                 max_workers=max_workers,
                 cwd=str(tmp_path),
@@ -273,7 +291,7 @@ def test_parallel_path_target_outside_cwd_error(tmp_path, monkeypatch):
         with open(src_path, "w") as f:
             f.write(src)
 
-        pytest_args = write_always_passing_pytest_project(str(tmp_path))
+        pytest_args = _always_passing_args(tmp_path)
 
         import io
         from contextlib import redirect_stdout
@@ -333,7 +351,7 @@ def _run_selected(tmp_path, reached_by):
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:
         f.write(src)
-    pytest_args = write_always_passing_pytest_project(str(tmp_path))
+    pytest_args = _always_passing_args(tmp_path)
     rc = run_mutations(
         RunMutationsRequest(
             path=src_path,
@@ -341,6 +359,7 @@ def _run_selected(tmp_path, reached_by):
             measurement=_measured(src_path, src, reached_by),
             pytest_args=pytest_args,
             timeout_factor=10,
+            min_timeout=_LOAD_TOLERANT_MIN_TIMEOUT,
             warning_threshold=1000,
             cwd=str(tmp_path),
         )

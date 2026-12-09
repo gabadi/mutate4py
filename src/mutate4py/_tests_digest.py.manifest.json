@@ -1,6 +1,5 @@
 {
   "version": 1,
-  "tested_at": "2026-12-09T03:10:17Z",
   "module_hash": "88a7c96b9ea6ab7e2693a010928f0b3661eace1676774466c9519b721785633b",
   "source_sha256": "c19cf873b8951b72d3d5fd8e1c184d847c55237a150cfd6fcdf2ed40e98ee542",
   "functions": [
@@ -9,7 +8,15 @@
       "name": "DigestInputs",
       "line": 16,
       "end_line": 27,
-      "hash": "baf21a8791becd3791cda0ffb8412cc294c1e56426e7733f34005efe5562b043"
+      "hash": "baf21a8791becd3791cda0ffb8412cc294c1e56426e7733f34005efe5562b043",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "a2b6e316b63774301ae40597dfcd1da29cc24a8ed57995f90448c7140c8e49db"
     },
     {
       "id": "class/FunctionUnit",
@@ -24,7 +31,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "ea6c954ad1305ee70f2015b6d6a2305e9ef6215aa904313d6f59c846775db6c4"
+      "tests_digest": "a2b6e316b63774301ae40597dfcd1da29cc24a8ed57995f90448c7140c8e49db"
     },
     {
       "id": "func/_content_sha",
@@ -39,14 +46,22 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "03ba770cb18b1a48fbcf67e334e0b7033c93e935074cdacc98e6d9eca27831a4"
+      "tests_digest": "fe0f3e108c99ae6f01581874df6287a67c428456c318af5bc9dca0a333606f99"
     },
     {
       "id": "func/_reaching_tests",
       "name": "_reaching_tests",
       "line": 51,
       "end_line": 64,
-      "hash": "ea71f3dc333c2ad1e80bc565527be77d24a9d2e016f6bd12f5e2af95e2a69272"
+      "hash": "ea71f3dc333c2ad1e80bc565527be77d24a9d2e016f6bd12f5e2af95e2a69272",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "396defbffaa082e51a62e959de20b7c45f8af54f5309871509a17927a5af1cab"
     },
     {
       "id": "func/function_digest",
@@ -61,8 +76,8 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
     }
   ],
-  "tests_fingerprint": "cbf5e43b095b8d37a686182df6e665c038f959cfad322098fafde582c58f5ead"
+  "tests_fingerprint": "0b92feb497f3c15680a6d711c351252e2c909f20cc61fb99794042528d6772f6"
 }

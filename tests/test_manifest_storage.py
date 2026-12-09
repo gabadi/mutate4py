@@ -35,7 +35,6 @@ def test_write_sidecar_manifest_round_trips_through_read(tmp_path):
     p = tmp_path / "mod.py"
     m = {
         "version": 1,
-        "tested_at": "2026-01-01T00:00:00Z",
         "module_hash": "abc",
         "functions": [],
     }
@@ -50,7 +49,6 @@ def test_write_sidecar_manifest_keeps_tests_digest_of_a_function(tmp_path):
     p = tmp_path / "mod.py"
     m = {
         "version": 1,
-        "tested_at": "2026-01-01T00:00:00Z",
         "module_hash": "abc",
         "functions": [
             {
@@ -77,11 +75,11 @@ def test_write_sidecar_manifest_overwrites_previous_content(tmp_path):
     p = tmp_path / "mod.py"
     write_sidecar_manifest(
         str(p),
-        {"version": 1, "tested_at": "x", "module_hash": "old", "functions": []},
+        {"version": 1, "module_hash": "old", "functions": []},
     )
     write_sidecar_manifest(
         str(p),
-        {"version": 1, "tested_at": "x", "module_hash": "new", "functions": []},
+        {"version": 1, "module_hash": "new", "functions": []},
     )
     result, _ = read_sidecar_manifest(str(p))
     assert result["module_hash"] == "new"
@@ -92,7 +90,7 @@ def test_write_sidecar_manifest_uses_source_path_plus_suffix(tmp_path):
     p = tmp_path / "mod.py"
     write_sidecar_manifest(
         str(p),
-        {"version": 1, "tested_at": "x", "module_hash": "abc", "functions": []},
+        {"version": 1, "module_hash": "abc", "functions": []},
     )
     assert (tmp_path / "mod.py.manifest.json").is_file()
 
@@ -103,11 +101,11 @@ def test_write_sidecar_manifest_does_not_touch_other_files_sidecars(tmp_path):
     p_b = tmp_path / "b.py"
     write_sidecar_manifest(
         str(p_a),
-        {"version": 1, "tested_at": "x", "module_hash": "a-hash", "functions": []},
+        {"version": 1, "module_hash": "a-hash", "functions": []},
     )
     write_sidecar_manifest(
         str(p_b),
-        {"version": 1, "tested_at": "x", "module_hash": "b-hash", "functions": []},
+        {"version": 1, "module_hash": "b-hash", "functions": []},
     )
     result_a, ok_a = read_sidecar_manifest(str(p_a))
     result_b, ok_b = read_sidecar_manifest(str(p_b))
