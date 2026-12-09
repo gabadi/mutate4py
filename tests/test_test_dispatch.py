@@ -23,6 +23,7 @@ from mutate4py._test_dispatch import (
 )
 
 from ._scripted_executor import ScriptedExecutor
+from ._selection_fake import FakeSelectionSource as _FakeSelectionSource
 
 SRC = "/src/calc.py"
 GT = "tests/test_calc.py::test_gt"
@@ -41,15 +42,6 @@ def _budget_of(node_ids):
 def _policy() -> TimeoutPolicy:
     """factor x budget: 3 x 2.0 = 6.0 for the Mutant's own tests, 3 x 5.0 = 15.0 for the full set."""
     return TimeoutPolicy(factor=3.0, min_timeout=1.0, overhead=0.0, budget_of=_budget_of)
-
-
-class _FakeSelectionSource:
-    def __init__(self, outcome, node_ids=(), *, rootdir):
-        self._result = (outcome, list(node_ids))
-        self.rootdir = rootdir
-
-    def tests_for_line(self, source_path, line):
-        return self._result
 
 
 @pytest.fixture
@@ -114,26 +106,77 @@ def test_plan_with_no_positionals_keeps_every_arg_when_narrowing(project):
 
 
 @pytest.mark.unit
-def test_plan_static_line_runs_full_args(project):
-    assert _plan(project, _FakeSelectionSource("static", rootdir=project)) == MutantPlan(
-        args=["-q"], timeout=15.0, selection="static"
+def test_plan_static_line_runs_only_the_test_files_that_import_its_module(project):
+    source = _FakeSelectionSource("static", [GT], rootdir=project)
+    assert _plan(project, source) == MutantPlan(args=["-q", "tests/test_calc.py"], timeout=6.0, selection="static")
+
+
+@pytest.mark.unit
+def test_plan_static_line_replaces_the_positional_path_with_its_importing_files(project):
+    source = _FakeSelectionSource("static", [GT], rootdir=project)
+    assert _plan(project, source, pytest_args=("-q", "tests"), positionals=("tests",)) == MutantPlan(
+        args=["-q", "tests/test_calc.py"], timeout=6.0, selection="static"
     )
 
 
 @pytest.mark.unit
-def test_plan_static_line_keeps_the_positional_path(project):
-    """A static Mutant runs the full set exactly as the run was asked to."""
+def test_plan_static_line_runs_each_importing_file_once_and_budgets_every_node_id(project):
+    policy = TimeoutPolicy(
+        factor=1.0, min_timeout=0.0, overhead=0.0, budget_of=lambda node_ids: float(len(node_ids or ()))
+    )
+    source = _FakeSelectionSource("static", [GT, "tests/test_calc.py::test_lt"], rootdir=project)
+    assert _plan(project, source, timeout_policy=policy) == MutantPlan(
+        args=["-q", "tests/test_calc.py"], timeout=2.0, selection="static"
+    )
+
+
+@pytest.mark.unit
+def test_plan_static_line_rebases_its_importing_files_to_the_run_directory(tmp_path):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_calc.py").write_text("def test_gt():\n    assert True\n")
+    (tmp_path / "sub").mkdir()
+    source = _FakeSelectionSource("static", [GT], rootdir=str(tmp_path))
+    assert _plan(str(tmp_path / "sub"), source) == MutantPlan(
+        args=["-q", "../tests/test_calc.py"], timeout=6.0, selection="static"
+    )
+
+
+@pytest.mark.unit
+def test_plan_static_line_of_a_run_narrowed_to_a_node_id_runs_only_the_node_ids_it_collected(tmp_path):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_calc.py").write_text(
+        "def test_gt():\n    assert True\n\n\ndef test_lt():\n    assert True\n"
+    )
+    source = _FakeSelectionSource("static", [GT], rootdir=str(tmp_path))
+    assert _plan(str(tmp_path), source, pytest_args=("-q", GT), positionals=(GT,)) == MutantPlan(
+        args=["-q", GT], timeout=6.0, selection="static"
+    )
+
+
+@pytest.mark.unit
+def test_plan_static_line_with_all_importing_tests_runs_the_full_args_as_the_full_set(project):
+    assert _plan(project, _FakeSelectionSource("static", rootdir=project)) == MutantPlan(
+        args=["-q"], timeout=15.0, selection="static", full_set=True
+    )
+
+
+@pytest.mark.unit
+def test_plan_static_line_whose_importing_files_collect_no_node_id_runs_the_full_set(project):
+    source = _FakeSelectionSource("static", rootdir=project, importing_files=["tests/test_calc.py"])
+    assert _plan(project, source) == MutantPlan(args=["-q"], timeout=15.0, selection="static", full_set=True)
+
+
+@pytest.mark.unit
+def test_plan_static_line_with_all_importing_tests_keeps_the_positional_path(project):
     assert _plan(
         project, _FakeSelectionSource("static", rootdir=project), pytest_args=("-q", "tests"), positionals=("tests",)
-    ) == MutantPlan(args=["-q", "tests"], timeout=15.0, selection="static")
+    ) == MutantPlan(args=["-q", "tests"], timeout=15.0, selection="static", full_set=True)
 
 
 @pytest.mark.unit
 def test_plan_uncovered_line_runs_full_args_tallied_as_static(project):
-    """An uncovered line (a Coverage gate flagged it, the Measurement did not reach it) runs the
-    full set, tallied as "static": the Measurement has no covering test to name for it."""
     assert _plan(project, _FakeSelectionSource("uncovered", rootdir=project)) == MutantPlan(
-        args=["-q"], timeout=15.0, selection="static"
+        args=["-q"], timeout=15.0, selection="static", full_set=True
     )
 
 
@@ -294,9 +337,9 @@ def test_plan_narrowed_checks_every_node_id_not_only_the_first(project):
 
 
 @pytest.mark.unit
-def test_plan_static_line_names_no_node_id_so_no_path_is_checked(tmp_path):
+def test_plan_static_line_naming_no_importing_test_checks_no_path_and_runs_the_full_set(tmp_path):
     assert _plan(str(tmp_path), _FakeSelectionSource("static", rootdir=str(tmp_path))) == MutantPlan(
-        args=["-q"], timeout=15.0, selection="static"
+        args=["-q"], timeout=15.0, selection="static", full_set=True
     )
 
 

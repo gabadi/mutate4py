@@ -13,7 +13,6 @@ from mutate4py._manifest import build_manifest, embed_manifest, extract_manifest
 from mutate4py._manifest_modes import check_manifest, update_manifest
 from mutate4py._manifest_storage import read_sidecar_manifest, write_sidecar_manifest
 
-TESTED_AT = "2026-01-01T00:00:00Z"
 SRC = "def f(a, b):\n    return a > b\n\n\ndef g(x):\n    return x + 1\n"
 SRC_G_CHANGED = "def f(a, b):\n    return a > b\n\n\ndef g(x):\n    return x + 2\n"
 
@@ -71,7 +70,7 @@ def _read_source(path):
 @pytest.mark.unit
 def test_check_manifest_fails_on_recorded_survivor_even_when_sha_matches(tmp_path):
     path = str(tmp_path / "calc.py")
-    manifest = _apply_scores(build_manifest(SRC, tested_at=TESTED_AT), _SCORES)
+    manifest = _apply_scores(build_manifest(SRC), _SCORES)
     _store(path, SRC, manifest, manifest_file=True)
 
     assert check_manifest(path=path, source=SRC, manifest_file=True) == 1
@@ -80,7 +79,7 @@ def test_check_manifest_fails_on_recorded_survivor_even_when_sha_matches(tmp_pat
 @pytest.mark.unit
 def test_check_manifest_names_file_function_and_survivor(tmp_path, caplog):
     path = str(tmp_path / "calc.py")
-    manifest = _apply_scores(build_manifest(SRC, tested_at=TESTED_AT), _SCORES)
+    manifest = _apply_scores(build_manifest(SRC), _SCORES)
     _store(path, SRC, manifest, manifest_file=True)
 
     with caplog.at_level(logging.INFO):
@@ -96,7 +95,7 @@ def test_check_manifest_names_file_function_and_survivor(tmp_path, caplog):
 @pytest.mark.unit
 def test_check_manifest_prints_unscored_for_014_manifest_and_exits_0(tmp_path, caplog):
     path = str(tmp_path / "calc.py")
-    _store(path, SRC, build_manifest(SRC, tested_at=TESTED_AT), manifest_file=True)
+    _store(path, SRC, build_manifest(SRC), manifest_file=True)
 
     with caplog.at_level(logging.INFO):
         rc = check_manifest(path=path, source=SRC, manifest_file=True)
@@ -112,7 +111,7 @@ def test_check_manifest_no_unscored_suffix_when_scored(tmp_path, caplog):
         "func/f": {"score": _G_SCORE, "survivors": [], "accepted": []},
         "func/g": {"score": _G_SCORE, "survivors": [], "accepted": []},
     }
-    manifest = _apply_scores(build_manifest(SRC, tested_at=TESTED_AT), clean_scores)
+    manifest = _apply_scores(build_manifest(SRC), clean_scores)
     _store(path, SRC, manifest, manifest_file=True)
 
     with caplog.at_level(logging.INFO):
@@ -138,7 +137,7 @@ def test_check_manifest_fails_when_accepted_marker_removed(tmp_path, caplog):
         },
         "func/g": {"score": _G_SCORE, "survivors": [], "accepted": []},
     }
-    accepted = _apply_scores(build_manifest(marked, tested_at=TESTED_AT), accepted_scores)
+    accepted = _apply_scores(build_manifest(marked), accepted_scores)
     _store(path, marked, accepted, manifest_file=True)
 
     with caplog.at_level(logging.INFO):
@@ -163,7 +162,7 @@ def test_check_manifest_fails_when_accepted_marker_removed_after_update(tmp_path
         "func/g": {"score": _G_SCORE, "survivors": [], "accepted": []},
     }
     # An update rewrites source_sha256 from the unmarked source but keeps the recorded reason.
-    manifest = _apply_scores(build_manifest(SRC, tested_at=TESTED_AT), accepted_scores)
+    manifest = _apply_scores(build_manifest(SRC), accepted_scores)
     _store(path, SRC, manifest, manifest_file)
 
     with caplog.at_level(logging.INFO):
@@ -262,7 +261,7 @@ def test_check_manifest_ignores_a_tests_digest_that_no_run_would_reproduce(tmp_p
     """No Measurement exists here, so a digest cannot be recomputed: it never makes a Manifest stale."""
     path = str(tmp_path / "calc.py")
     clean_scores = {fid: {"score": _G_SCORE, "survivors": [], "accepted": []} for fid in ("func/f", "func/g")}
-    manifest = _apply_scores(build_manifest(SRC, tested_at=TESTED_AT), clean_scores)
+    manifest = _apply_scores(build_manifest(SRC), clean_scores)
     _fn(manifest, "func/f")["tests_digest"] = "digest-of-tests-that-have-since-changed"
     _store(path, SRC, manifest, manifest_file)
 

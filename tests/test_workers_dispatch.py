@@ -14,6 +14,7 @@ from mutate4py._test_dispatch import (
 )
 from mutate4py._workers import ParallelRunError, ParallelRunRequest, run_parallel
 
+from ._selection_fake import FakeSelectionSource as _FakeSelectionSource
 from ._worker_fakes_helpers import FakeExecutor, noop_on_result
 
 _FIVE_SECOND_POLICY = TimeoutPolicy(factor=1.0, min_timeout=5.0, overhead=0.0, budget_of=lambda node_ids: 0.0)
@@ -112,16 +113,35 @@ def test_run_parallel_refuses_a_target_in_a_sibling_directory_sharing_the_workin
         )
 
 
+@pytest.mark.unit
+def test_run_parallel_in_a_fresh_project_leaves_the_self_ignoring_state_folder(tmp_path, monkeypatch):
+    import mutate4py._workers as workers_mod
+
+    monkeypatch.setattr(workers_mod, "_provision_worker", lambda root, required: None)
+    monkeypatch.setattr(workers_mod, "_link_import_root", lambda worker_root, package_dir: worker_root + "-import")
+
+    src = "def f(a, b):\n    return a > b\ndef g(a, b):\n    return a < b\n"
+    src_file = tmp_path / "calc.py"
+    src_file.write_text(src)
+
+    run_parallel(
+        ParallelRunRequest(
+            selected_sites=discover_sites(src),
+            clean_source=src,
+            source_path=str(src_file),
+            cwd=str(tmp_path),
+            pytest_args=[],
+            timeout_policy=_FIVE_SECOND_POLICY,
+            max_workers=2,
+            on_result=noop_on_result,
+            executor=FakeExecutor("killed"),
+        )
+    )
+
+    assert (tmp_path / ".mutate4py" / ".gitignore").read_text().strip() == "*"
+
+
 # ── run_parallel: narrowing composes with Worker dispatch (issue 04b) ────────
-
-
-class _FakeSelectionSource:
-    def __init__(self, outcome: str, node_ids: tuple = (), *, rootdir: str) -> None:
-        self._result = (outcome, list(node_ids))
-        self.rootdir = rootdir
-
-    def tests_for_line(self, source_path, line):
-        return self._result
 
 
 @pytest.mark.unit
@@ -159,7 +179,7 @@ def test_run_parallel_composes_narrowed_dispatch_with_workers(tmp_path, monkeypa
     )
     assert result.counts == {"killed": 2, "timeout": 0, "survived": 0}
     assert result.survivors == []
-    assert result.selection_counts == {"narrowed": 2, "static": 0}
+    assert result.selection_counts.counts == {"narrowed": 2, "static": 0, "full": 0}
     assert executor.calls == [["-q", "tests/test_calc.py::test_f"]] * 2
 
 
@@ -227,7 +247,7 @@ def test_run_parallel_composes_static_dispatch_with_workers(tmp_path, monkeypatc
             executor=executor,
         )
     )
-    assert result.selection_counts == {"narrowed": 0, "static": 2}
+    assert result.selection_counts.counts == {"narrowed": 0, "static": 2, "full": 2}
     assert executor.calls == [["-q"]] * 2
 
 

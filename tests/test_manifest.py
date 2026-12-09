@@ -22,7 +22,6 @@ from mutate4py._manifest import (
 def _make_manifest(**overrides) -> dict:
     base = {
         "version": 1,
-        "tested_at": "2026-01-01T00:00:00Z",
         "module_hash": "abc123",
         "functions": [],
     }
@@ -247,35 +246,35 @@ def test_extract_is_inverse_of_embed():
 @pytest.mark.unit
 def test_build_manifest_version_is_1():
     src = "x = 1\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     assert m["version"] == 1
 
 
 @pytest.mark.unit
-def test_build_manifest_tested_at_is_passed_value():
+def test_build_manifest_carries_no_tested_at():
     src = "x = 1\n"
-    m = build_manifest(src, tested_at="2026-06-26T00:00:00Z")
-    assert m["tested_at"] == "2026-06-26T00:00:00Z"
+    m = build_manifest(src)
+    assert "tested_at" not in m
 
 
 @pytest.mark.unit
 def test_build_manifest_functions_empty_for_no_defs():
     src = "x = 1\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     assert m["functions"] == []
 
 
 @pytest.mark.unit
 def test_build_manifest_module_hash_non_empty():
     src = "x = 1\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     assert isinstance(m["module_hash"], str) and len(m["module_hash"]) > 0
 
 
 @pytest.mark.unit
 def test_build_manifest_records_def_function():
     src = "def foo():\n    return 1\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     assert len(m["functions"]) == 1
     fn = m["functions"][0]
     assert fn["id"] == "func/foo"
@@ -285,7 +284,7 @@ def test_build_manifest_records_def_function():
 @pytest.mark.unit
 def test_build_manifest_records_async_def():
     src = "async def foo():\n    return 1\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     assert len(m["functions"]) == 1
     assert m["functions"][0]["id"] == "func/foo"
 
@@ -293,13 +292,20 @@ def test_build_manifest_records_async_def():
 @pytest.mark.unit
 def test_build_manifest_method_id():
     src = "class C:\n    def m(self):\n        return 1\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     assert m["functions"][1]["id"] == "func/C.m"
     assert m["functions"][1]["name"] == "m"
 
 
+@pytest.mark.unit
+def test_build_manifest_of_a_footed_source_equals_build_of_its_body():
+    body = "def foo():\n    return 1\n"
+    footed = embed_manifest(body, _make_manifest(module_hash="stale"))
+    assert build_manifest(footed) == build_manifest(body)
+
+
 def _entries(src):
-    return {fn["id"]: fn for fn in build_manifest(src, tested_at="2026-01-01T00:00:00Z")["functions"]}
+    return {fn["id"]: fn for fn in build_manifest(src)["functions"]}
 
 
 @pytest.mark.unit
@@ -364,7 +370,7 @@ def test_an_outer_class_hash_ignores_an_edit_to_a_nested_class():
 @pytest.mark.unit
 def test_build_manifest_line_is_def_line_not_decorator():
     src = "@decorator\ndef foo():\n    return 1\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     fn = m["functions"][0]
     assert fn["line"] == 2
 
@@ -372,7 +378,7 @@ def test_build_manifest_line_is_def_line_not_decorator():
 @pytest.mark.unit
 def test_build_manifest_function_has_line_end_line_hash():
     src = "def foo():\n    return 1\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     fn = m["functions"][0]
     assert "line" in fn
     assert "end_line" in fn
@@ -383,8 +389,8 @@ def test_build_manifest_function_has_line_end_line_hash():
 def test_build_manifest_hash_stable_across_whitespace_reformat():
     src1 = "def foo():\n    return 1\n"
     src2 = "def foo():\n    return   1\n"
-    m1 = build_manifest(src1, tested_at="2026-01-01T00:00:00Z")
-    m2 = build_manifest(src2, tested_at="2026-01-01T00:00:00Z")
+    m1 = build_manifest(src1)
+    m2 = build_manifest(src2)
     # ast.unparse renders a canonical form, so intra-expression spacing is lost
     assert m1["functions"][0]["hash"] == m2["functions"][0]["hash"]
 
@@ -398,8 +404,8 @@ def test_build_manifest_hash_stable_across_whitespace_reformat():
     ],
 )
 def test_build_manifest_hash_changes_for_semantic_edit(src1, src2):
-    m1 = build_manifest(src1, tested_at="2026-01-01T00:00:00Z")
-    m2 = build_manifest(src2, tested_at="2026-01-01T00:00:00Z")
+    m1 = build_manifest(src1)
+    m2 = build_manifest(src2)
     assert m1["functions"][0]["hash"] != m2["functions"][0]["hash"]
 
 
@@ -407,8 +413,8 @@ def test_build_manifest_hash_changes_for_semantic_edit(src1, src2):
 def test_build_manifest_hash_stable_for_comment_edit():
     src1 = "def foo():\n    return 1\n"
     src2 = "def foo():\n    # a comment\n    return 1\n"
-    m1 = build_manifest(src1, tested_at="2026-01-01T00:00:00Z")
-    m2 = build_manifest(src2, tested_at="2026-01-01T00:00:00Z")
+    m1 = build_manifest(src1)
+    m2 = build_manifest(src2)
     assert m1["functions"][0]["hash"] == m2["functions"][0]["hash"]
 
 
@@ -416,15 +422,15 @@ def test_build_manifest_hash_stable_for_comment_edit():
 def test_build_manifest_module_hash_stable_for_comment_edit():
     src1 = "x = 1\n"
     src2 = "# comment\nx = 1\n"
-    m1 = build_manifest(src1, tested_at="2026-01-01T00:00:00Z")
-    m2 = build_manifest(src2, tested_at="2026-01-01T00:00:00Z")
+    m1 = build_manifest(src1)
+    m2 = build_manifest(src2)
     assert m1["module_hash"] == m2["module_hash"]
 
 
 @pytest.mark.unit
 def test_build_manifest_functions_ordered_by_line():
     src = "def foo():\n    return 1\n\ndef bar():\n    return 2\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     assert len(m["functions"]) == 2
     assert m["functions"][0]["line"] <= m["functions"][1]["line"]
 
@@ -432,7 +438,7 @@ def test_build_manifest_functions_ordered_by_line():
 @pytest.mark.unit
 def test_build_manifest_nested_function_not_recorded():
     src = "def outer():\n    def inner():\n        pass\n    return inner\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     ids = [fn["id"] for fn in m["functions"]]
     assert "func/outer" in ids
     assert "func/inner" not in ids
@@ -441,7 +447,7 @@ def test_build_manifest_nested_function_not_recorded():
 @pytest.mark.unit
 def test_build_manifest_source_sha256_matches_raw_bytes():
     src = "def foo():\n    return 1\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     assert m["source_sha256"] == hashlib.sha256(src.encode()).hexdigest()
 
 
@@ -450,16 +456,16 @@ def test_build_manifest_source_sha256_changes_for_comment_only_edit():
     """Byte-level, unlike module_hash/functions[*].hash which are AST-level."""
     src1 = "def foo():\n    return 1\n"
     src2 = "def foo():\n    # a comment\n    return 1\n"
-    m1 = build_manifest(src1, tested_at="2026-01-01T00:00:00Z")
-    m2 = build_manifest(src2, tested_at="2026-01-01T00:00:00Z")
+    m1 = build_manifest(src1)
+    m2 = build_manifest(src2)
     assert m1["source_sha256"] != m2["source_sha256"]
 
 
 @pytest.mark.unit
 def test_build_manifest_source_sha256_stable_for_identical_bytes():
     src = "def foo():\n    return 1\n"
-    m1 = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
-    m2 = build_manifest(src, tested_at="2026-06-26T00:00:00Z")
+    m1 = build_manifest(src)
+    m2 = build_manifest(src)
     assert m1["source_sha256"] == m2["source_sha256"]
 
 
@@ -581,7 +587,7 @@ def test_extract_functions_two_functions_ordered_by_line():
     # mutmut _28: _extract_functions results.sort(key=lambda f: f["line"])
     # Two functions: second defined first but at higher line number → sorted ascending
     src = "def foo():\n    return 1\n\ndef bar():\n    return 2\n"
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     lines = [fn["line"] for fn in m["functions"]]
     assert lines == sorted(lines), "Functions must be ordered by line ascending"
     assert m["functions"][0]["name"] == "foo"

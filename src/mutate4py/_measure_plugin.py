@@ -12,15 +12,22 @@ import time
 
 import pytest
 
-from mutate4py._measure_record import SessionFacts, SessionLog, core_from_sys_info, dump_record
+from mutate4py._measure_record import (
+    SessionFacts,
+    SessionLog,
+    core_from_sys_info,
+    dump_record,
+    module_paths_of,
+)
 
 __all__ = ["MeasurePlugin"]
 
 
 class MeasurePlugin:
-    def __init__(self, cov, record_path: str) -> None:
+    def __init__(self, cov, record_path: str, imports) -> None:
         self._cov = cov
         self._record_path = record_path
+        self._imports = imports
         self._log = SessionLog()
         self._items: list = []
         self._deselected: set[str] = set()
@@ -71,6 +78,8 @@ class MeasurePlugin:
             module_files=_files(list(sys.modules.values())),
             test_files=tuple(sorted({str(item.path) for item in self._items})),
             deselected_files=tuple(sorted(self._deselected)),
+            imports=self._imports.edges,
+            module_paths=module_paths_of(sys.modules),
         )
         with open(self._record_path, "w") as f:
             f.write(dump_record(self._log.finish(facts)))

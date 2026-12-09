@@ -12,6 +12,8 @@ import sys
 
 import pytest
 
+from acceptance.steps.nested_pytest_helpers import ADDOPTS, AUTOLOAD_SWITCH
+
 from ._pytest_project_helpers import write_always_passing_pytest_project
 from ._measurement_helpers import measurement_for
 from mutate4py._discovery import discover_sites
@@ -78,9 +80,17 @@ def _make_multi_site_source(n_funcs: int) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _always_passing_args(tmp_path) -> list[str]:
+    write_always_passing_pytest_project(str(tmp_path))
+    return ["-q", "tests"]
+
+
+_LOAD_TOLERANT_MIN_TIMEOUT = 120.0
+
+
 def _run_with_capture(tmp_path, src_path, src, *, max_workers, pytest_args=None):
     if pytest_args is None:
-        pytest_args = write_always_passing_pytest_project(str(tmp_path))
+        pytest_args = _always_passing_args(tmp_path)
     import io
     from contextlib import redirect_stdout
 
@@ -93,6 +103,7 @@ def _run_with_capture(tmp_path, src_path, src, *, max_workers, pytest_args=None)
                 measurement=_measured(src_path, src),
                 pytest_args=pytest_args,
                 timeout_factor=10,
+                min_timeout=_LOAD_TOLERANT_MIN_TIMEOUT,
                 warning_threshold=1000,
                 max_workers=max_workers,
                 cwd=str(tmp_path),
@@ -115,7 +126,7 @@ def _stub_provision_with_interpreter(monkeypatch):
 
 
 @pytest.fixture(scope="module")
-def static_serial_run(tmp_path_factory):
+def static_serial_run(tmp_path_factory, nested_pytest_env_for_module):
     """The one serial run of three static Sites (default max_workers) that the report
     tests read: its return code and its stdout."""
     import io
@@ -128,7 +139,7 @@ def static_serial_run(tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
-def parallel_three_site_run(tmp_path_factory):
+def parallel_three_site_run(tmp_path_factory, nested_pytest_env_for_module):
     """The one parallel run of three Sites (max_workers=3, provisioning stubbed to this
     test's venv) that the parallel-path tests read: its return code, its stdout, the
     run's cwd and the target path."""
@@ -143,11 +154,23 @@ def parallel_three_site_run(tmp_path_factory):
     return rc, output, tmp_path, src_path
 
 
+@pytest.mark.unit
+def test_module_nested_env_fixture_turns_autoload_off_and_names_the_nested_plugins(nested_pytest_env_for_module):
+    assert os.environ[AUTOLOAD_SWITCH] == "1"
+    assert "pytest_cov" in os.environ[ADDOPTS]
+
+
 @pytest.mark.system
 def test_serial_path_no_workers_header(static_serial_run):
     """max_workers=0 -> no 'Mutation workers:' line."""
     _, output = static_serial_run
     assert "Mutation workers:" not in output
+
+
+@pytest.mark.system
+def test_the_nested_runs_fork_rather_than_fall_back_to_the_subprocess_executor(static_serial_run):
+    _, output = static_serial_run
+    assert "Executor: forking" in output
 
 
 @pytest.mark.system
@@ -257,7 +280,7 @@ def test_parallel_path_target_outside_cwd_error(tmp_path, monkeypatch):
         with open(src_path, "w") as f:
             f.write(src)
 
-        pytest_args = write_always_passing_pytest_project(str(tmp_path))
+        pytest_args = _always_passing_args(tmp_path)
 
         import io
         from contextlib import redirect_stdout
@@ -317,7 +340,7 @@ def _run_selected(tmp_path, reached_by):
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:
         f.write(src)
-    pytest_args = write_always_passing_pytest_project(str(tmp_path))
+    pytest_args = _always_passing_args(tmp_path)
     rc = run_mutations(
         RunMutationsRequest(
             path=src_path,
@@ -325,6 +348,7 @@ def _run_selected(tmp_path, reached_by):
             measurement=_measured(src_path, src, reached_by),
             pytest_args=pytest_args,
             timeout_factor=10,
+            min_timeout=_LOAD_TOLERANT_MIN_TIMEOUT,
             warning_threshold=1000,
             cwd=str(tmp_path),
         )

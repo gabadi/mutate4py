@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- `scripts/comment_ratchet.py`: a repo-internal dev gate; comment and docstring lines may not grow.
+
+### Changed
+
+- A static Mutant runs only the test files that import its module, and its timeout is budgeted on
+  their node ids. Before, it ran the full test set. It still runs the full set when the importing
+  tests are ALL or name no collected node id, and an `uncovered` Mutant does too. A Survivor is still
+  confirmed on the full set. The Mutation Report's Test selection line becomes
+  `Test selection: narrowed <n>, static <k> (<K> on the full set)`, where K counts the static Mutants
+  that ran on the full set. Amends ADR 0029.
+- The Manifest no longer stores `tested_at` or `tests_fingerprint`. Before, a test edit rewrote
+  every Manifest that the run reconciled, even when no Mutant ran for its file. Now a Manifest
+  changes only for a score, a Unit hash, or the Tests digest of a unit whose tests changed.
+- The no-change skip reads the per-target Fingerprint record, `.mutate4py/fingerprints.json`, not
+  the Manifest. The record holds one entry for each target: its fingerprint and the SHA-256 of its
+  Manifest. An entry gives no skip when its Manifest hash no longer matches the Manifest on disk. A
+  missing, unreadable or malformed record gives no skip, so a fresh clone or CI pays one
+  Measurement. The run writes `.mutate4py/.gitignore` with `*`, so git ignores the record. Amends
+  ADR 0029.
+- A unit with a static Site hashes only its Importing tests: the test files that import its module,
+  directly or through another module, and every test under a conftest that imports it. Before, it
+  hashed every collected test file, so any test edit re-scored every unit with a static Site. Amends
+  ADR 0029.
+- The first scored run after an upgrade rewrites each Manifest it reconciles once, and drops
+  `tested_at` and `tests_fingerprint` from it. A Manifest that the run does not reconcile keeps both
+  keys until a run reconciles it.
+- A serial run plans every Site before its first dispatch, as a parallel run does. Before, it
+  planned one Site at a time, so a node id from another pytest rootdir let the Mutants of earlier
+  Sites run before the run aborted.
+
 ## 0.3.3
 
 ### Fixed

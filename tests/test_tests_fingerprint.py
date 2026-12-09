@@ -18,7 +18,7 @@ FRESH = "fresh-fingerprint"
 
 def _passing(**overrides: object) -> TargetFacts:
     facts = TargetFacts(
-        manifest_fingerprint=FRESH,
+        proven_fingerprint=FRESH,
         source_unchanged=True,
         fully_scored=True,
         accepted_markers_intact=True,
@@ -40,8 +40,8 @@ def test_no_targets_never_skip():
 @pytest.mark.parametrize(
     "override",
     [
-        pytest.param({"manifest_fingerprint": None}, id="no-manifest-or-no-fingerprint"),
-        pytest.param({"manifest_fingerprint": "older-run"}, id="fingerprint-differs"),
+        pytest.param({"proven_fingerprint": None}, id="no-manifest-or-no-fingerprint"),
+        pytest.param({"proven_fingerprint": "older-run"}, id="fingerprint-differs"),
         pytest.param({"source_unchanged": False}, id="source-changed"),
         pytest.param({"fully_scored": False}, id="unscored-or-digestless-function"),
         pytest.param({"accepted_markers_intact": False}, id="accepted-marker-lost"),
@@ -430,9 +430,9 @@ def test_a_config_file_above_the_run_directory_changes_it(tmp_path):
 def test_editing_only_a_manifest_footer_does_not_change_it(tmp_path):
     root = _project(tmp_path)
     source = tmp_path / "src" / "app.py"
-    source.write_text(embed_manifest("VALUE = 1\n", {"functions": [], "tests_fingerprint": "first"}))
+    source.write_text(embed_manifest("VALUE = 1\n", {"functions": [], "source_sha256": "first"}))
     before = fingerprint_of(root, "")
-    source.write_text(embed_manifest("VALUE = 1\n", {"functions": [], "tests_fingerprint": "second"}))
+    source.write_text(embed_manifest("VALUE = 1\n", {"functions": [], "source_sha256": "second"}))
     assert fingerprint_of(root, "") == before
 
 

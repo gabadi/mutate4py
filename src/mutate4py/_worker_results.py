@@ -8,6 +8,7 @@ from collections.abc import Sequence
 
 from mutate4py._discovery import Site
 from mutate4py._executor import ExecutorDescription, MutantTiming, combine_descriptions
+from mutate4py._report import SelectionTally
 from mutate4py._test_dispatch import ConfirmationResult
 
 __all__ = [
@@ -33,7 +34,7 @@ class ParallelRunResult:
 
     counts: dict[str, int]
     survivors: list[Site]
-    selection_counts: dict[str, int] | None
+    selection_counts: SelectionTally | None
     timing: MutantTiming
     executor_description: ExecutorDescription
     confirmation: ConfirmationResult | None = None
@@ -88,14 +89,11 @@ def _merge_confirmations(confirmed: list[ConfirmationResult]) -> ConfirmationRes
     return ConfirmationResult(still, sum(c.runs for c in confirmed), sum(c.kills for c in confirmed))
 
 
-def _summarize_selection(results: list[dict]) -> dict[str, int]:
-    """Tally narrowed/static selection counts, mirroring the serial loop's tally."""
-    counts = {"narrowed": 0, "static": 0}
+def _summarize_selection(results: list[dict]) -> SelectionTally:
+    tally = SelectionTally()
     for r in results:
-        selection = r.get("selection")
-        if selection is not None:
-            counts[selection] += 1
-    return counts
+        tally.add(r.get("selection"), full_set=bool(r.get("full_set")))
+    return tally
 
 
 def _build_result(groups: list[WorkerGroupOutcome], results: list[dict], *, with_selection: bool) -> ParallelRunResult:

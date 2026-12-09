@@ -22,12 +22,9 @@ import pytest
 from mutate4py._manifest import build_manifest
 
 
-_TESTED_AT = "2026-01-01T00:00:00Z"
-
-
 def _hashes(src: str) -> tuple[str, str]:
     """Return (module_hash, hash of the single outermost function) for src."""
-    manifest = build_manifest(src, tested_at=_TESTED_AT)
+    manifest = build_manifest(src)
     (fn,) = manifest["functions"]
     return manifest["module_hash"], fn["hash"]
 

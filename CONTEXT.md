@@ -58,9 +58,9 @@ alone; behaviour-affecting edits change it.
 
 **Tests digest**:
 A Function unit's SHA-256 over the test inputs that can reach its covered Sites: the
-test files the Measurement shows reaching them, their conftests, the run's support
-files (imported helper modules, and every non-Python file under the test folders), the
-pytest table of `pyproject.toml`, the pytest ini file and `uv.lock`. Stored
+test files the Measurement shows reaching its lines (the Importing tests for a static line),
+their conftests, the run's support files (imported helper modules, and every non-Python file
+under the test folders), the pytest table of `pyproject.toml`, the pytest ini file and `uv.lock`. Stored
 beside the Function unit's score. A stored digest that no longer matches the fresh one
 re-scores that unit (ADR 0029).
 
@@ -77,6 +77,10 @@ _Avoid_: ignored, suppressed
 A Function unit with no stored entry, or whose Manifest entry has no `score` (written before
 0.1.5, or never scored by a run). A default run scores it. `--check-manifest` judges it on hashes alone.
 _Avoid_: clean
+
+**Fingerprint record**:
+The per-target proof, in `.mutate4py/fingerprints.json`, that a Manifest was scored under the run's fingerprint.
+_Avoid_: cache, state file
 
 ### Coverage
 
@@ -175,8 +179,15 @@ _Avoid_: result, status, outcome (reserve *outcome* for Selection outcome)
 
 **Selection outcome**:
 What the Measurement says about a Site's line — **narrowed** (named tests reach it, so
-only those run) or **static** (import-time code no single test owns, or a line no test
-reached, so the full test set runs).
+only those run), **static** (import-time code no single test owns: its Importing tests
+run), or **uncovered** (no test reached the line).
+
+**Importing tests**:
+The test files whose recorded import chain reaches a static Site's module; ALL when the Measurement cannot name them.
+_Avoid_: importers, dependents
+
+**Full set**:
+The run's `--pytest-args` verbatim, with no narrowing.
 
 **Empty context**:
 Coverage.py's whole-run context, as opposed to a named per-test one. A line matched

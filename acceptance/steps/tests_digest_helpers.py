@@ -63,6 +63,17 @@ SURVIVOR_PROJECT_FILES = {
     ),
 }
 
+STATIC_PROJECT_FILES = {
+    "pyproject.toml": (
+        '[project]\nname = "static-project"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'
+        'dependencies = []\n\n[tool.pytest.ini_options]\npythonpath = ["."]\ntestpaths = ["tests"]\n'
+    ),
+    "sta.py": "def double(a):\n    return a * 2\n\n\nDOUBLED = double(3)\n",
+    "other.py": "ONE = 1\n",
+    "tests/test_imp_a.py": "import sta\n\n\ndef test_doubled():\n    assert sta.DOUBLED == 6\n",
+    "tests/test_imp_b.py": "import other\n\n\ndef test_unrelated():\n    assert other.ONE == 1\n",
+}
+
 # The edit that gives `other` a new hash while its `>=` Mutant still survives.
 OTHER_BEFORE = "def other(a, b):\n    return a > b"
 OTHER_AFTER = "def other(a, b):\n    return a > b + 0"

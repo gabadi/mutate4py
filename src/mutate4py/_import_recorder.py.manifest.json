@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "module_hash": "9693a40983311669c33c34ecb6c632660b2e3aaca3f27387ffabf8850d0fcd59",
+  "source_sha256": "564c4823505fbdd6d781f2c3df3137d7fd505a4105425451e571634a205806a2",
+  "functions": [
+    {
+      "id": "class/ImportRecorder",
+      "name": "ImportRecorder",
+      "line": 10,
+      "end_line": 33,
+      "hash": "854173eb46fbb7a4c749363011840ebaa221f94985420ff82a950eee83357012",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
+    },
+    {
+      "id": "func/ImportRecorder.__init__",
+      "name": "__init__",
+      "line": 11,
+      "end_line": 14,
+      "hash": "077893825cf71fa4c122e5c51ce670eda856c0421c7578488a783dc7459f37c7",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
+    },
+    {
+      "id": "func/ImportRecorder.edges",
+      "name": "edges",
+      "line": 17,
+      "end_line": 18,
+      "hash": "88e43a0156cc9b097bff38598534551defae0cc56a62abe8b1ae4a1d0332e613",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
+    },
+    {
+      "id": "func/ImportRecorder.install",
+      "name": "install",
+      "line": 20,
+      "end_line": 22,
+      "hash": "c0a17a907ecde70a461388d17d5fbc67a2489936920fb9111953077f0ee58d0d",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
+    },
+    {
+      "id": "func/ImportRecorder._record_import",
+      "name": "_record_import",
+      "line": 24,
+      "end_line": 28,
+      "hash": "ebc53d7d4c0df4982fbce8325a061a1340805be4b3f592a5fedd4ce8eec5150b",
+      "score": {
+        "killed": 3,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "d4221f13abeb8fd2317b08652be409b82e935ac16919f69d9fcf251b59edb263"
+    },
+    {
+      "id": "func/ImportRecorder._record_import_module",
+      "name": "_record_import_module",
+      "line": 30,
+      "end_line": 33,
+      "hash": "8a31e81cd11ab6621e0c0595de08816af134a265c48aa4a2c79659ee4abf0187",
+      "score": {
+        "killed": 2,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "2ebd4244b54dd95bdea365a2efb5b7b2aec0ffd2147a43a15cb50fc147db40ff"
+    },
+    {
+      "id": "func/_file",
+      "name": "_file",
+      "line": 36,
+      "end_line": 38,
+      "hash": "3d9a1155c2b7a9dbb5ed9ec5f220f20a539c4f93af6d2606fc621ab10ae80aa7",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
+    }
+  ]
+}

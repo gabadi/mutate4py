@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "module_hash": "fa5ed01c00c562a31d1ccd648105b4794a028d0c1dbb9494c2bdae5299cc1450",
+  "source_sha256": "735d171a1f125ccfb383eeb22180b2b72f1939c128ff7cf97d409ca58bef46ec",
+  "functions": [
+    {
+      "id": "func/state_folder",
+      "name": "state_folder",
+      "line": 9,
+      "end_line": 10,
+      "hash": "ec7f36e213ecac12f6f6b859588970115c2b1dbb92f9d602f838bcb9ac80f1a2",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
+    },
+    {
+      "id": "func/ensure_state_folder",
+      "name": "ensure_state_folder",
+      "line": 13,
+      "end_line": 20,
+      "hash": "2ca95d8517ed65b884266fb3e4fd52f2edd9a4e8884de3d4c9f22aa7c22a1727",
+      "score": {
+        "killed": 2,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "75dd97c5d2a834e6904ca4494844ca5e94ce3f1873ecd4ca8e2ebc1982f69f2c"
+    }
+  ]
+}

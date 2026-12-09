@@ -6,7 +6,7 @@ each case states its contexts directly instead of arranging a pytest run."""
 import pytest
 from coverage import CoverageData
 
-from mutate4py._measure_record import FixtureSetup, MeasureRecord, Timing
+from mutate4py._measure_record import FixtureSetup, ImportEdge, MeasureRecord, Timing
 from mutate4py._measurement import (
     ALL,
     CoverageCoreRefused,
@@ -70,11 +70,176 @@ def test_a_line_reached_by_named_tests_is_narrowed_to_exactly_those_tests():
     assert m.outcome(TARGET, 4) == Narrowed(frozenset({"tests/test_a.py::test_x", "tests/test_b.py::test_y"}))
 
 
+def _edge(name: str, *, importer: str, fromlist=()):
+    return ImportEdge(importer=importer, package=None, name=name, level=0, fromlist=tuple(fromlist), via="import")
+
+
+@pytest.mark.unit
+def test_a_source_a_conftest_imports_is_importing_for_every_test_under_that_conftest():
+    record = _record(
+        test_files=("/proj/tests/test_a.py", "/proj/tests/sub/test_b.py", "/proj/other/test_c.py"),
+        conftests=("/proj/tests/conftest.py",),
+        imports=(_edge("pkg.mod", importer="/proj/tests/conftest.py"),),
+        module_paths={"pkg.mod": TARGET},
+    )
+
+    m = measurement_from(_data({"": [2]}), record, wall=1.0)
+
+    assert m.outcome(TARGET, 2) == Static(frozenset({"tests/test_a.py", "tests/sub/test_b.py"}))
+
+
 @pytest.mark.unit
 def test_a_line_reached_only_outside_any_test_is_static():
     m = measurement_from(_data({"": [1, 2]}), _record(), wall=1.0)
 
-    assert m.outcome(TARGET, 1) == Static()
+    assert m.outcome(TARGET, 1) == Static(ALL)
+
+
+@pytest.mark.unit
+def test_a_source_imported_by_a_module_that_nothing_imports_is_importing_for_all():
+    record = _record(
+        test_files=("/proj/tests/test_a.py",),
+        imports=(_edge("pkg.mod", importer="/proj/pkg/other.py"),),
+        module_paths={"pkg.other": "/proj/pkg/other.py", "pkg.mod": TARGET},
+    )
+
+    m = measurement_from(_data({"": [2]}), record, wall=1.0)
+
+    assert m.outcome(TARGET, 2) == Static(ALL)
+
+
+@pytest.mark.unit
+def test_a_source_imported_through_a_cached_module_reaches_the_test_that_imports_that_module():
+    record = _record(
+        test_files=("/proj/tests/test_b.py",),
+        imports=(
+            _edge("pkg.other", importer="/proj/tests/test_b.py"),
+            _edge("pkg.mod", importer="/proj/pkg/other.py"),
+        ),
+        module_paths={"pkg.other": "/proj/pkg/other.py", "pkg.mod": TARGET},
+    )
+
+    m = measurement_from(_data({"": [2]}), record, wall=1.0)
+
+    assert m.outcome(TARGET, 2) == Static(frozenset({"tests/test_b.py"}))
+
+
+@pytest.mark.unit
+def test_a_lazy_import_inside_a_test_function_is_importing_for_that_test_file():
+    record = _record(
+        test_files=("/proj/tests/test_a.py",),
+        imports=(_edge("pkg.mod", importer="/proj/tests/test_a.py"),),
+        module_paths={"pkg.mod": TARGET},
+    )
+
+    m = measurement_from(_data({"": [2]}), record, wall=1.0)
+
+    assert m.outcome(TARGET, 2) == Static(frozenset({"tests/test_a.py"}))
+
+
+@pytest.mark.unit
+def test_an_import_module_call_with_a_relative_name_resolves_against_its_package_argument():
+    record = _record(
+        test_files=("/proj/tests/test_a.py",),
+        imports=(
+            ImportEdge(
+                importer="/proj/tests/test_a.py",
+                package="pkg",
+                name=".mod",
+                level=0,
+                fromlist=(),
+                via="import_module",
+            ),
+        ),
+        module_paths={"pkg.mod": TARGET},
+    )
+
+    m = measurement_from(_data({"": [2]}), record, wall=1.0)
+
+    assert m.outcome(TARGET, 2) == Static(frozenset({"tests/test_a.py"}))
+
+
+@pytest.mark.unit
+def test_a_source_imported_by_a_session_root_plugin_is_importing_for_all():
+    record = _record(
+        test_files=("/proj/tests/test_a.py",),
+        session_roots=("/proj/plugin_x.py",),
+        imports=(_edge("pkg.mod", importer="/proj/plugin_x.py"),),
+        module_paths={"pkg.mod": TARGET},
+    )
+
+    m = measurement_from(_data({"": [2]}), record, wall=1.0)
+
+    assert m.outcome(TARGET, 2) == Static(ALL)
+
+
+@pytest.mark.unit
+def test_a_source_imported_by_a_file_less_importer_is_importing_for_all():
+    record = _record(
+        test_files=("/proj/tests/test_a.py",),
+        imports=(_edge("pkg.mod", importer=None),),
+        module_paths={"pkg.mod": TARGET},
+    )
+
+    m = measurement_from(_data({"": [2]}), record, wall=1.0)
+
+    assert m.outcome(TARGET, 2) == Static(ALL)
+
+
+@pytest.mark.unit
+def test_a_plain_dotted_import_marks_the_whole_top_package_as_imported_by_that_test_file():
+    record = _record(
+        test_files=("/proj/tests/test_a.py",),
+        imports=(_edge("pkg.mod", importer="/proj/tests/test_a.py"),),
+        module_paths={"pkg": "/proj/pkg/__init__.py", "pkg.mod": TARGET, "pkg.other": "/proj/pkg/other.py"},
+    )
+
+    m = measurement_from(_data({"": [2]}, path="/proj/pkg/other.py"), record, wall=1.0)
+
+    assert m.outcome("/proj/pkg/other.py", 2) == Static(frozenset({"tests/test_a.py"}))
+
+
+@pytest.mark.unit
+def test_a_from_import_marks_the_named_module_and_its_packages_but_not_its_siblings():
+    record = _record(
+        test_files=("/proj/tests/test_a.py",),
+        imports=(_edge("pkg.mod", importer="/proj/tests/test_a.py", fromlist=("x",)),),
+        module_paths={"pkg": "/proj/pkg/__init__.py", "pkg.mod": TARGET, "pkg.other": "/proj/pkg/other.py"},
+    )
+
+    m = measurement_from(_data({"": [2]}, path="/proj/pkg/other.py"), record, wall=1.0)
+
+    assert m.outcome("/proj/pkg/other.py", 2) == Static(ALL)
+
+
+@pytest.mark.unit
+def test_importing_a_submodule_marks_its_parent_packages_too():
+    record = _record(
+        test_files=("/proj/tests/test_a.py",),
+        imports=(_edge("pkg.sub.mod", importer="/proj/tests/test_a.py", fromlist=("x",)),),
+        module_paths={
+            "pkg": "/proj/pkg/__init__.py",
+            "pkg.sub": "/proj/pkg/sub/__init__.py",
+            "pkg.sub.mod": TARGET,
+        },
+    )
+
+    m = measurement_from(_data({"": [2]}, path="/proj/pkg/sub/__init__.py"), record, wall=1.0)
+
+    assert m.outcome("/proj/pkg/sub/__init__.py", 2) == Static(frozenset({"tests/test_a.py"}))
+
+
+@pytest.mark.unit
+def test_a_star_import_marks_the_whole_package():
+    record = _record(
+        test_files=("/proj/tests/test_a.py",),
+        imports=(_edge("pkg", importer="/proj/tests/test_a.py", fromlist=("*",)),),
+        module_paths={"pkg": "/proj/pkg/__init__.py", "pkg.mod": TARGET, "pkg.other": "/proj/pkg/other.py"},
+    )
+
+    m = measurement_from(_data({"": [2]}, path="/proj/pkg/other.py"), record, wall=1.0)
+
+    assert m.outcome("/proj/pkg/other.py", 2) == Static(frozenset({"tests/test_a.py"}))
 
 
 @pytest.mark.unit
@@ -93,12 +258,12 @@ def test_an_unreached_line_or_unmeasured_file_is_uncovered():
 
 
 @pytest.mark.unit
-def test_tests_for_line_names_the_reaching_tests_sorted_when_narrowed():
+def test_outcome_names_every_test_that_reached_the_line_when_narrowed():
     data = _data({"": [1], "tests/test_b.py::test_y": [4], "tests/test_a.py::test_x": [4]})
 
     m = measurement_from(data, _record(), wall=1.0)
 
-    assert m.tests_for_line(TARGET, 4) == ("narrowed", ["tests/test_a.py::test_x", "tests/test_b.py::test_y"])
+    assert m.outcome(TARGET, 4) == Narrowed(frozenset({"tests/test_a.py::test_x", "tests/test_b.py::test_y"}))
 
 
 @pytest.mark.unit
@@ -107,18 +272,39 @@ def test_rootdir_is_the_pytest_rootdir_the_node_ids_are_relative_to():
 
 
 @pytest.mark.unit
-def test_tests_for_line_is_static_with_no_tests_when_only_import_time_reached_it():
-    m = measurement_from(_data({"": [1]}), _record(), wall=1.0)
+def test_node_ids_in_names_the_node_ids_of_the_given_files_sorted():
+    record = _record(
+        tests={
+            "tests/test_a.py::t2": Timing(duration=0.5, setup=0.0),
+            "tests/test_a.py::t1": Timing(duration=1.0, setup=0.0),
+            "tests/test_b.py::t3": Timing(duration=0.25, setup=0.0),
+        },
+    )
 
-    assert m.tests_for_line(TARGET, 1) == ("static", [])
+    m = measurement_from(_data({}), record, wall=1.0)
+
+    assert m.node_ids_in(frozenset({"tests/test_a.py"})) == ["tests/test_a.py::t1", "tests/test_a.py::t2"]
+    assert m.node_ids_in(frozenset({"tests/test_c.py"})) == []
 
 
 @pytest.mark.unit
-def test_tests_for_line_is_uncovered_with_no_tests_when_nothing_reached_it():
-    m = measurement_from(_data({"tests/test_a.py::test_x": [3]}), _record(), wall=1.0)
+def test_static_outcome_names_the_importing_files_whose_node_ids_are_then_listed_sorted():
+    record = _record(
+        test_files=("/proj/tests/test_a.py", "/proj/tests/test_b.py"),
+        imports=(_edge("pkg.mod", importer="/proj/tests/test_a.py"),),
+        module_paths={"pkg.mod": TARGET},
+        tests={
+            "tests/test_a.py::t2": Timing(duration=0.5, setup=0.0),
+            "tests/test_a.py::t1": Timing(duration=1.0, setup=0.0),
+            "tests/test_b.py::t3": Timing(duration=0.25, setup=0.0),
+        },
+    )
 
-    assert m.tests_for_line(TARGET, 9) == ("uncovered", [])
-    assert m.tests_for_line("/proj/pkg/other.py", 3) == ("uncovered", [])
+    m = measurement_from(_data({"": [2]}), record, wall=1.0)
+
+    found = m.outcome(TARGET, 2)
+    assert found == Static(frozenset({"tests/test_a.py"}))
+    assert m.node_ids_in(found.tests) == ["tests/test_a.py::t1", "tests/test_a.py::t2"]
 
 
 @pytest.mark.unit
@@ -139,9 +325,9 @@ def _timed_record() -> MeasureRecord:
         },
         requested={"tests/test_a.py::t1": ("mod_fix", "sess"), "tests/test_b.py::t3": ("sess", "fn")},
         fixture_setups=(
-            FixtureSetup("mod_fix", "module", 2.0, "tests/test_a.py"),
-            FixtureSetup("sess", "session", 3.0, "tests/test_a.py"),
-            FixtureSetup("fn", "function", 0.125, "tests/test_b.py"),
+            FixtureSetup("mod_fix", "module", 2.0, "tests/test_a.py::t1"),
+            FixtureSetup("sess", "session", 3.0, "tests/test_a.py::t1"),
+            FixtureSetup("fn", "function", 0.125, "tests/test_b.py::t3"),
         ),
     )
 
@@ -287,3 +473,13 @@ def test_a_failed_session_without_an_error_line_reports_its_last_line():
 def test_a_request_needs_at_least_one_target_file():
     with pytest.raises(ValueError, match="target file"):
         MeasureRequest(cwd="/p", pytest_args=(), target_files=(), scratch_dir="/s")
+
+
+@pytest.mark.unit
+def test_imports_gives_the_import_edges_the_session_recorded_in_order():
+    first = _edge("shared", importer="/proj/tests/test_a.py")
+    second = _edge("conf_dep", importer="/proj/tests/conftest.py")
+
+    m = measurement_from(_data({"": [1]}), _record(imports=(first, second)), wall=1.0)
+
+    assert m.imports == (first, second)

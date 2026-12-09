@@ -14,11 +14,14 @@ from mutate4py._execution import (
     _run_parallel_workers,
 )
 from mutate4py._executor import ExecutorDescription, MutantTiming
+from mutate4py._importing_tests import ALL
+from mutate4py._selection_outcome import Narrowed, Static
 from mutate4py._subprocess_executor import SubprocessExecutor
 from mutate4py._test_dispatch import ConfirmationResult, MutantPlan, SurvivorConfirmation, TimeoutPolicy
 from mutate4py._workers import ParallelRunResult
 
 from ._scripted_executor import ScriptedExecutor
+from ._selection_fake import FakeSelectionSource as _FakeSelectionSource
 
 
 class _FakeExecutor:
@@ -51,15 +54,6 @@ def _parallel_result(counts, survivors=()):
 def _policy(timeout: float) -> TimeoutPolicy:
     """A TimeoutPolicy whose floor is `timeout`, so the Mutant timeout comes out exactly `timeout`."""
     return TimeoutPolicy(factor=1.0, min_timeout=timeout, overhead=0.0, budget_of=lambda node_ids: 0.0)
-
-
-class _FakeSelectionSource:
-    def __init__(self, outcome, node_ids=(), *, rootdir):
-        self._result = (outcome, list(node_ids))
-        self.rootdir = rootdir
-
-    def tests_for_line(self, source_path, line):
-        return self._result
 
 
 # ── _run_mutation_loop ────────────────────────────────────────────────────────
@@ -112,15 +106,14 @@ def test_run_mutation_loop_tallies_narrowed_selections(tmp_path):
     _, _, selection_counts = _loop_over_two_sites(
         tmp_path, _FakeSelectionSource("narrowed", ["tests/test_calc.py::test_f"], rootdir=str(tmp_path))
     )
-    assert selection_counts == {"narrowed": 2, "static": 0}
+    assert selection_counts.counts == {"narrowed": 2, "static": 0, "full": 0}
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("outcome", ["static", "uncovered"])
 def test_run_mutation_loop_tallies_static_selections(tmp_path, outcome):
-    """A line no test owns (static) and a line no test reached (uncovered) both run the full set, tallied static."""
     _, _, selection_counts = _loop_over_two_sites(tmp_path, _FakeSelectionSource(outcome, rootdir=str(tmp_path)))
-    assert selection_counts == {"narrowed": 0, "static": 2}
+    assert selection_counts.counts == {"narrowed": 0, "static": 2, "full": 2}
 
 
 @pytest.mark.unit
@@ -425,17 +418,14 @@ def test_run_mutation_loop_aborts_before_applying_the_mutant_when_a_node_id_file
 
 
 @pytest.mark.unit
-def test_run_mutation_loop_plans_one_site_at_a_time_so_an_earlier_sites_mutant_runs_before_the_abort(tmp_path):
-    """The serial loop checks the node ids of a Site when it reaches that Site. The Mutant of an earlier Site
-    has run by then (a parallel run plans every Site first). The run aborts all the same; the caller restores
-    the source."""
+def test_run_mutation_loop_dispatches_no_mutant_when_a_later_sites_node_id_file_is_missing(tmp_path):
     two_sites = "def f(a, b):\n    return a > b\n\n\ndef g(a, b):\n    return a + b\n"
-    by_line = {2: ("static", []), 6: ("narrowed", ["tests/test_gone.py::t"])}
+    by_line = {2: Static(ALL), 6: Narrowed(frozenset({"tests/test_gone.py::t"}))}
 
     class _PerLineSelection:
         rootdir = str(tmp_path)
 
-        def tests_for_line(self, source_path, line):
+        def outcome(self, source_path, line):
             return by_line[line]
 
     ctx, executor = _loop_ctx(tmp_path, ["killed"], source=two_sites, selection_source=_PerLineSelection())
@@ -443,7 +433,8 @@ def test_run_mutation_loop_plans_one_site_at_a_time_so_an_earlier_sites_mutant_r
     with pytest.raises(NoTestsCollectedError, match="tests/test_gone.py::t"):
         _run_mutation_loop(selected_sites=discover_sites(two_sites), clean_source=two_sites, ctx=ctx)
 
-    assert len(executor.calls) == 1
+    assert executor.calls == []
+    assert (tmp_path / "calc.py").read_text() == two_sites
 
 
 # ── _run_parallel_workers passes timeout_policy ───────────────────────────────

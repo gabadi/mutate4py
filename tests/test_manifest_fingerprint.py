@@ -1,15 +1,17 @@
-"""Unit tests for the tests fingerprint a scored run records in the Manifest (design 89 §5b).
-
-The functions are imported inside each test so that a parameter which does not
-exist yet fails only the tests that use it.
-"""
+import json
 
 import pytest
 
+from mutate4py._fingerprint_record import proven_fingerprint
 from mutate4py._manifest import build_manifest
-
-TESTED_AT = "2026-01-01T00:00:00Z"
-TESTED_LATER = "2026-02-02T00:00:00Z"
+from mutate4py._manifest import extract_manifest
+from mutate4py._manifest import reconcile_manifest
+from mutate4py._manifest_modes import check_manifest
+from mutate4py._manifest_modes import update_manifest
+from mutate4py._manifest_storage import ManifestLocation
+from mutate4py._manifest_storage import write_sidecar_manifest
+from mutate4py._source_loading import _finalize_source
+from mutate4py._source_loading import _prepare_run_setup
 
 SRC = "def f(a, b):\n    return a > b\n\n\ndef g(x):\n    return x + 1\n"
 
@@ -28,52 +30,44 @@ _SCORES = {
 
 
 @pytest.mark.unit
-def test_scored_reconcile_writes_the_fingerprint_into_the_manifest():
-    from mutate4py._manifest import reconcile_manifest
+def test_a_scored_reconcile_never_writes_a_tests_fingerprint_into_the_manifest():
+    result = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
 
-    candidate = build_manifest(SRC, tested_at=TESTED_AT)
-
-    result = reconcile_manifest(None, candidate, _SCORES, fingerprint="fp-new")
-
-    assert result["tests_fingerprint"] == "fp-new"
+    assert "tests_fingerprint" not in result
+    assert result["functions"][0]["score"] == _SCORES["func/f"]["score"]
 
 
 @pytest.mark.unit
-def test_a_fingerprint_only_change_is_written_not_returned_by_identity():
-    from mutate4py._manifest import reconcile_manifest
+def test_an_unchanged_manifest_reports_no_change():
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
 
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-old")
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    _, changed = reconcile_manifest(existing, build_manifest(SRC), _SCORES)
 
-    result = reconcile_manifest(existing, candidate, _SCORES, fingerprint="fp-new")
-
-    assert result is not existing
-    assert result["tests_fingerprint"] == "fp-new"
+    assert not changed
 
 
 @pytest.mark.unit
-def test_an_unchanged_fingerprint_keeps_the_existing_object():
-    from mutate4py._manifest import reconcile_manifest
+def test_a_stored_tests_fingerprint_is_dropped_by_the_first_reconcile_only():
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
+    existing["tests_fingerprint"] = "fp-old"
 
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-same")
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    first, first_changed = reconcile_manifest(existing, build_manifest(SRC), _SCORES)
+    _, second_changed = reconcile_manifest(first, build_manifest(SRC), _SCORES)
 
-    result = reconcile_manifest(existing, candidate, _SCORES, fingerprint="fp-same")
-
-    assert result is existing
+    assert "tests_fingerprint" not in first
+    assert first_changed
+    assert not second_changed
 
 
 @pytest.mark.unit
-def test_a_run_without_a_fingerprint_keeps_the_stored_one():
-    from mutate4py._manifest import reconcile_manifest
+def test_a_stored_tested_at_and_tests_fingerprint_are_both_dropped_together():
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
+    existing.update(tested_at="2026-01-01T00:00:00Z", tests_fingerprint="fp-old")
 
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-old")
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    result = reconcile_manifest(existing, build_manifest(SRC), _SCORES).manifest
 
-    result = reconcile_manifest(existing, candidate, _SCORES)
-
-    assert result is existing
-    assert result["tests_fingerprint"] == "fp-old"
+    assert "tested_at" not in result
+    assert "tests_fingerprint" not in result
 
 
 class _CompletedRunStub:
@@ -86,58 +80,48 @@ class _CompletedRunStub:
         }
 
 
-def _footer_tests_fingerprint(path):
-    import json
-
+def _embedded_manifest(path):
     with open(path) as f:
-        content = f.read()
-    manifest_line = [ln for ln in content.splitlines() if ln.startswith("# {")][0]
-    return json.loads(manifest_line[2:]).get("tests_fingerprint")
+        manifest, _ = extract_manifest(f.read())
+    return manifest
 
 
 @pytest.mark.unit
 def test_finalize_source_records_the_fingerprint_of_a_completed_scored_run(tmp_path):
-    from mutate4py._manifest_storage import ManifestLocation
-    from mutate4py._source_loading import _finalize_source
-
     src_path = str(tmp_path / "f.py")
     with open(src_path, "w") as f:
         f.write(SRC)
 
     _finalize_source(
         SRC,
-        TESTED_AT,
         src_path + ".bak",
         ManifestLocation(path=src_path),
         scored_run=_CompletedRunStub(),
         fingerprint="fp-new",
+        cwd=str(tmp_path),
     )
 
-    assert _footer_tests_fingerprint(src_path) == "fp-new"
+    assert proven_fingerprint(str(tmp_path), src_path, _embedded_manifest(src_path)) == "fp-new"
 
 
 @pytest.mark.unit
-def test_finalize_source_of_an_unscored_run_keeps_the_stored_fingerprint(tmp_path):
-    from mutate4py._manifest import reconcile_manifest
-    from mutate4py._manifest_storage import ManifestLocation
-    from mutate4py._source_loading import _finalize_source
-
+def test_finalize_source_of_an_unscored_run_records_no_fingerprint(tmp_path):
     src_path = str(tmp_path / "f.py")
     with open(src_path, "w") as f:
         f.write(SRC)
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-old")
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
 
     _finalize_source(
         SRC,
-        TESTED_LATER,
         src_path + ".bak",
         ManifestLocation(path=src_path),
         existing_manifest=existing,
         scored_run=None,
         fingerprint="fp-new",
+        cwd=str(tmp_path),
     )
 
-    assert _footer_tests_fingerprint(src_path) == "fp-old"
+    assert proven_fingerprint(str(tmp_path), src_path, _embedded_manifest(src_path)) is None
 
 
 class _ScoredNothingStub:
@@ -148,34 +132,28 @@ class _ScoredNothingStub:
 
 
 @pytest.mark.unit
-def test_finalize_source_of_a_run_that_scored_nothing_records_the_fresh_fingerprint(tmp_path):
-    """A completed run records its fingerprint even when it writes no score block (spec 5b)."""
-    from mutate4py._manifest import reconcile_manifest
-    from mutate4py._manifest_storage import ManifestLocation
-    from mutate4py._source_loading import _finalize_source
-
+def test_finalize_source_of_a_run_that_scored_nothing_still_records_its_fingerprint(tmp_path):
     src_path = str(tmp_path / "f.py")
     with open(src_path, "w") as f:
         f.write(SRC)
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-old")
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
 
-    _finalize_source(
+    written = _finalize_source(
         SRC,
-        TESTED_LATER,
         src_path + ".bak",
         ManifestLocation(path=src_path),
         existing_manifest=existing,
         scored_run=_ScoredNothingStub(),
         fingerprint="fp-new",
+        cwd=str(tmp_path),
     )
 
-    assert _footer_tests_fingerprint(src_path) == "fp-new"
+    assert written == existing
+    assert proven_fingerprint(str(tmp_path), src_path, _embedded_manifest(src_path)) == "fp-new"
 
 
 @pytest.mark.unit
 def test_run_setup_fingerprints_the_tests_the_run_will_measure(tmp_path):
-    from mutate4py._source_loading import _prepare_run_setup
-
     (tmp_path / "tests").mkdir()
     test_file = tmp_path / "tests" / "test_calc.py"
     test_file.write_text("def test_f():\n    assert True\n")
@@ -194,37 +172,27 @@ def test_run_setup_fingerprints_the_tests_the_run_will_measure(tmp_path):
     assert first != second
 
 
-def _sidecar_tests_fingerprint(src_path):
-    import json
+@pytest.mark.unit
+def test_update_manifest_drops_a_stored_tests_fingerprint_once(tmp_path):
+    src_path = str(tmp_path / "f.py")
+    (tmp_path / "f.py").write_text(SRC)
+    stored = reconcile_manifest(None, build_manifest(SRC), _SCORES).manifest
+    stored["tests_fingerprint"] = "fp-old"
+    write_sidecar_manifest(src_path, stored)
+
+    assert update_manifest(path=src_path, source=SRC, manifest_file=True) == 0
 
     with open(src_path + ".manifest.json") as f:
-        return json.load(f).get("tests_fingerprint")
-
-
-@pytest.mark.unit
-def test_update_manifest_keeps_the_stored_fingerprint_when_it_rewrites_the_sidecar(tmp_path):
-    from mutate4py._manifest import reconcile_manifest
-    from mutate4py._manifest_modes import update_manifest
-    from mutate4py._manifest_storage import write_sidecar_manifest
-
-    src_path = str(tmp_path / "f.py")
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-old")
-    write_sidecar_manifest(src_path, existing)
-    changed = SRC.replace("a > b", "a >= b")
-
-    assert update_manifest(path=src_path, source=changed, manifest_file=True) == 0
-
-    assert _sidecar_tests_fingerprint(src_path) == "fp-old"
+        rewritten = json.load(f)
+    assert "tests_fingerprint" not in rewritten
+    assert rewritten["functions"][0]["score"] == _SCORES["func/f"]["score"]
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("stored", [None, "fp-old"])
 def test_check_manifest_passes_an_unchanged_source_whatever_the_stored_fingerprint(tmp_path, stored):
-    from mutate4py._manifest_modes import check_manifest
-    from mutate4py._manifest_storage import write_sidecar_manifest
-
     src_path = str(tmp_path / "f.py")
-    manifest = build_manifest(SRC, tested_at=TESTED_AT)
+    manifest = build_manifest(SRC)
     if stored is not None:
         manifest["tests_fingerprint"] = stored
     write_sidecar_manifest(src_path, manifest)

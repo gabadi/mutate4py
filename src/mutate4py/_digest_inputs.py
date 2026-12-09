@@ -1,15 +1,15 @@
 """Build the plain DigestInputs a function digest reads, from one session's record.
 
-The record holds absolute paths and the reach comes from the Measurement's
-contexts. Everything here is re-expressed relative to rootdir, the form
-`_tests_digest` hashes. Acceptance helpers and other files outside every test
-root never reach this module: the plugin's `_support_modules` filters them.
+The record holds resolved absolute paths. They are re-expressed relative to
+rootdir here, the form `_tests_digest` hashes, so a digest does not depend on
+where the project sits. Files outside every test root never reach this module.
 """
 
 import os
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from mutate4py._importing_tests import AllTests
 from mutate4py._measure_record import MeasureRecord
 from mutate4py._sidecar_io import SIDECAR_SUFFIX
 from mutate4py._tests_digest import DigestInputs
@@ -20,8 +20,12 @@ _LOCKFILE = "uv.lock"
 _TEST_FOLDER_NAMES = frozenset({"tests", "test"})
 
 
-def digest_inputs_from(record: MeasureRecord, reach: Mapping[str, Mapping[int, frozenset[str]]]) -> DigestInputs:
-    rootdir = os.path.realpath(record.rootdir)
+def digest_inputs_from(
+    record: MeasureRecord,
+    reach: Mapping[str, Mapping[int, frozenset[str]]],
+    importing: Mapping[str, "frozenset[str] | AllTests"] | None = None,
+) -> DigestInputs:
+    rootdir = record.rootdir
     conftests_for = _conftests_for(record, rootdir)
     return DigestInputs(
         rootdir=Path(rootdir),
@@ -29,14 +33,14 @@ def digest_inputs_from(record: MeasureRecord, reach: Mapping[str, Mapping[int, f
         all_test_files=frozenset(conftests_for),
         conftests_for=conftests_for,
         support_files=frozenset(_support_files(record, rootdir)),
+        importing=dict(importing or {}),
     )
 
 
 def _conftests_for(record: MeasureRecord, rootdir: str) -> dict[str, tuple[str, ...]]:
-    absolute_conftests = [os.path.realpath(path) for path in record.conftests]
     return {
         _relative(test_file, rootdir): tuple(
-            _relative(conftest, rootdir) for conftest in _chain(os.path.realpath(test_file), absolute_conftests)
+            _relative(conftest, rootdir) for conftest in _chain(test_file, record.conftests)
         )
         for test_file in record.test_files
     }
@@ -56,11 +60,7 @@ def _data_files(record: MeasureRecord, rootdir: str) -> set[str]:
 
 
 def _test_folders(record: MeasureRecord, rootdir: str) -> set[str]:
-    return {
-        folder
-        for test_file in record.test_files
-        if (folder := _test_folder(os.path.realpath(test_file), rootdir)) is not None
-    }
+    return {folder for test_file in record.test_files if (folder := _test_folder(test_file, rootdir)) is not None}
 
 
 def _test_folder(test_file: str, rootdir: str) -> str | None:
@@ -96,7 +96,7 @@ def _walk_visible(root: str) -> Iterable[tuple[str, list[str]]]:
 
 
 def _relative(path: str, rootdir: str) -> str:
-    return os.path.relpath(os.path.realpath(path), rootdir)
+    return os.path.relpath(path, rootdir)
 
 
 def _chain(test_file: str, conftests: Iterable[str]) -> list[str]:

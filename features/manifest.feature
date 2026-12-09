@@ -13,7 +13,7 @@ Feature: Manifest embed, extract, diff, and the --update-manifest mode
   #       <body, trailing newlines trimmed> + "\n\n"
   #       + "# mutate4py-manifest-begin\n# " + <single-line JSON> + "\n"
   #       + "# mutate4py-manifest-end\n"
-  #     JSON: { version: 1, tested_at: <RFC3339>, module_hash: <sha256>,
+  #     JSON: { version: 1, module_hash: <sha256>,
   #             functions: [ { id, name, line, end_line, hash } ] }
   #     extract(source) -> (manifest, true) | (none, false)
   #       finds both markers, strips leading "# " per line, JSON-parses;
@@ -40,8 +40,8 @@ Feature: Manifest embed, extract, diff, and the --update-manifest mode
   #     changed iff its hash differs from previous; a new id (absent from previous)
   #     is changed; a removed id (in previous, not current) is dropped.
   #   - module_hash is a top-level field; it is NOT part of the per-function diff set.
-  #   - --update-manifest is idempotent: it writes (and bumps tested_at) only when the
-  #     freshly-built functions/module_hash differ from the embedded manifest.
+  #   - --update-manifest is idempotent: it writes only when the freshly-built
+  #     functions/module_hash differ from the embedded manifest.
   #
   # SEQUENCING: none
   #
@@ -49,7 +49,7 @@ Feature: Manifest embed, extract, diff, and the --update-manifest mode
   #   - Extract is the inverse of embed: extract(embed(s, m)) yields m.
   #   - --update-manifest is idempotent: running it twice in a row leaves the file
   #     byte-identical after the first run and prints "Manifest unchanged:" the second.
-  #   - tested_at is a well-formed RFC3339 string.
+  #   - The manifest carries no tested_at: an identical rerun cannot differ by time.
   #
   # SIDE EFFECTS:
   #   - --update-manifest rewrites the source file's manifest footer in place
@@ -88,9 +88,15 @@ Feature: Manifest embed, extract, diff, and the --update-manifest mode
     Examples:
       | field       |
       | version     |
-      | tested_at   |
       | module_hash |
       | functions   |
+
+  # manifest-2b: the embedded manifest records no timestamp
+  Scenario: the embedded manifest records no tested_at
+    Given a Python source file defining "def foo"
+    When a manifest is embedded into the file
+    And the embedded manifest is extracted
+    Then the manifest has no "tested_at" field
 
   # manifest-3: each function record carries its id, name, line range, and hash
   Scenario Outline: a function unit is recorded with its id, name, range, and hash
@@ -230,3 +236,20 @@ Feature: Manifest embed, extract, diff, and the --update-manifest mode
     When the command "mutate4py <file> --update-manifest" is run
     Then the output line "Updated manifest: <file>" is printed
     And the copy contains exactly one manifest begin line and one manifest end line
+
+  # manifest-17: a rerun with nothing changed skips the Measurement and writes nothing
+  Scenario: a rerun of a scored file with nothing changed skips its Measurement and writes nothing
+    Given a scored Python source file with its own tests
+    When the scored run is repeated with nothing changed
+    Then the command exits with status "0"
+    And the output line "Measurement: skipped (code and tests unchanged since the last scored run)" is printed
+    And the output has no Mutation Report
+    And the source file is byte-identical to the scored run
+    And the fingerprint record is byte-identical to the scored run
+
+  # manifest-18: an edit to an unrelated test file reruns the Mutants and keeps the unchanged Manifest byte-identical
+  Scenario: an edit to an unrelated test file reruns the Mutants and keeps the unchanged Manifest byte-identical
+    Given a scored Python source file with its own tests
+    When the scored run is repeated after an unrelated test file is edited
+    Then the output has a Mutation Report
+    And the source file is byte-identical to the scored run

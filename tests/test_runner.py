@@ -259,17 +259,11 @@ def test_run_mutations_crash_safety_restores_bak(tmp_path):
 
 
 @pytest.mark.system
-def test_run_mutations_refreshes_tested_at_on_scored_run_over_unscored_manifest(tmp_path):
-    """A scored run over an unscored manifest (a 0.1.4 manifest)
-    records the score blocks, so the manifest content changes and tested_at is
-    bumped to now. Idempotence of a repeated identical run is
-    pinned separately in test_run_idempotence.py. Uses a deliberately old
-    tested_at so the assertion can't pass by luck within one wall-clock second."""
+def test_run_mutations_records_scores_on_scored_run_over_unscored_manifest(tmp_path):
     import json
 
     src = "def f(a, b):\n    return a > b\n"
-    old_tested_at = "2020-01-01T00:00:00Z"
-    source_with_manifest = embed_manifest(src, build_manifest(src, tested_at=old_tested_at))
+    source_with_manifest = embed_manifest(src, build_manifest(src))
 
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:
@@ -300,7 +294,7 @@ def test_run_mutations_refreshes_tested_at_on_scored_run_over_unscored_manifest(
         content = f.read()
     manifest_line = [ln for ln in content.splitlines() if ln.startswith("# {")][0]
     result_manifest = json.loads(manifest_line[2:])
-    assert result_manifest["tested_at"] != old_tested_at
+    assert "tested_at" not in result_manifest
     assert result_manifest["functions"][0]["score"] == {"killed": 0, "survived": 1, "uncovered": 0}
     assert result_manifest["functions"][0]["survivors"] == [{"line": 2, "desc": "a > b -> a >= b"}]
 
@@ -630,7 +624,7 @@ def test_check_manifest_fast_path_current_returns_0(tmp_path, capsys):
 @pytest.mark.unit
 def test_check_manifest_reports_stale_a_manifest_of_an_unchanged_source_that_lacks_its_class_entries(tmp_path, capsys):
     src = "class Box:\n    LIMIT = 2\n\n\ndef f(a, b):\n    return a > b\n"
-    manifest = build_manifest(src, tested_at="2020-01-01T00:00:00Z")
+    manifest = build_manifest(src)
     manifest["functions"] = [fn for fn in manifest["functions"] if not fn["id"].startswith("class/")]
     p = tmp_path / "mod.py"
     p.write_text(embed_manifest(src, manifest))
@@ -658,7 +652,7 @@ def test_check_manifest_missing_source_sha256_falls_back_to_slow_path(tmp_path, 
     src = "def f(a, b):\n    return a > b\n"
     p = tmp_path / "mod.py"
     p.write_text(src)
-    manifest = build_manifest(src, tested_at="2020-01-01T00:00:00Z")
+    manifest = build_manifest(src)
     del manifest["source_sha256"]
     p.write_text(embed_manifest(src, manifest))
     source_with_manifest = p.read_text()
@@ -866,7 +860,7 @@ def test_update_manifest_sidecar_strips_stale_footer_even_when_sidecar_current(
     update_manifest(path=str(p), source=src, manifest_file=True)
     # ...but the file on disk somehow still carries a stale embedded footer
     # (e.g. left over from switching a file from embedded to sidecar storage).
-    stale_embedded_source = embed_manifest(src, {"version": 1, "tested_at": "x", "module_hash": "old", "functions": []})
+    stale_embedded_source = embed_manifest(src, {"version": 1, "module_hash": "old", "functions": []})
     p.write_text(stale_embedded_source)
 
     update_manifest(path=str(p), source=stale_embedded_source, manifest_file=True)

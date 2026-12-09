@@ -24,6 +24,7 @@ from typing import Callable
 from mutate4py._discovery import Site, apply_mutant
 from mutate4py._executor import Executor, MutantTiming
 from mutate4py._plugin_neutralisation import disabled_plugin_args
+from mutate4py._state_folder import ensure_state_folder
 from mutate4py._worker_results import (
     ParallelRunResult,
     WorkerGroupOutcome,
@@ -208,6 +209,7 @@ def _run_one_site(assignment: SiteAssignment, executor: Executor, settings: Work
         "total": assignment.total,
         "status": status,
         "selection": plan.selection,
+        "full_set": plan.full_set,
         "seconds": seconds,
     }
     settings.on_result(result)
@@ -352,7 +354,7 @@ def run_parallel(request: ParallelRunRequest) -> ParallelRunResult:
     real_cwd, source_rel = _locate_source(request)
     selected_sites = request.selected_sites
     n_workers = min(request.max_workers, len(selected_sites))
-    run_root = os.path.join(real_cwd, ".mutate4py", "workers", f"run-{os.getpid()}-{time.monotonic_ns()}")
+    run_root = os.path.join(ensure_state_folder(real_cwd), "workers", f"run-{os.getpid()}-{time.monotonic_ns()}")
 
     try:
         # Planned before any Worker is provisioned, so a selection disagreement

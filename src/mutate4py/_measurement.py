@@ -20,8 +20,10 @@ from types import MappingProxyType
 from coverage import CoverageData
 
 from mutate4py._digest_inputs import digest_inputs_from
-from mutate4py._measure_record import FixtureSetup, MeasureRecord, file_of_test, load_record
+from mutate4py._importing_tests import ALL, AllTests, importing_tests
+from mutate4py._measure_record import FixtureSetup, ImportEdge, MeasureRecord, file_of_test, load_record
 from mutate4py._plugin_neutralisation import neutralising_args
+from mutate4py._selection_outcome import Narrowed, Static, Uncovered
 from mutate4py._tests_digest import DigestInputs
 
 __all__ = [
@@ -56,9 +58,12 @@ except Exception:
     pass
 cov.start()
 try:
+    from mutate4py._import_recorder import ImportRecorder
+    imports = ImportRecorder()
+    imports.install()
     import pytest
     from mutate4py._measure_plugin import MeasurePlugin
-    status = pytest.main(sys.argv[2:], plugins=[MeasurePlugin(cov, config["record_file"])])
+    status = pytest.main(sys.argv[2:], plugins=[MeasurePlugin(cov, config["record_file"], imports)])
 finally:
     cov.stop()
     cov.save()
@@ -80,32 +85,6 @@ _SYSMON_HINT = (
 _PYTRACE_NOTE = (
     "coverage.py's C tracer is unavailable, so the Measurement ran under the pytrace core: correct, but slower."
 )
-
-
-class _All:
-    def __repr__(self) -> str:
-        return "ALL"
-
-
-ALL = _All()
-"""`budget_of(ALL)`: the full test set, as a static Mutant or a confirmation runs it."""
-
-
-@dataclass(frozen=True)
-class Narrowed:
-    """Named tests reached the line: a Mutant there runs exactly these."""
-
-    node_ids: frozenset[str]
-
-
-@dataclass(frozen=True)
-class Static:
-    """Only the Empty context reached the line: a Mutant there runs every test."""
-
-
-@dataclass(frozen=True)
-class Uncovered:
-    """Nothing reached the line."""
 
 
 @dataclass(frozen=True)
@@ -156,6 +135,7 @@ class Measurement:
     _contexts: MappingProxyType  # canonical path -> line -> frozenset[context]
     _durations: MappingProxyType  # node id -> seconds
     _largest_setup: MappingProxyType  # test file -> seconds
+    _importing: MappingProxyType[str, frozenset[str] | AllTests]
     _record: MeasureRecord
     wall: float
 
@@ -176,6 +156,10 @@ class Measurement:
         return self._record.rootdir
 
     @property
+    def imports(self) -> tuple[ImportEdge, ...]:
+        return self._record.imports
+
+    @property
     def positional_args(self) -> tuple[str, ...]:
         """pytest's parsed positional arguments, which a narrowed run replaces."""
         return self._record.args
@@ -184,7 +168,7 @@ class Measurement:
     def per_mutant_overhead(self) -> float:
         return max(0.0, self.wall - sum(self._durations.values()))
 
-    def budget_of(self, node_ids: "frozenset[str] | _All") -> float:
+    def budget_of(self, node_ids: "frozenset[str] | AllTests") -> float:
         """The tests' summed durations plus the largest fixture setup seen in their files."""
         ids = self._durations.keys() if node_ids is ALL else node_ids
         longest = max(self._durations.values(), default=0.0)
@@ -200,17 +184,10 @@ class Measurement:
         named = contexts - {_EMPTY_CONTEXT}
         if named:
             return Narrowed(named)
-        return Static() if contexts else Uncovered()
+        return Static(self._importing.get(_canonical(path), ALL)) if contexts else Uncovered()
 
-    def tests_for_line(self, path: str, line: int) -> tuple[str, list[str]]:
-        """The Selection outcome for a line in the planner's terms: ("narrowed", the
-        sorted node ids that reached it), ("static", []) or ("uncovered", [])."""
-        found = self.outcome(path, line)
-        if isinstance(found, Narrowed):
-            return "narrowed", sorted(found.node_ids)
-        if isinstance(found, Static):
-            return "static", []
-        return "uncovered", []
+    def node_ids_in(self, files: frozenset[str]) -> list[str]:
+        return sorted(node_id for node_id in self._durations if file_of_test(node_id) in files)
 
     def covered_lines(self, path: str) -> frozenset[int]:
         return frozenset(self._line_contexts(path))
@@ -228,7 +205,7 @@ class Measurement:
             }
             for path, lines in self._contexts.items()
         }
-        return digest_inputs_from(self._record, reach)
+        return digest_inputs_from(self._record, reach, self._importing)
 
 
 def _largest_setup_by_file(record: MeasureRecord) -> dict[str, float]:
@@ -249,7 +226,7 @@ def _largest_setup_by_file(record: MeasureRecord) -> dict[str, float]:
 
 def _payable(setup: FixtureSetup, test_file: str, requested: set[str]) -> bool:
     """Whether a test in `test_file` can pay for this setup."""
-    return setup.test_file == test_file or (setup.scope in _SHARED_SCOPES and setup.fixture in requested)
+    return file_of_test(setup.nodeid) == test_file or (setup.scope in _SHARED_SCOPES and setup.fixture in requested)
 
 
 def measurement_from(data: CoverageData, record: MeasureRecord, wall: float) -> Measurement:
@@ -268,6 +245,7 @@ def measurement_from(data: CoverageData, record: MeasureRecord, wall: float) -> 
         _contexts=MappingProxyType(contexts),
         _durations=MappingProxyType({node_id: timing.duration for node_id, timing in record.tests.items()}),
         _largest_setup=MappingProxyType(_largest_setup_by_file(record)),
+        _importing=MappingProxyType(importing_tests(record, data.measured_files())),
         _record=record,
         wall=wall,
     )

@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -15,6 +16,7 @@ from mutate4py._manifest import (
     strip_manifest,
 )
 from acceptance.steps.cli_surface_helpers import assert_exit_status
+from acceptance.steps.nested_pytest_helpers import nested_pytest_env
 from acceptance.steps.step_lib import (
     assert_nonzero_exit,
     make_registry,
@@ -22,8 +24,6 @@ from acceptance.steps.step_lib import (
 )
 
 STEP_HANDLERS, step, run_step = make_registry()
-
-_TESTED_AT = "2026-01-01T00:00:00Z"
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _FIXTURES_DIR = os.path.join(_REPO_ROOT, "acceptance", "fixtures")
@@ -55,9 +55,7 @@ _EDITED_SOURCES = {
 # footer fixtures for scenario-7
 _FOOTER_SOURCES = {
     "(no markers at all)": "x = 1\n",
-    "# mutate4py-manifest-begin only, no end marker": (
-        "x = 1\n# mutate4py-manifest-begin\n# {}\n"
-    ),
+    "# mutate4py-manifest-begin only, no end marker": ("x = 1\n# mutate4py-manifest-begin\n# {}\n"),
     "both markers around text that is not valid JSON": (
         "x = 1\n# mutate4py-manifest-begin\n# not-valid-json\n# mutate4py-manifest-end\n"
     ),
@@ -78,6 +76,9 @@ class Context:
         self.source_path: str | None = None
         self.cli_result = None
         self.file_content_before: str | None = None
+        self.project: str | None = None
+        self.scored_source: bytes | None = None
+        self.scored_record: bytes | None = None
 
 
 ctx = Context()
@@ -149,7 +150,7 @@ def given_footer_file(m, params):
 @step(r"a Python source file with an embedded manifest")
 def given_file_with_manifest(m, params):
     ctx.source = "def foo(a, b):\n    return a + b\n"
-    manifest = build_manifest(ctx.source, tested_at=_TESTED_AT)
+    manifest = build_manifest(ctx.source)
     ctx.embedded = embed_manifest(ctx.source, manifest)
     ctx.manifest_built = manifest
     ctx.source_path = _write_tmp(ctx.embedded)
@@ -158,7 +159,7 @@ def given_file_with_manifest(m, params):
 @step(r"a previous manifest built from a function")
 def given_prev_manifest_from_fn(m, params):
     ctx.source = _BASE_FN_SRC
-    ctx.prev_manifest = build_manifest(ctx.source, tested_at=_TESTED_AT)
+    ctx.prev_manifest = build_manifest(ctx.source)
 
 
 @step(r'the function is changed by "(.*)"')
@@ -169,7 +170,7 @@ def given_fn_changed_by(m, params):
     edited = _EDITED_SOURCES[edit]
     if edited is None:
         edited = _BASE_FN_SRC
-    ctx.curr_manifest = build_manifest(edited, tested_at=_TESTED_AT)
+    ctx.curr_manifest = build_manifest(edited)
 
 
 @step(r'a previous manifest with functions "(.*)"')
@@ -193,7 +194,7 @@ def given_missing_path(m, params):
 @step(r"a Python source file with an embedded manifest current as of its content")
 def given_file_with_current_manifest(m, params):
     ctx.source = _BASE_FN_SRC
-    manifest = build_manifest(ctx.source, tested_at=_TESTED_AT)
+    manifest = build_manifest(ctx.source)
     ctx.embedded = embed_manifest(ctx.source, manifest)
     ctx.source_path = _write_tmp(ctx.embedded)
     ctx.file_content_before = ctx.embedded
@@ -211,7 +212,7 @@ def given_file_then_changed(m, params):
     else:
         raise ValueError(f"unknown edit: {edit!r}")
     # Re-embed manifest with new source (keep current manifest footer)
-    manifest = build_manifest(ctx.source, tested_at=_TESTED_AT)
+    manifest = build_manifest(ctx.source)
     ctx.embedded = embed_manifest(new_src, manifest)
     ctx.source_path = _write_tmp(ctx.embedded)
     ctx.file_content_before = ctx.embedded
@@ -247,7 +248,7 @@ def given_copy_with_stale_manifest(m, params):
 
 @step(r"a manifest is embedded into the file")
 def when_embed(m, params):
-    manifest = build_manifest(strip_manifest(ctx.source), tested_at=_TESTED_AT)
+    manifest = build_manifest(strip_manifest(ctx.source))
     ctx.manifest_built = manifest
     ctx.embedded = embed_manifest(ctx.source, manifest)
 
@@ -292,14 +293,10 @@ def then_json_line_begins_hash(m, params):
     lines = ctx.embedded.splitlines()
     begin_idx = lines.index("# mutate4py-manifest-begin")
     json_line = lines[begin_idx + 1]
-    assert json_line.startswith("# "), (
-        f"JSON line does not start with '# ': {json_line!r}"
-    )
+    assert json_line.startswith("# "), f"JSON line does not start with '# ': {json_line!r}"
 
 
-@step(
-    r"the manifest body above the footer is the original source with trailing newlines trimmed"
-)
+@step(r"the manifest body above the footer is the original source with trailing newlines trimmed")
 def then_body_is_trimmed_original(m, params):
     begin_idx = ctx.embedded.index("# mutate4py-manifest-begin")
     body = ctx.embedded[:begin_idx]
@@ -313,6 +310,13 @@ def then_field_present(m, params):
     field = params.get("field") or m.group(1)
     assert ctx.extracted is not None, "no manifest extracted"
     assert field in ctx.extracted, f"field {field!r} missing from manifest"
+
+
+@step(r'the manifest has no "(.+)" field')
+def then_field_absent(m, params):
+    field = params.get("field") or m.group(1)
+    assert ctx.extracted is not None, "no manifest extracted"
+    assert field not in ctx.extracted, f"field {field!r} present in manifest"
 
 
 @step(r'the first function record has id "(.+)" and name "(.+)"')
@@ -345,9 +349,7 @@ def then_first_fn_line_is(m, params):
 @step(r'the manifest "functions" list is empty')
 def then_functions_empty(m, params):
     assert ctx.extracted is not None
-    assert ctx.extracted["functions"] == [], (
-        f"expected empty functions, got {ctx.extracted['functions']}"
-    )
+    assert ctx.extracted["functions"] == [], f"expected empty functions, got {ctx.extracted['functions']}"
 
 
 @step(r'the manifest "module_hash" is a non-empty hash')
@@ -368,9 +370,7 @@ def then_extracted_equals_embedded(m, params):
 
 @step(r'the extract result is "no manifest"')
 def then_no_manifest(m, params):
-    assert ctx.extracted is None and not ctx.extract_ok, (
-        f"expected no manifest but got: {ctx.extracted}"
-    )
+    assert ctx.extracted is None and not ctx.extract_ok, f"expected no manifest but got: {ctx.extracted}"
 
 
 @step(r'the file contains exactly one "# mutate4py-manifest-begin" line')
@@ -407,9 +407,7 @@ def then_changed_ids(m, params):
 def then_output_line_printed(m, params):
     line = params.get("output") or m.group(1)
     line = line.replace("<file>", ctx.source_path or "")
-    assert line in ctx.cli_result.stdout, (
-        f"expected {line!r} in stdout:\n{ctx.cli_result.stdout}"
-    )
+    assert line in ctx.cli_result.stdout, f"expected {line!r} in stdout:\n{ctx.cli_result.stdout}"
 
 
 @step(r"the file then contains an embedded manifest")
@@ -443,9 +441,7 @@ def then_footer_state(m, params):
             f"expected byte-identical but file changed:\nbefore={ctx.file_content_before!r}\nafter={current!r}"
         )
     elif state == "rewritten":
-        assert current != ctx.file_content_before, (
-            "expected footer rewritten but file is byte-identical"
-        )
+        assert current != ctx.file_content_before, "expected footer rewritten but file is byte-identical"
         _, ok = extract_manifest(current)
         assert ok, "rewritten file has no valid manifest"
     else:
@@ -460,9 +456,7 @@ def then_usage_error(m, params):
 @step(r"no manifest is written")
 def then_no_manifest_written(m, params):
     # path doesn't exist, so nothing to check
-    assert not os.path.exists(ctx.source_path), (
-        f"file unexpectedly exists: {ctx.source_path}"
-    )
+    assert not os.path.exists(ctx.source_path), f"file unexpectedly exists: {ctx.source_path}"
 
 
 @step(r'the command "mutate4py <file> --check-manifest" is run')
@@ -475,6 +469,84 @@ def then_exit_status(m, params):
     expected = int(params.get("exit") or m.group(1))
     assert ctx.cli_result is not None, "no CLI result captured"
     assert_exit_status(ctx.cli_result.returncode, expected, ctx.cli_result.stdout)
+
+
+
+_SCORED_SOURCE = "def f(a, b):\n    return a > b\n"
+_KILLING_TESTS = (
+    "from calc import f\n\n\ndef test_f():\n    assert f(2, 1)\n    assert not f(1, 2)\n    assert not f(1, 1)\n"
+)
+_UNRELATED_TESTS = "def test_unrelated():\n    assert True\n"
+_UNRELATED_PATH = os.path.join("tests", "test_unrelated.py")
+_RECORD_PATH = os.path.join(".mutate4py", "fingerprints.json")
+_UV_RUN_IN_THIS_REPO = ["uv", "run", "--project", _REPO_ROOT]
+
+
+def _project_write(rel: str, text: str) -> None:
+    path = os.path.join(ctx.project, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def _project_read(rel: str) -> bytes:
+    with open(os.path.join(ctx.project, rel), "rb") as f:
+        return f.read()
+
+
+def _scored_run() -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [*_UV_RUN_IN_THIS_REPO, "python", "-m", "mutate4py", "calc.py", "--pytest-args", "tests"],
+        capture_output=True,
+        text=True,
+        cwd=ctx.project,
+        env=nested_pytest_env(),
+    )
+
+
+@step(r"a scored Python source file with its own tests")
+def given_scored_project(m, params):
+    ctx.project = tempfile.mkdtemp(prefix="manifest_scored_")
+    _project_write("calc.py", _SCORED_SOURCE)
+    _project_write(os.path.join("tests", "test_calc.py"), _KILLING_TESTS)
+    _project_write(_UNRELATED_PATH, _UNRELATED_TESTS)
+    ctx.cli_result = _scored_run()
+    assert ctx.cli_result.returncode == 0, (
+        f"the first scored run failed:\nstdout:\n{ctx.cli_result.stdout}\nstderr:\n{ctx.cli_result.stderr}"
+    )
+    ctx.scored_source = _project_read("calc.py")
+    ctx.scored_record = _project_read(_RECORD_PATH)
+
+
+@step(r"the scored run is repeated with nothing changed")
+def when_scored_run_repeated(m, params):
+    ctx.cli_result = _scored_run()
+
+
+@step(r"the scored run is repeated after an unrelated test file is edited")
+def when_scored_run_after_unrelated_edit(m, params):
+    _project_write(_UNRELATED_PATH, _UNRELATED_TESTS + "# edited\n")
+    ctx.cli_result = _scored_run()
+
+
+@step(r"the output has a Mutation Report")
+def then_mutation_report_printed(m, params):
+    assert "Mutation Report" in ctx.cli_result.stdout, f"expected a Mutation Report:\n{ctx.cli_result.stdout}"
+
+
+@step(r"the output has no Mutation Report")
+def then_no_mutation_report_printed(m, params):
+    assert "Mutation Report" not in ctx.cli_result.stdout, f"unexpected Mutation Report:\n{ctx.cli_result.stdout}"
+
+
+@step(r"the source file is byte-identical to the scored run")
+def then_source_byte_identical(m, params):
+    assert _project_read("calc.py") == ctx.scored_source, "the source file changed"
+
+
+@step(r"the fingerprint record is byte-identical to the scored run")
+def then_record_byte_identical(m, params):
+    assert _project_read(_RECORD_PATH) == ctx.scored_record, "the fingerprint record changed"
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -512,7 +584,6 @@ def _parse_fn_spec(spec: str, *, allow_bare_ids: bool = True) -> dict | None:
         )
     return {
         "version": 1,
-        "tested_at": _TESTED_AT,
         "module_hash": "mh",
         "functions": functions,
     }

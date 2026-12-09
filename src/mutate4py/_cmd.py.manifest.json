@@ -1,14 +1,13 @@
 {
   "version": 1,
-  "tested_at": "2026-11-15T22:24:44Z",
   "module_hash": "04e927ec880138cc7a581aef8ffc10253e9b6c7419355769f88819a333e7b2bc",
-  "source_sha256": "95d8487eb07ef9018cb9260f5d7869d22632c392972360fc59ad48cde84c7dc6",
+  "source_sha256": "17246cd938958b0273767abfd4e4aeb24834126707ec0e54ca191d4f5addff58",
   "functions": [
     {
       "id": "func/classify_exit_code",
       "name": "classify_exit_code",
-      "line": 23,
-      "end_line": 36,
+      "line": 22,
+      "end_line": 35,
       "hash": "381b9ec9414349cbfdab8456d5f00cf714576f5a54887d762e738572ad053ced",
       "score": {
         "killed": 4,
@@ -22,8 +21,8 @@
     {
       "id": "func/run_argv",
       "name": "run_argv",
-      "line": 39,
-      "end_line": 54,
+      "line": 38,
+      "end_line": 53,
       "hash": "3094c9b812da0c6898e2121fc8b78f226fafc3bf27a1d098b7915e4e96f4e908",
       "score": {
         "killed": 1,

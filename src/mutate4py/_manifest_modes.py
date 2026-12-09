@@ -1,6 +1,5 @@
 """The two no-run Manifest modes: --update-manifest and --check-manifest."""
 
-import datetime
 import logging
 import re
 
@@ -32,10 +31,8 @@ def update_manifest(*, path: str, source: str, manifest_file: bool = False) -> i
     loc = ManifestLocation(path=path, manifest_file=manifest_file)
     existing, _ = _read_existing_manifest(source, loc)
     clean = strip_manifest(source)
-    tested_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    candidate = build_manifest(clean, tested_at=tested_at)
-    manifest_to_embed = reconcile_manifest(existing, candidate)
-    manifest_changed = manifest_to_embed is not existing
+    candidate = build_manifest(clean)
+    manifest_to_embed, manifest_changed = reconcile_manifest(existing, candidate)
 
     if manifest_file:
         source_has_stale_footer = clean != source
@@ -76,8 +73,7 @@ def check_manifest(*, path: str, source: str, manifest_file: bool = False) -> in
     if _fast_path_current(existing, clean):
         _logger.info(f"Manifest current: {path}{suffix}")
         return 0
-    tested_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    candidate = build_manifest(clean, tested_at=tested_at)
+    candidate = build_manifest(clean)
     if _report_unmarked(path, existing, candidate, clean):
         return 1
     return _verdict(path, existing, candidate, clean, suffix)

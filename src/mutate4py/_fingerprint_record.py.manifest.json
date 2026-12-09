@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "module_hash": "15a7fce63931b3d813fecd39e773eee71bba0ba0945e3ac91f2ab522b4444ae9",
+  "source_sha256": "c8af45b69d918dfa3585a95c268b25ac74428ed0cf9c0d998e0b3699fe64cfd1",
+  "functions": [
+    {
+      "id": "func/manifest_sha256",
+      "name": "manifest_sha256",
+      "line": 14,
+      "end_line": 16,
+      "hash": "e93fd272dbfc01e6edd34974823eb9f980958e24825669591403fb104867b816",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "2505ae17277a2d539ea34f2766353e89e3b42ccd4b31342abe925fbbcb8d91b8"
+    },
+    {
+      "id": "func/_target_key",
+      "name": "_target_key",
+      "line": 19,
+      "end_line": 20,
+      "hash": "7bf59e3d24b1bd8a14986494e8e55f54e9e1c06ebfa27145e9e7217a2a759cb5",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
+    },
+    {
+      "id": "func/_record_path",
+      "name": "_record_path",
+      "line": 23,
+      "end_line": 24,
+      "hash": "344c01babe71af27b597c398e6d15358f0226120197e2b4e605e49b4c4ea7008",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
+    },
+    {
+      "id": "func/_targets",
+      "name": "_targets",
+      "line": 27,
+      "end_line": 31,
+      "hash": "c27df55b50d6436a730ade535a15d54f041cb9dc625b8a62c8cb8c361446440a",
+      "score": {
+        "killed": 3,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "2505ae17277a2d539ea34f2766353e89e3b42ccd4b31342abe925fbbcb8d91b8"
+    },
+    {
+      "id": "func/proven_fingerprint",
+      "name": "proven_fingerprint",
+      "line": 34,
+      "end_line": 39,
+      "hash": "8394a6795ee40ebe8ee068cb8defa16d57b5fef9dfb6c82f781f9091636048aa",
+      "score": {
+        "killed": 3,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "e54c1ad4c9c85fab44bda277fd05331cd2320a3b02124acfb8cc71ffa0ef8b96"
+    },
+    {
+      "id": "func/record_fingerprints",
+      "name": "record_fingerprints",
+      "line": 42,
+      "end_line": 50,
+      "hash": "dec9a07b5bbe144cf803bdf2d11880a0f7f3071afcbd3cb39b184b5da0f1eef3",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "084fd80424ed95ab3c8dd6ef4baedd8b98d54160e7e8b06441b4cf49e52e9e6f"
+    }
+  ]
+}

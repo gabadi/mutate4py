@@ -17,6 +17,7 @@ from acceptance.steps.tests_digest_helpers import (
     OTHER_AFTER,
     OTHER_BEFORE,
     RECORDED_HEADER,
+    STATIC_PROJECT_FILES,
     SURVIVOR_PROJECT_FILES,
     edited,
     recorded_survivor_ids,
@@ -120,6 +121,13 @@ def given_digest_project(m, params):
     _write_project("digest", DIGEST_PROJECT_FILES, "src")
     ctx.scored = sorted(rescored_function_ids(ctx.cli_result.stdout))
     assert len(ctx.scored) == 6, _shown()
+    assert ctx.cli_result.returncode == 0, _shown()
+
+
+@step(r"a module whose function runs at import time, scored once")
+def given_static_project(m, params):
+    _write_project("static", STATIC_PROJECT_FILES, "sta.py")
+    assert rescored_function_ids(ctx.cli_result.stdout) == ["func/double"], _shown()
     assert ctx.cli_result.returncode == 0, _shown()
 
 

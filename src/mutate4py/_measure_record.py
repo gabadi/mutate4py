@@ -12,11 +12,13 @@ No dependencies: the plugin imports this module from inside the session.
 
 import json
 import os
-from collections.abc import Iterable
-from dataclasses import asdict, dataclass, field
+from collections.abc import Iterable, Mapping
+from dataclasses import asdict, dataclass, field, replace
+from typing import Literal
 
 __all__ = [
     "FixtureSetup",
+    "ImportEdge",
     "MeasureRecord",
     "SessionFacts",
     "SessionLog",
@@ -25,6 +27,7 @@ __all__ = [
     "dump_record",
     "load_record",
     "file_of_test",
+    "module_paths_of",
     "test_roots",
 ]
 
@@ -45,6 +48,15 @@ def file_of_test(nodeid: str) -> str:
     return nodeid.split("::", 1)[0]
 
 
+def module_paths_of(modules: Mapping[str, object]) -> dict[str, str]:
+    paths = {}
+    for name, module in list(modules.items()):
+        path = getattr(module, "__file__", None)
+        if isinstance(path, str):
+            paths[name] = path
+    return paths
+
+
 @dataclass(frozen=True)
 class Timing:
     """One test's measured time: the whole protocol, and its setup phase alone."""
@@ -55,13 +67,23 @@ class Timing:
 
 @dataclass(frozen=True)
 class FixtureSetup:
-    """One fixture setup pytest actually ran, charged to the file of the test
+    """One fixture setup pytest actually ran, charged to the node id of the test
     that was running when it happened."""
 
     fixture: str
     scope: str
     duration: float
-    test_file: str
+    nodeid: str
+
+
+@dataclass(frozen=True)
+class ImportEdge:
+    importer: str | None
+    package: str | None
+    name: str
+    level: int
+    fromlist: tuple[str, ...]
+    via: Literal["import", "import_module"]
 
 
 @dataclass(frozen=True)
@@ -78,16 +100,12 @@ class SessionFacts:
     test_files: tuple[str, ...]
     # Files of the items pytest deselected (`-m`, `-k`): test modules too, never helpers.
     deselected_files: tuple[str, ...] = ()
+    imports: tuple[ImportEdge, ...] = ()
+    module_paths: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class MeasureRecord:
-    """Everything one Measurement session recorded, besides the coverage data.
-
-    `tests`, `requested` and `fixture_setups` use pytest's node ids and
-    rootdir-relative test files; `test_files`, `conftests` and
-    `support_modules` are absolute paths."""
-
     core: str
     collected: int
     args: tuple[str, ...]
@@ -100,6 +118,9 @@ class MeasureRecord:
     test_files: tuple[str, ...]
     conftests: tuple[str, ...]
     support_modules: tuple[str, ...]
+    imports: tuple[ImportEdge, ...] = ()
+    module_paths: dict[str, str] = field(default_factory=dict)
+    session_roots: tuple[str, ...] = ()
 
 
 def test_roots(test_files: Iterable[str], rootdir: str) -> set[str]:
@@ -147,7 +168,7 @@ class SessionLog:
         self._fail(nodeid)
 
     def fixture_set_up(self, fixture: str, scope: str, duration: float) -> None:
-        self._fixture_setups.append(FixtureSetup(fixture, scope, duration, file_of_test(self._current)))
+        self._fixture_setups.append(FixtureSetup(fixture, scope, duration, self._current))
 
     def _fail(self, nodeid: str) -> None:
         if nodeid not in self._failed:
@@ -158,21 +179,50 @@ class SessionLog:
             nodeid: Timing(duration=sum(phases.values()), setup=phases.get("setup", 0.0))
             for nodeid, phases in self._phases.items()
         }
-        conftests = tuple(path for path in facts.plugin_files if os.path.basename(path) == _CONFTEST)
+        conftests = _resolve_all(path for path in facts.plugin_files if os.path.basename(path) == _CONFTEST)
+        session_roots = _resolve_all(path for path in facts.plugin_files if os.path.basename(path) != _CONFTEST)
+        resolved = _resolved(facts)
         return MeasureRecord(
-            core=facts.core,
-            collected=facts.collected,
-            args=facts.args,
-            rootdir=facts.rootdir,
-            inipath=facts.inipath,
+            core=resolved.core,
+            collected=resolved.collected,
+            args=resolved.args,
+            rootdir=resolved.rootdir,
+            inipath=resolved.inipath,
             tests=tests,
             requested=dict(self._requested),
             fixture_setups=tuple(self._fixture_setups),
             failed=tuple(self._failed),
-            test_files=facts.test_files,
+            test_files=resolved.test_files,
             conftests=conftests,
-            support_modules=_support_modules(facts, conftests),
+            support_modules=_support_modules(resolved, conftests),
+            imports=resolved.imports,
+            module_paths=resolved.module_paths,
+            session_roots=session_roots,
         )
+
+
+def _resolve(path: str) -> str:
+    return os.path.realpath(path)
+
+
+def _resolve_all(paths: Iterable[str]) -> tuple[str, ...]:
+    return tuple(_resolve(path) for path in paths)
+
+
+def _resolved(facts: SessionFacts) -> SessionFacts:
+    return replace(
+        facts,
+        rootdir=_resolve(facts.rootdir),
+        inipath=_resolve(facts.inipath) if facts.inipath is not None else None,
+        module_files=_resolve_all(facts.module_files),
+        test_files=tuple(sorted(set(_resolve_all(facts.test_files)))),
+        deselected_files=tuple(sorted(set(_resolve_all(facts.deselected_files)))),
+        imports=tuple(
+            replace(edge, importer=_resolve(edge.importer)) if edge.importer is not None else edge
+            for edge in facts.imports
+        ),
+        module_paths={name: _resolve(path) for name, path in facts.module_paths.items()},
+    )
 
 
 def dump_record(record: MeasureRecord) -> str:
@@ -194,4 +244,11 @@ def load_record(text: str) -> MeasureRecord:
         test_files=tuple(raw["test_files"]),
         conftests=tuple(raw["conftests"]),
         support_modules=tuple(raw["support_modules"]),
+        imports=tuple(_import_edge(edge) for edge in raw["imports"]),
+        module_paths=dict(raw["module_paths"]),
+        session_roots=tuple(raw["session_roots"]),
     )
+
+
+def _import_edge(raw: dict) -> ImportEdge:
+    return ImportEdge(**{**raw, "fromlist": tuple(raw["fromlist"])})

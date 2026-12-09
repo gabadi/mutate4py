@@ -208,7 +208,7 @@ def given_manifest_state(m, params):
 
         with open(ctx.src_path) as f:
             src = f.read()
-        manifest = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+        manifest = build_manifest(src)
         with open(ctx.src_path, "w") as f:
             f.write(embed_manifest(src, manifest))
 

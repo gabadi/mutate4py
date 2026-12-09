@@ -4,21 +4,22 @@ import hashlib
 import json
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+
+from mutate4py._importing_tests import ALL, AllTests
 
 __all__ = ["DigestInputs", "FunctionUnit", "function_digest"]
 
 
 @dataclass(frozen=True)
 class DigestInputs:
-    """Plain run-level inputs to function_digest, built by the Measurement."""
-
     rootdir: Path
     reach: Mapping[str, Mapping[int, frozenset[str]]]
     all_test_files: frozenset[str]
     conftests_for: Mapping[str, tuple[str, ...]]
     support_files: frozenset[str]
+    importing: Mapping[str, "frozenset[str] | AllTests"] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -48,11 +49,12 @@ def _reaching_tests(
     site_lines: frozenset[int],
     static_lines: frozenset[int],
 ) -> set[str]:
-    """Test files that reach the unit's covered Site lines, or every collected test file when one is static."""
-    if static_lines:
-        return set(inputs.all_test_files)
     by_line = inputs.reach.get(unit.path, {})
-    return {t for line in site_lines for t in by_line.get(line, frozenset())}
+    tests = {t for line in site_lines for t in by_line.get(line, frozenset())}
+    if static_lines:
+        importing = inputs.importing.get(unit.path, ALL)
+        tests |= inputs.all_test_files if importing is ALL else importing
+    return tests
 
 
 def function_digest(

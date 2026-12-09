@@ -19,7 +19,10 @@ from collections.abc import Callable, Mapping
 
 from mutate4py._discovery import Site, apply_mutant
 from mutate4py._executor import Executor, MutantTiming
+from mutate4py._importing_tests import ALL
+from mutate4py._measure_record import file_of_test
 from mutate4py._pytest_argv import POSITIONAL, token_roles
+from mutate4py._selection_outcome import Narrowed, Static, Uncovered
 
 __all__ = [
     "NO_TESTS_HINT",
@@ -116,11 +119,10 @@ class TimeoutPolicy:
 
 @dataclasses.dataclass(frozen=True)
 class MutantPlan:
-    """What one Mutant dispatches: the pytest argv, its timeout, and its selection tally."""
-
     args: list[str]
     timeout: float
     selection: str | None
+    full_set: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -213,56 +215,63 @@ class ControlRuns:
         return "killed"
 
 
-def _rebased_node_ids(node_ids: list[str], rootdir: str, cwd: str, where: str) -> list[str]:
+def _rebased_paths(paths: list[str], rootdir: str, cwd: str, where: str) -> list[str]:
     real_rootdir, real_cwd = os.path.realpath(rootdir), os.path.realpath(cwd)
     rebased = []
-    for node_id in node_ids:
-        file, separator, test = node_id.partition("::")
+    for path in paths:
+        file, separator, test = path.partition("::")
         from_cwd = os.path.relpath(os.path.join(real_rootdir, file), real_cwd)
         if not os.path.exists(os.path.join(real_cwd, from_cwd)):
             raise NoTestsCollectedError(
-                f"{where}: pytest would exit 4 on node id {node_id}: {os.path.join(rootdir, file)} does not exist"
+                f"{where}: pytest would exit 4 on node id {path}: {os.path.join(rootdir, file)} does not exist"
             )
         rebased.append(f"{from_cwd}{separator}{test}")
     return rebased
 
 
+def _subset_plan(targets: list[str], node_ids: list[str], inputs: PlanInputs, selection: str, where: str) -> MutantPlan:
+    rebased = _rebased_paths(targets, inputs.selection_source.rootdir, inputs.cwd, where)
+    return MutantPlan(
+        [*_without_positionals(inputs.pytest_args, inputs.positionals), *rebased],
+        inputs.timeout_policy.timeout_for(frozenset(node_ids)),
+        selection,
+    )
+
+
+def _importing_plan(node_ids: list[str], inputs: PlanInputs, where: str) -> MutantPlan:
+    if any("::" in token for token in inputs.positionals):
+        return _subset_plan(node_ids, node_ids, inputs, "static", where)
+    importing_files = sorted({file_of_test(node_id) for node_id in node_ids})
+    return _subset_plan(importing_files, node_ids, inputs, "static", where)
+
+
 def plan_mutant(site: Site, inputs: PlanInputs) -> MutantPlan:
-    """Return the MutantPlan for site; selection is None without a selection source.
-
-    The selection source is the Measurement, which answers
-    `tests_for_line(path, line)`. "narrowed" runs only the tests covering
-    site.line, with the run's positional path args (`positionals`) removed from
-    pytest_args so the path does not run beside the node ids; "static" runs the
-    full pytest_args because the line executes at import time and no test owns
-    it. "uncovered" (a line no test reached) also runs the full pytest_args,
-    tallied as "static".
-
-    The Measurement records node ids relative to its pytest rootdir, and pytest resolves
-    them from the directory it runs in (`inputs.cwd`). A narrowed Mutant's argv carries each
-    node id rebased to `inputs.cwd`; its timeout is budgeted on the ids as recorded. A node id
-    whose file does not exist is a pytest exit 4 for every Mutant, so it raises
-    NoTestsCollectedError here, before that Site's Mutant is dispatched: left to the Mutant,
-    that exit races the Mutant timeout.
-    The serial loop plans one Site at a time, so Mutants of earlier Sites have run by then;
-    a parallel run plans every Site before it provisions a Worker.
-    """
     if inputs.selection_source is None:
         return MutantPlan(list(inputs.pytest_args), inputs.timeout_policy.timeout_for(None), None)
-    outcome, node_ids = inputs.selection_source.tests_for_line(inputs.abs_source_path, site.line)
-    if outcome == "narrowed":
-        where = f"{inputs.abs_source_path}:{site.line}"
-        rebased = _rebased_node_ids(node_ids, inputs.selection_source.rootdir, inputs.cwd, where)
-        return MutantPlan(
-            [*_without_positionals(inputs.pytest_args, inputs.positionals), *rebased],
-            inputs.timeout_policy.timeout_for(frozenset(node_ids)),
-            "narrowed",
-        )
-    if outcome in ("static", "uncovered"):
-        return MutantPlan(list(inputs.pytest_args), inputs.timeout_policy.timeout_for(None), "static")
+    found = inputs.selection_source.outcome(inputs.abs_source_path, site.line)
+    where = f"{inputs.abs_source_path}:{site.line}"
+    if isinstance(found, Narrowed):
+        node_ids = sorted(found.node_ids)
+        return _subset_plan(node_ids, node_ids, inputs, "narrowed", where)
+    if isinstance(found, Static):
+        return _static_plan(found, inputs, where)
+    if isinstance(found, Uncovered):
+        return _full_suite_plan(inputs)
     # Every other outcome raises, so an unrecognized one can never fall through to
     # a full-suite run that the report would then miscount as narrowed.
-    raise ValueError(f"{inputs.abs_source_path}:{site.line}: unrecognized selection outcome {outcome!r}")
+    raise ValueError(f"{inputs.abs_source_path}:{site.line}: unrecognized selection outcome {found!r}")
+
+
+def _static_plan(found: Static, inputs: PlanInputs, where: str) -> MutantPlan:
+    node_ids = [] if found.tests is ALL else inputs.selection_source.node_ids_in(found.tests)
+    if node_ids:
+        return _importing_plan(node_ids, inputs, where)
+    return _full_suite_plan(inputs)
+
+
+def _full_suite_plan(inputs: PlanInputs) -> MutantPlan:
+    full = inputs.timeout_policy.timeout_for(None)
+    return MutantPlan(list(inputs.pytest_args), full, "static", full_set=True)
 
 
 def confirm_plan(pytest_args: list[str], timeout_policy: TimeoutPolicy) -> MutantPlan:

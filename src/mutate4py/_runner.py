@@ -32,7 +32,6 @@ from mutate4py._plugin_neutralisation import neutralising_args
 from mutate4py._report import (
     _closing_block_lines,
     RunStats,
-    SelectionTally,
     _mutation_report_lines,
     _recorded_block_lines,
     _run_header_lines,
@@ -340,9 +339,9 @@ def _run_loop(request: RunMutationsRequest) -> int:
             _close_executor(outcome.executor)
         written = _finalize_source(
             setup.loaded.clean_source,
-            setup.loaded.tested_at,
             setup.bak_path,
             setup.loc,
+            cwd=request.cwd,
             existing_manifest=setup.loaded.existing_manifest,
             scored_run=scored_run,
             fresh_digests=outcome.fresh_digests,
@@ -374,9 +373,7 @@ def _report_run(
     # Measurement and overhead lines once for the whole batch.
     measured_here = request.measurement is None
     overhead = overhead_info(outcome.overhead_duration, outcome.baseline_duration) if measured_here else None
-    selection = None
-    if result.selection_counts is not None:
-        selection = SelectionTally(result.selection_counts)
+    selection = result.selection_counts
     _print_lines(
         _mutation_report_lines(
             result.counts,

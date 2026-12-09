@@ -117,6 +117,16 @@ layer = "primitives"
 depends_on = []
 
 [[modules]]
+path = "mutate4py._state_folder"
+layer = "primitives"
+depends_on = []
+
+[[modules]]
+path = "mutate4py._fingerprint_record"
+layer = "primitives"
+depends_on = ["mutate4py._sidecar_io", "mutate4py._state_folder"]
+
+[[modules]]
 path = "mutate4py._code_swap"
 layer = "primitives"
 depends_on = []
@@ -134,7 +144,14 @@ depends_on = []
 [[modules]]
 path = "mutate4py._manifest"
 layer = "domain"
-depends_on = ["mutate4py._unit_extraction"]
+depends_on = ["mutate4py._acceptance_markers", "mutate4py._unit_extraction"]
+
+# The marker-on-own-lines count an accepted survivor needs. Split from `_manifest`, which sits at its
+# size cap (tests/test_module_size_guard.py).
+[[modules]]
+path = "mutate4py._acceptance_markers"
+layer = "domain"
+depends_on = []
 
 # The functions whose stored tests digest a run's fresh digests change (#106). Split from
 # `_manifest`, which sits at its size cap (tests/test_module_size_guard.py).
@@ -166,15 +183,20 @@ layer = "domain"
 depends_on = []
 
 [[modules]]
-path = "mutate4py._tests_digest"
+path = "mutate4py._importing_tests"
 layer = "domain"
 depends_on = []
+
+[[modules]]
+path = "mutate4py._tests_digest"
+layer = "domain"
+depends_on = ["mutate4py._importing_tests"]
 
 # Builds the plain DigestInputs from the record (#105). Pure: record in, values out.
 [[modules]]
 path = "mutate4py._digest_inputs"
 layer = "domain"
-depends_on = ["mutate4py._tests_digest", "mutate4py._sidecar_io"]
+depends_on = ["mutate4py._tests_digest", "mutate4py._sidecar_io", "mutate4py._importing_tests"]
 
 # The fresh digest of each function in a measured file (#105): reads the Measurement's
 # reach, so it sits beside it in `baseline`.
@@ -191,7 +213,12 @@ depends_on = []
 [[modules]]
 path = "mutate4py._test_dispatch"
 layer = "domain"
-depends_on = ["mutate4py._discovery"]
+depends_on = ["mutate4py._discovery", "mutate4py._importing_tests", "mutate4py._selection_outcome"]
+
+[[modules]]
+path = "mutate4py._selection_outcome"
+layer = "domain"
+depends_on = ["mutate4py._importing_tests"]
 
 [[modules]]
 path = "mutate4py._plugin_neutralisation"
@@ -269,6 +296,11 @@ depends_on = []
 
 [[modules]]
 path = "mutate4py._measure_plugin"
+layer = "primitives"
+depends_on = ["mutate4py._measure_record"]
+
+[[modules]]
+path = "mutate4py._import_recorder"
 layer = "primitives"
 depends_on = ["mutate4py._measure_record"]
 

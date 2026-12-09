@@ -4,7 +4,6 @@ happen before coverage acquisition and site selection can start.
 """
 
 import dataclasses
-import datetime
 import logging
 import os
 import shlex
@@ -13,6 +12,7 @@ from typing import NamedTuple
 from mutate4py._digest_changes import functions_with_changed_digest
 from mutate4py._discovery import Site, discover_sites
 from mutate4py._equivalent import marker_lines
+from mutate4py._fingerprint_record import record_fingerprints
 from mutate4py._manifest import (
     build_manifest,
     diff_manifests,
@@ -53,7 +53,6 @@ class ManifestDiff(NamedTuple):
     existing_manifest: dict | None
     manifest_exists: bool
     changed_fn_ids: set[str]
-    tested_at: str
 
 
 def _compute_manifest_diff(source: str, loc: ManifestLocation) -> ManifestDiff:
@@ -70,15 +69,14 @@ def _compute_manifest_diff(source: str, loc: ManifestLocation) -> ManifestDiff:
     """
     clean_source = strip_manifest(source)
     existing_manifest, manifest_exists = _read_existing_manifest(source, loc)
-    tested_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    current_manifest = build_manifest(clean_source, tested_at=tested_at)
+    current_manifest = build_manifest(clean_source)
     changed_fn_ids = (
         diff_manifests(existing_manifest, current_manifest)
         | functions_with_survivors(existing_manifest)
         | functions_with_unmarked_acceptances(existing_manifest, current_manifest, marker_lines(clean_source))
         | unscored_functions(existing_manifest, current_manifest)
     )
-    return ManifestDiff(clean_source, existing_manifest, manifest_exists, changed_fn_ids, tested_at)
+    return ManifestDiff(clean_source, existing_manifest, manifest_exists, changed_fn_ids)
 
 
 def _write_final_source(
@@ -96,12 +94,18 @@ def _write_final_source(
         f.write(original_source)
 
 
+def _function_scores(scored_run: ScoredRun | None, candidate_manifest: dict) -> dict | None:
+    if scored_run is None:
+        return None
+    return scored_run.function_scores([fn["id"] for fn in candidate_manifest["functions"]])
+
+
 def _finalize_source(  # noqa: PLR0913 - keeps the positional contract tests/test_source_loading.py relies on
     clean_source: str,
-    tested_at: str,
     bak_path: str,
     loc: ManifestLocation,
     *,
+    cwd: str,
     existing_manifest: dict | None = None,
     scored_run: ScoredRun | None = None,
     fresh_digests: dict[str, str] | None = None,
@@ -114,21 +118,18 @@ def _finalize_source(  # noqa: PLR0913 - keeps the positional contract tests/tes
     # never reverts), so clean_source must always be restored. Only the
     # manifest choice is conditional — reusing existing_manifest keeps the
     # written bytes identical to what's already on disk when nothing changed.
-    candidate_manifest = build_manifest(clean_source, tested_at=tested_at)
-    scores = None
-    if scored_run is not None:
-        scores = scored_run.function_scores([fn["id"] for fn in candidate_manifest["functions"]])
-    # Every completed scored run records the fingerprint it measured, even one that wrote no score block (spec 5b).
-    # A run with no scored run (an errored one, or an unscored caller) keeps the stored one.
-    recorded = fingerprint if scored_run is not None else None
+    candidate_manifest = build_manifest(clean_source)
+    scores = _function_scores(scored_run, candidate_manifest)
     manifest_to_embed = existing_manifest
     if write_manifest:
-        manifest_to_embed = reconcile_manifest(
-            existing_manifest, candidate_manifest, scores, fresh_digests=fresh_digests, fingerprint=recorded
+        manifest_to_embed, _ = reconcile_manifest(
+            existing_manifest, candidate_manifest, scores, fresh_digests=fresh_digests
         )
     _write_final_source(
         clean_source, manifest_to_embed, loc, write_manifest=write_manifest, original_source=original_source
     )
+    if scored_run is not None and fingerprint is not None:
+        record_fingerprints(cwd, fingerprint, [(loc.path, manifest_to_embed)])
     if os.path.isfile(bak_path):
         os.remove(bak_path)
     return manifest_to_embed
@@ -143,7 +144,6 @@ class LoadedSource:
     existing_manifest: dict | None
     manifest_exists: bool
     changed_fn_ids: set[str]
-    tested_at: str
     all_sites: list[Site]
     changed_count: int
 
@@ -161,7 +161,6 @@ def _load_clean_source(bak_path: str, source: str, loc: ManifestLocation) -> Loa
         existing_manifest=diff.existing_manifest,
         manifest_exists=diff.manifest_exists,
         changed_fn_ids=diff.changed_fn_ids,
-        tested_at=diff.tested_at,
         all_sites=all_sites,
         changed_count=_changed_site_count(all_sites, diff.changed_fn_ids),
     )

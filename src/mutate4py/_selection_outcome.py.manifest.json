@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "module_hash": "e20ad0aa89dd33a50efac81fc69caa808e7f3d846e2285a34497c29be12820a5",
+  "source_sha256": "835167a4af22912e03e70e9170807ab6abe0a298dbe8bf24dce7c8fe6e29f21a",
+  "functions": [
+    {
+      "id": "class/Narrowed",
+      "name": "Narrowed",
+      "line": 9,
+      "end_line": 10,
+      "hash": "e733cfc4e0cea4085669fe7fc7ffe39c9cdfce0ce483769a825bbe82b611b10a",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "76ca54f4a3e5431965405bd5f0cd3e5ec91d5af32a4b1e3b6ceab2946ec52159"
+    },
+    {
+      "id": "class/Static",
+      "name": "Static",
+      "line": 14,
+      "end_line": 15,
+      "hash": "f68cc64d4fdb5b880a9d02dab53d07b221af111b77a7555ac0550133c23b66e1",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "76ca54f4a3e5431965405bd5f0cd3e5ec91d5af32a4b1e3b6ceab2946ec52159"
+    },
+    {
+      "id": "class/Uncovered",
+      "name": "Uncovered",
+      "line": 19,
+      "end_line": 20,
+      "hash": "e64526d59db0376ebb310fea969eec09abf72fe5b4b0a9eaebffa2f8ca6f78bf",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "76ca54f4a3e5431965405bd5f0cd3e5ec91d5af32a4b1e3b6ceab2946ec52159"
+    }
+  ]
+}

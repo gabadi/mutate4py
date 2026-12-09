@@ -1,15 +1,20 @@
 """The Measurement's record format: the pure half of the in-session plugin."""
 
+import os
+from types import SimpleNamespace
+
 import pytest
 
 from mutate4py._measure_record import (
     FixtureSetup,
+    ImportEdge,
     SessionFacts,
     SessionLog,
     Timing,
     core_from_sys_info,
     dump_record,
     load_record,
+    module_paths_of,
 )
 
 
@@ -73,8 +78,8 @@ def test_a_fixture_setup_is_charged_to_the_file_of_the_test_that_triggered_it():
     record = log.finish(_session())
 
     assert record.fixture_setups == (
-        FixtureSetup(fixture="db", scope="session", duration=1.5, test_file="tests/test_a.py"),
-        FixtureSetup(fixture="row", scope="function", duration=0.25, test_file="tests/sub/test_b.py"),
+        FixtureSetup(fixture="db", scope="session", duration=1.5, nodeid="tests/test_a.py::test_x"),
+        FixtureSetup(fixture="row", scope="function", duration=0.25, nodeid="tests/sub/test_b.py::test_y[1]"),
     )
     assert record.requested == {
         "tests/test_a.py::test_x": ("db", "tmp_path"),
@@ -145,3 +150,72 @@ def test_a_record_survives_its_json_round_trip():
     record = log.finish(_session(plugin_files=("/proj/tests/conftest.py",), module_files=("/proj/tests/factories.py",)))
 
     assert load_record(dump_record(record)) == record
+
+
+@pytest.mark.unit
+def test_the_import_edges_module_paths_and_session_roots_are_kept_and_survive_the_round_trip():
+    edge = ImportEdge(
+        importer="/proj/tests/test_a.py", package="tests", name="calc", level=0, fromlist=("add",), via="import"
+    )
+    bootstrap = ImportEdge(importer=None, package=None, name="pytest", level=0, fromlist=(), via="import")
+    facts = _session(
+        plugin_files=("/proj/conftest.py", "/venv/pytest_cov/plugin.py", "/proj/myplugin.py"),
+        imports=(edge, bootstrap),
+        module_paths={"calc": "/proj/calc.py"},
+    )
+
+    record = SessionLog().finish(facts)
+
+    assert record.imports == (edge, bootstrap)
+    assert record.module_paths == {"calc": "/proj/calc.py"}
+    assert record.session_roots == ("/venv/pytest_cov/plugin.py", "/proj/myplugin.py")
+    assert load_record(dump_record(record)) == record
+
+
+@pytest.mark.unit
+def test_every_file_path_in_the_record_is_stored_resolved_through_a_symlink(tmp_path):
+    real = tmp_path / "real"
+    (real / "tests").mkdir(parents=True)
+    link = tmp_path / "link"
+    link.symlink_to(real, target_is_directory=True)
+    canonical = os.path.realpath(real)
+    helper = os.path.join(link, "tests", "helpers.py")
+    facts = _session(
+        rootdir=str(link),
+        inipath=os.path.join(link, "pytest.ini"),
+        test_files=(os.path.join(link, "tests", "test_a.py"),),
+        plugin_files=(os.path.join(link, "tests", "conftest.py"),),
+        module_files=(helper,),
+        module_paths={"helpers": helper},
+        imports=(
+            ImportEdge(
+                importer=os.path.join(link, "tests", "test_a.py"),
+                package="tests",
+                name="helpers",
+                level=0,
+                fromlist=(),
+                via="import",
+            ),
+        ),
+    )
+
+    record = SessionLog().finish(facts)
+
+    assert record.rootdir == canonical
+    assert record.inipath == os.path.join(canonical, "pytest.ini")
+    assert record.test_files == (os.path.join(canonical, "tests", "test_a.py"),)
+    assert record.conftests == (os.path.join(canonical, "tests", "conftest.py"),)
+    assert record.support_modules == (os.path.join(canonical, "tests", "helpers.py"),)
+    assert record.module_paths == {"helpers": os.path.join(canonical, "tests", "helpers.py")}
+    assert record.imports[0].importer == os.path.join(canonical, "tests", "test_a.py")
+
+
+@pytest.mark.unit
+def test_module_paths_of_keeps_only_the_modules_with_a_file_path():
+    modules = {
+        "pkg": SimpleNamespace(__file__="/proj/pkg/__init__.py"),
+        "builtin": SimpleNamespace(),
+        "namespace": SimpleNamespace(__file__=None),
+    }
+
+    assert module_paths_of(modules) == {"pkg": "/proj/pkg/__init__.py"}
