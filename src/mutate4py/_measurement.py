@@ -209,13 +209,20 @@ class Measurement:
 
     def tests_for_line(self, path: str, line: int) -> tuple[str, list[str]]:
         """The Selection outcome for a line in the planner's terms: ("narrowed", the
-        sorted node ids that reached it), ("static", []) or ("uncovered", [])."""
+        sorted node ids that reached it), ("static", the sorted node ids of the line's
+        Importing tests, [] when they are ALL) or ("uncovered", [])."""
         found = self.outcome(path, line)
         if isinstance(found, Narrowed):
             return "narrowed", sorted(found.node_ids)
         if isinstance(found, Static):
-            return "static", []
+            return "static", self._node_ids_of(found.tests)
         return "uncovered", []
+
+    def _node_ids_of(self, tests: "frozenset[str] | AllTests") -> list[str]:
+        """The sorted node ids the Measurement collected in the given test files; none for ALL."""
+        if tests is ALL:
+            return []
+        return sorted(node_id for node_id in self._durations if file_of_test(node_id) in tests)
 
     def covered_lines(self, path: str) -> frozenset[int]:
         return frozenset(self._line_contexts(path))

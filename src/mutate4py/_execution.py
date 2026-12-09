@@ -77,7 +77,7 @@ def _run_mutation_loop(
     """
     total_selected = len(selected_sites)
     counts: dict[str, int] = {"killed": 0, "timeout": 0, "survived": 0}
-    selection_counts: dict[str, int] = {"narrowed": 0, "static": 0}
+    selection_counts: dict[str, int] = {"narrowed": 0, "static": 0, "full": 0}
     survivors: list[Site] = []
     plan_inputs = PlanInputs(
         pytest_args=ctx.pytest_args,
@@ -94,6 +94,8 @@ def _run_mutation_loop(
         plan = plan_mutant(site, plan_inputs)
         if plan.selection is not None:
             selection_counts[plan.selection] += 1
+            if plan.full_set:
+                selection_counts["full"] += 1
         mutated = apply_mutant(clean_source, site)
         with open(ctx.path, "w") as f:
             f.write(mutated)

@@ -19,6 +19,7 @@ from collections.abc import Callable, Mapping
 
 from mutate4py._discovery import Site, apply_mutant
 from mutate4py._executor import Executor, MutantTiming
+from mutate4py._measure_record import file_of_test
 from mutate4py._pytest_argv import POSITIONAL, token_roles
 
 __all__ = [
@@ -116,11 +117,14 @@ class TimeoutPolicy:
 
 @dataclasses.dataclass(frozen=True)
 class MutantPlan:
-    """What one Mutant dispatches: the pytest argv, its timeout, and its selection tally."""
+    """What one Mutant dispatches: the pytest argv, its timeout, its selection tally, and whether
+    it runs the full test set. `full_set` is set for a static Mutant that runs the full set (ALL or
+    uncovered); the report counts those in K, the part of the static tally that ran on the full set."""
 
     args: list[str]
     timeout: float
     selection: str | None
+    full_set: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -213,18 +217,38 @@ class ControlRuns:
         return "killed"
 
 
-def _rebased_node_ids(node_ids: list[str], rootdir: str, cwd: str, where: str) -> list[str]:
+def _rebased_paths(paths: list[str], rootdir: str, cwd: str, where: str) -> list[str]:
+    """The pytest arguments (node ids, or test file paths) rebased from the rootdir to the run directory.
+
+    A path is a node id or a file path: the part before `::` is the file, and the rest is kept whole.
+    """
     real_rootdir, real_cwd = os.path.realpath(rootdir), os.path.realpath(cwd)
     rebased = []
-    for node_id in node_ids:
-        file, separator, test = node_id.partition("::")
+    for path in paths:
+        file, separator, test = path.partition("::")
         from_cwd = os.path.relpath(os.path.join(real_rootdir, file), real_cwd)
         if not os.path.exists(os.path.join(real_cwd, from_cwd)):
             raise NoTestsCollectedError(
-                f"{where}: pytest would exit 4 on node id {node_id}: {os.path.join(rootdir, file)} does not exist"
+                f"{where}: pytest would exit 4 on node id {path}: {os.path.join(rootdir, file)} does not exist"
             )
         rebased.append(f"{from_cwd}{separator}{test}")
     return rebased
+
+
+def _subset_plan(targets: list[str], node_ids: list[str], inputs: PlanInputs, selection: str, where: str) -> MutantPlan:
+    """A plan that runs `targets` in place of the run's positionals, budgeted on `node_ids`."""
+    rebased = _rebased_paths(targets, inputs.selection_source.rootdir, inputs.cwd, where)
+    return MutantPlan(
+        [*_without_positionals(inputs.pytest_args, inputs.positionals), *rebased],
+        inputs.timeout_policy.timeout_for(frozenset(node_ids)),
+        selection,
+    )
+
+
+def _importing_plan(node_ids: list[str], inputs: PlanInputs, where: str) -> MutantPlan:
+    """A static plan that runs the test files holding `node_ids`, the Importing tests."""
+    importing_files = sorted({file_of_test(node_id) for node_id in node_ids})
+    return _subset_plan(importing_files, node_ids, inputs, "static", where)
 
 
 def plan_mutant(site: Site, inputs: PlanInputs) -> MutantPlan:
@@ -233,10 +257,15 @@ def plan_mutant(site: Site, inputs: PlanInputs) -> MutantPlan:
     The selection source is the Measurement, which answers
     `tests_for_line(path, line)`. "narrowed" runs only the tests covering
     site.line, with the run's positional path args (`positionals`) removed from
-    pytest_args so the path does not run beside the node ids; "static" runs the
-    full pytest_args because the line executes at import time and no test owns
-    it. "uncovered" (a line no test reached) also runs the full pytest_args,
-    tallied as "static".
+    pytest_args so the path does not run beside the node ids.
+
+    "static" (import-time code that no single test owns) runs only its Importing
+    tests: the test files that import the Site's module, which the source names by
+    node id. The argv carries those files, rebased like node ids, in place of the
+    positionals, and the timeout is budgeted on the node ids. When no Importing test
+    is named (ALL), the static Mutant runs the full pytest_args as the run was asked
+    to, and is marked `full_set`. "uncovered" (a line no test reached) also runs the
+    full pytest_args, tallied as "static" and marked `full_set`.
 
     The Measurement records node ids relative to its pytest rootdir, and pytest resolves
     them from the directory it runs in (`inputs.cwd`). A narrowed Mutant's argv carries each
@@ -250,16 +279,14 @@ def plan_mutant(site: Site, inputs: PlanInputs) -> MutantPlan:
     if inputs.selection_source is None:
         return MutantPlan(list(inputs.pytest_args), inputs.timeout_policy.timeout_for(None), None)
     outcome, node_ids = inputs.selection_source.tests_for_line(inputs.abs_source_path, site.line)
+    where = f"{inputs.abs_source_path}:{site.line}"
     if outcome == "narrowed":
-        where = f"{inputs.abs_source_path}:{site.line}"
-        rebased = _rebased_node_ids(node_ids, inputs.selection_source.rootdir, inputs.cwd, where)
-        return MutantPlan(
-            [*_without_positionals(inputs.pytest_args, inputs.positionals), *rebased],
-            inputs.timeout_policy.timeout_for(frozenset(node_ids)),
-            "narrowed",
-        )
+        return _subset_plan(list(node_ids), list(node_ids), inputs, "narrowed", where)
+    if outcome == "static" and node_ids:
+        return _importing_plan(list(node_ids), inputs, where)
     if outcome in ("static", "uncovered"):
-        return MutantPlan(list(inputs.pytest_args), inputs.timeout_policy.timeout_for(None), "static")
+        full = inputs.timeout_policy.timeout_for(None)
+        return MutantPlan(list(inputs.pytest_args), full, "static", full_set=True)
     # Every other outcome raises, so an unrecognized one can never fall through to
     # a full-suite run that the report would then miscount as narrowed.
     raise ValueError(f"{inputs.abs_source_path}:{site.line}: unrecognized selection outcome {outcome!r}")

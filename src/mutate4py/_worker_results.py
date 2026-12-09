@@ -89,12 +89,14 @@ def _merge_confirmations(confirmed: list[ConfirmationResult]) -> ConfirmationRes
 
 
 def _summarize_selection(results: list[dict]) -> dict[str, int]:
-    """Tally narrowed/static selection counts, mirroring the serial loop's tally."""
-    counts = {"narrowed": 0, "static": 0}
+    """Tally narrowed/static/full selection counts, mirroring the serial loop's tally."""
+    counts = {"narrowed": 0, "static": 0, "full": 0}
     for r in results:
         selection = r.get("selection")
         if selection is not None:
             counts[selection] += 1
+            if r.get("full_set"):
+                counts["full"] += 1
     return counts
 
 
