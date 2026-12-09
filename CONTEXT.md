@@ -49,8 +49,7 @@ which are still mutated.
 **Manifest**:
 The per-file record of each Function unit's structural hash at the time it was last
 mutation-tested, letting a later run tell which units changed. Embedded in the
-source footer by default, or a sidecar JSON file. It holds no run-level fingerprint:
-the Fingerprint record does.
+source footer by default, or a sidecar JSON file.
 _Avoid_: cache, state file, lockfile
 
 **Unit hash**:
@@ -59,10 +58,9 @@ alone; behaviour-affecting edits change it.
 
 **Tests digest**:
 A Function unit's SHA-256 over the test inputs that can reach its covered Sites: the
-test files the Measurement shows reaching its narrowed lines, the Importing tests of its
-static lines, their conftests, the run's support
-files (imported helper modules, and every non-Python file under the test folders), the
-pytest table of `pyproject.toml`, the pytest ini file and `uv.lock`. Stored
+test files the Measurement shows reaching its lines (the Importing tests for a static line),
+their conftests, the run's support files (imported helper modules, and every non-Python file
+under the test folders), the pytest table of `pyproject.toml`, the pytest ini file and `uv.lock`. Stored
 beside the Function unit's score. A stored digest that no longer matches the fresh one
 re-scores that unit (ADR 0029).
 
@@ -81,10 +79,7 @@ A Function unit with no stored entry, or whose Manifest entry has no `score` (wr
 _Avoid_: clean
 
 **Fingerprint record**:
-The file `.mutate4py/fingerprints.json` in the run's working directory. It holds one entry per
-target: the run's fingerprint and the hash of the Manifest that run wrote. A run skips its
-Measurement only when the entry matches the fresh fingerprint and the Manifest on disk; without
-that proof the Measurement runs (ADR 0029).
+The per-target proof, in `.mutate4py/fingerprints.json`, that a Manifest was scored under the run's fingerprint.
 _Avoid_: cache, state file
 
 ### Coverage
@@ -185,23 +180,14 @@ _Avoid_: result, status, outcome (reserve *outcome* for Selection outcome)
 **Selection outcome**:
 What the Measurement says about a Site's line — **narrowed** (named tests reach it, so
 only those run), **static** (import-time code no single test owns: its Importing tests
-run), or **uncovered** (no context reached the line). The Measurement names the Importing
-tests of a static line, or gives ALL when it cannot.
+run), or **uncovered** (no test reached the line).
 
 **Importing tests**:
-The test files whose recorded import chain reaches the module of a static Site: the
-Measurement's import records, walked backward from that module. The walk stops at the
-first test file or conftest on each path, then climbs only through the test files and
-conftests that import it. A conftest stands for every test file under it. ALL, every
-collected test file, when a walk cannot name them (ADR 0029). A static Mutant runs its
-Importing test files and budgets its timeout on their node IDs (a run that named a node ID
-runs the node IDs it collected in them instead); with ALL, or no node ID, it runs the full
-test set.
+The test files whose recorded import chain reaches a static Site's module; ALL when the Measurement cannot name them.
+_Avoid_: importers, dependents
 
 **Full set**:
-The run's `--pytest-args` verbatim, with no narrowing. The report's "on the full set"
-count is the static Mutants that ran on it.
-_Avoid_: importers (an importer is the file of one import record), dependents
+The run's `--pytest-args` verbatim, with no narrowing.
 
 **Empty context**:
 Coverage.py's whole-run context, as opposed to a named per-test one. A line matched
