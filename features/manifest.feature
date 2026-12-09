@@ -238,3 +238,20 @@ Feature: Manifest embed, extract, diff, and the --update-manifest mode
     When the command "mutate4py <file> --update-manifest" is run
     Then the output line "Updated manifest: <file>" is printed
     And the copy contains exactly one manifest begin line and one manifest end line
+
+  # manifest-17: a rerun with nothing changed skips the Measurement and writes nothing
+  Scenario: a rerun of a scored file with nothing changed skips its Measurement and writes nothing
+    Given a scored Python source file with its own tests
+    When the scored run is repeated with nothing changed
+    Then the command exits with status "0"
+    And the output line "Measurement: skipped (code and tests unchanged since the last scored run)" is printed
+    And the output has no Mutation Report
+    And the source file is byte-identical to the scored run
+    And the fingerprint record is byte-identical to the scored run
+
+  # manifest-18: an edit to an unrelated test file reruns the Mutants and keeps the unchanged Manifest byte-identical
+  Scenario: an edit to an unrelated test file reruns the Mutants and keeps the unchanged Manifest byte-identical
+    Given a scored Python source file with its own tests
+    When the scored run is repeated after an unrelated test file is edited
+    Then the output has a Mutation Report
+    And the source file is byte-identical to the scored run

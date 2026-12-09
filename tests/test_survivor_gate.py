@@ -21,6 +21,7 @@ from ._pytest_project_helpers import (
     write_sleep_if_mutated_pytest_project,
 )
 from mutate4py._discovery import discover_sites
+from mutate4py._fingerprint_record import proven_fingerprint
 from mutate4py._runner import RunMutationsRequest, check_manifest, run_mutations, update_manifest
 
 _SRC = "def f(a, b):\n    return a > b\n"
@@ -265,7 +266,8 @@ def test_default_run_scores_every_function_of_a_014_sidecar(tmp_path):
     assert all("score" in fn for fn in after["functions"])
     assert _recorded_function(src_path)["score"] == {"killed": 0, "survived": 1, "uncovered": 0}
     assert _recorded_function(src_path, "func/g")["score"] == {"killed": 0, "survived": 0, "uncovered": 1}
-    assert after.get("tests_fingerprint") is not None
+    assert "tests_fingerprint" not in after
+    assert proven_fingerprint(str(tmp_path), src_path, after) is not None
 
 
 @pytest.mark.unit
@@ -340,6 +342,7 @@ def test_finalize_source_without_scored_run_keeps_unchanged_scores(tmp_path):
         _SRC,
         bak_path,
         ManifestLocation(path=src_path, manifest_file=True),
+        cwd=str(tmp_path),
         existing_manifest=existing,
     )
 

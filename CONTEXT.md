@@ -49,7 +49,8 @@ which are still mutated.
 **Manifest**:
 The per-file record of each Function unit's structural hash at the time it was last
 mutation-tested, letting a later run tell which units changed. Embedded in the
-source footer by default, or a sidecar JSON file.
+source footer by default, or a sidecar JSON file. It holds no run-level fingerprint:
+the Fingerprint record does.
 _Avoid_: cache, state file, lockfile
 
 **Unit hash**:
@@ -78,6 +79,13 @@ _Avoid_: ignored, suppressed
 A Function unit with no stored entry, or whose Manifest entry has no `score` (written before
 0.1.5, or never scored by a run). A default run scores it. `--check-manifest` judges it on hashes alone.
 _Avoid_: clean
+
+**Fingerprint record**:
+The file `.mutate4py/fingerprints.json` in the run's working directory. It holds one entry per
+target: the run's fingerprint and the hash of the Manifest that run wrote. A run skips its
+Measurement only when the entry matches the fresh fingerprint and the Manifest on disk; without
+that proof the Measurement runs (ADR 0029).
+_Avoid_: cache, state file
 
 ### Coverage
 

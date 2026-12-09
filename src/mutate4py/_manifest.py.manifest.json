@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "module_hash": "3046a2f8476438c24c2e899dd9c753d2d55ba8398f26f9020f15ebdab446cead",
-  "source_sha256": "458a5cd96a062cda60804c9a313e0b4415af8a5ad32ba25e831ef9b849cb5974",
+  "module_hash": "1d090eab0bcd4f96503292d317f831347997dd4901e9056fca6d16e614d64ad3",
+  "source_sha256": "e094e34c2f10aaf7889480e35d4ccba4b166c7a689dd5844ffc90d2add4d2613",
   "functions": [
     {
       "id": "func/strip_manifest",
       "name": "strip_manifest",
-      "line": 18,
-      "end_line": 28,
+      "line": 21,
+      "end_line": 31,
       "hash": "0c3dad79fa2576414fcfa48ad47748f2e0d76663a010c4b1ff0d931c04228808",
       "score": {
         "killed": 2,
@@ -21,8 +21,8 @@
     {
       "id": "func/embed_manifest",
       "name": "embed_manifest",
-      "line": 31,
-      "end_line": 43,
+      "line": 34,
+      "end_line": 46,
       "hash": "d8484437c75b1f787827b5feafdd640555357e86cc462aa7778f7beafd3c559d",
       "score": {
         "killed": 8,
@@ -36,8 +36,8 @@
     {
       "id": "func/_uncomment_line",
       "name": "_uncomment_line",
-      "line": 46,
-      "end_line": 53,
+      "line": 49,
+      "end_line": 56,
       "hash": "78c51423cd2362a1afa89007a26546d6c00ecfd5fd9f38f85502e50b7e29881f",
       "score": {
         "killed": 2,
@@ -51,8 +51,8 @@
     {
       "id": "func/_find_manifest_block",
       "name": "_find_manifest_block",
-      "line": 56,
-      "end_line": 62,
+      "line": 59,
+      "end_line": 65,
       "hash": "df04720e974840c1630bbe4444419dbcbb431505d103384f205eeb8d06cc2b4d",
       "score": {
         "killed": 4,
@@ -66,8 +66,8 @@
     {
       "id": "func/extract_manifest",
       "name": "extract_manifest",
-      "line": 65,
-      "end_line": 75,
+      "line": 68,
+      "end_line": 78,
       "hash": "09a43687178aebaef47484ea035227db391852e68ec47ec588277807bcc4542c",
       "score": {
         "killed": 2,
@@ -81,8 +81,8 @@
     {
       "id": "func/source_sha256",
       "name": "source_sha256",
-      "line": 78,
-      "end_line": 86,
+      "line": 81,
+      "end_line": 89,
       "hash": "b9f4f51b228b7c23f8a0c400fd1e0b35b5bda63b09dc39bbf0befdb45762df27",
       "score": {
         "killed": 0,
@@ -96,15 +96,15 @@
     {
       "id": "func/manifests_structurally_equal",
       "name": "manifests_structurally_equal",
-      "line": 89,
-      "end_line": 95,
+      "line": 92,
+      "end_line": 98,
       "hash": "12fcec4cc63e925245b95fdb105de8c6fa4179f2e19217d3ed150d9569e88a06"
     },
     {
       "id": "func/_scored_fields",
       "name": "_scored_fields",
-      "line": 101,
-      "end_line": 126,
+      "line": 104,
+      "end_line": 129,
       "hash": "e5783ac84b3e58231a305e8e180376f6422a3f677abf69cdeb1de0a077d8c715",
       "score": {
         "killed": 7,
@@ -118,8 +118,8 @@
     {
       "id": "func/_dict_entries",
       "name": "_dict_entries",
-      "line": 129,
-      "end_line": 131,
+      "line": 132,
+      "end_line": 134,
       "hash": "3f4dc7fde5a1c063d59420540ff991026278768165f161ed07a03f367aee0905",
       "score": {
         "killed": 1,
@@ -133,8 +133,8 @@
     {
       "id": "func/_fields_for",
       "name": "_fields_for",
-      "line": 134,
-      "end_line": 150,
+      "line": 137,
+      "end_line": 153,
       "hash": "da7e18c64c3a0e769de078a4a2cff97abba58cc377e099f999f86e55d2b7628c",
       "score": {
         "killed": 9,
@@ -148,8 +148,8 @@
     {
       "id": "func/_fields_with_digest",
       "name": "_fields_with_digest",
-      "line": 153,
-      "end_line": 161,
+      "line": 156,
+      "end_line": 164,
       "hash": "b155612b5f8fafa2007aa857c5b74eb1e0c6ac00d5da5a8a8fde2b5f6b974444",
       "score": {
         "killed": 7,
@@ -163,15 +163,15 @@
     {
       "id": "func/reconcile_manifest",
       "name": "reconcile_manifest",
-      "line": 164,
-      "end_line": 194,
-      "hash": "df7ec32f3701799aea5bfeb30225061f9e26ac09c9dc04c22c37e8418d3b8372"
+      "line": 167,
+      "end_line": 195,
+      "hash": "9c3bf0984945d6a86a40937a094e33c854aa96a02379feae787b660e79088a7b"
     },
     {
       "id": "func/_carry_entry",
       "name": "_carry_entry",
-      "line": 197,
-      "end_line": 203,
+      "line": 198,
+      "end_line": 204,
       "hash": "6a23e3bb84c735b449d86b46d9cab2fd19c686eef3aacad1b8809868193d641e",
       "score": {
         "killed": 1,
@@ -185,15 +185,15 @@
     {
       "id": "func/_unchanged",
       "name": "_unchanged",
-      "line": 206,
-      "end_line": 218,
-      "hash": "282443efee2ac04fbe33bbe51ef4c7aca638c561f70aa86a3ba2de3f35f2a98e"
+      "line": 207,
+      "end_line": 217,
+      "hash": "ad109fb2129bf1aeb778ad936bc048eb803e34e5a70379fe657b8c5db7dc82fa"
     },
     {
       "id": "func/functions_with_survivors",
       "name": "functions_with_survivors",
-      "line": 221,
-      "end_line": 230,
+      "line": 220,
+      "end_line": 229,
       "hash": "2724c11a331adb9b725368f2ff428c7744c2a7bf329a3b15b1169d07d95397ba",
       "score": {
         "killed": 3,
@@ -207,8 +207,8 @@
     {
       "id": "func/functions_with_unmarked_acceptances",
       "name": "functions_with_unmarked_acceptances",
-      "line": 233,
-      "end_line": 251,
+      "line": 232,
+      "end_line": 250,
       "hash": "2ccd6d8d57c7268e85215c0a07aa4abdc482c7148465ea9131bd661352769e24",
       "score": {
         "killed": 3,
@@ -222,8 +222,8 @@
     {
       "id": "func/_acceptance_unmarked",
       "name": "_acceptance_unmarked",
-      "line": 254,
-      "end_line": 266,
+      "line": 253,
+      "end_line": 265,
       "hash": "60588e952a9e0235c931f68bb01aaa2a619696172954ed193d3b18ad523a79b9",
       "score": {
         "killed": 4,
@@ -237,8 +237,8 @@
     {
       "id": "func/_is_nested_in",
       "name": "_is_nested_in",
-      "line": 269,
-      "end_line": 270,
+      "line": 268,
+      "end_line": 269,
       "hash": "5cfeca51c382d5321c4e39c7dfa3ab7bf2e1843afc84a58fd47050d922a5f301",
       "score": {
         "killed": 4,
@@ -252,8 +252,8 @@
     {
       "id": "func/_on_own_lines",
       "name": "_on_own_lines",
-      "line": 273,
-      "end_line": 276,
+      "line": 272,
+      "end_line": 275,
       "hash": "896e03abcba22b097ecb0c0c03beb21aa08dcd9fa7a788da113147487c9ac8f5",
       "score": {
         "killed": 4,
@@ -267,8 +267,8 @@
     {
       "id": "func/_markers_on_own_lines",
       "name": "_markers_on_own_lines",
-      "line": 279,
-      "end_line": 281,
+      "line": 278,
+      "end_line": 280,
       "hash": "2c45c2adcfbd8514e7548f27a101b3ec3ff4a928241833e35e8f07a75efccab7",
       "score": {
         "killed": 0,
@@ -282,8 +282,8 @@
     {
       "id": "func/has_accepted_survivors",
       "name": "has_accepted_survivors",
-      "line": 284,
-      "end_line": 286,
+      "line": 283,
+      "end_line": 285,
       "hash": "9ab85b996769543a83999af6b72f5a2b52afd65f76288858a523f499a9b05ab0",
       "score": {
         "killed": 1,
@@ -297,8 +297,8 @@
     {
       "id": "func/recorded_survivors",
       "name": "recorded_survivors",
-      "line": 289,
-      "end_line": 291,
+      "line": 288,
+      "end_line": 290,
       "hash": "06ebd788dd3ab126d50b237d9bc7c53211215815c2113c91735913584f970552",
       "score": {
         "killed": 1,
@@ -312,8 +312,8 @@
     {
       "id": "func/is_unscored",
       "name": "is_unscored",
-      "line": 294,
-      "end_line": 296,
+      "line": 293,
+      "end_line": 295,
       "hash": "b1522d8a6ac438c3d624e4b3f566b8144cefcaffb61a1bb4d24212e9c6c52bd5",
       "score": {
         "killed": 1,
@@ -327,15 +327,15 @@
     {
       "id": "func/build_manifest",
       "name": "build_manifest",
-      "line": 299,
-      "end_line": 317,
+      "line": 298,
+      "end_line": 316,
       "hash": "9a554055eaebce7cba4b5bd21603686b97f32605a20eafcfa932f61388f0ecd4"
     },
     {
       "id": "func/diff_manifests",
       "name": "diff_manifests",
-      "line": 320,
-      "end_line": 337,
+      "line": 319,
+      "end_line": 336,
       "hash": "7dace38d003dfc04471fbace27a7ab228e09f8aeb32129ae570598ba2b40eeb5",
       "score": {
         "killed": 2,
@@ -346,6 +346,5 @@
       "accepted": [],
       "tests_digest": "ba0dc79be3fa8811632e7a6a01641cb0cd507c123452f1d993f0853108abb5b0"
     }
-  ],
-  "tests_fingerprint": "0dc944fad9ed4dce3bf7b4ef6fe1b1c474d5c8db9375840fe1c6977a6aa4caef"
+  ]
 }

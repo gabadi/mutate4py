@@ -46,9 +46,9 @@ from mutate4py._pytest_session import collection_roots, conftest_chain, pytest_s
 class TargetFacts:
     """What one target's stored Manifest and source say about a skip.
 
-    `manifest_fingerprint` is the `tests_fingerprint` the Manifest records, or
-    None when there is no Manifest or it carries no fingerprint. The other
-    flags are the caller's reading of the source and the scores.
+    `manifest_fingerprint` is the fingerprint the Fingerprint record proves for
+    the target's Manifest (`_fingerprint_record`), or None when nothing is
+    proven. The other flags are the caller's reading of the source and the scores.
     """
 
     manifest_fingerprint: str | None

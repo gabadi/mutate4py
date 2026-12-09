@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from collections import Counter
+from operator import itemgetter
 
 from mutate4py._sidecar_io import parse_json_text
 from mutate4py._unit_extraction import ast_sha256, extract_units
@@ -13,6 +14,8 @@ _BEGIN = "# mutate4py-manifest-begin"
 _END = "# mutate4py-manifest-end"
 _BEGIN_RE = re.compile(r"^" + re.escape(_BEGIN) + r"$", re.MULTILINE)
 _END_RE = re.compile(r"^" + re.escape(_END) + r"$", re.MULTILINE)
+# Retired keys no Manifest carries: tested_at (#137) and tests_fingerprint (#136, now in the Fingerprint record).
+_RETIRED_KEYS = ("tested_at", "tests_fingerprint")
 
 
 def strip_manifest(source: str) -> str:
@@ -166,7 +169,6 @@ def reconcile_manifest(
     candidate: dict,
     scores: dict[str, dict] | None = None,
     fresh_digests: dict[str, str] | None = None,
-    fingerprint: str | None = None,
 ) -> dict:
     """Return the manifest to embed, carrying each function's score block forward.
 
@@ -174,21 +176,20 @@ def reconcile_manifest(
     function (same hash as in existing) keeps its fields. A changed or new
     function has none, so it stays unscored until a scored run records it.
     fresh_digests maps function id to this run's tests digest; see _fields_for.
-    fingerprint, when given, is the run's tests_fingerprint and is recorded on the manifest;
-    otherwise the stored tests_fingerprint is kept, so a run that records no scores never claims one.
+
+    The tests fingerprint is not a Manifest key: it lives in the Fingerprint record (_fingerprint_record).
+    The retired keys tested_at and tests_fingerprint are dropped here, so the first reconcile that sees
+    either returns a new Manifest without it.
 
     Returns existing itself when nothing but source_sha256 would change and existing
-    holds no tested_at, so callers detect "unchanged" by identity. A stored tested_at
-    is dropped here: the first reconcile that sees it returns a new Manifest without it.
+    holds no retired key, so callers detect "unchanged" by identity.
     """
     base = existing or {}
     prior = {fn["id"]: fn for fn in base.get("functions", [])}
     entries = [_carry_entry(fn, prior.get(fn["id"]), scores, fresh_digests) for fn in candidate["functions"]]
-    # The stored top-level keys the candidate lacks (tests_fingerprint) carry forward; a fingerprint given replaces it.
     merged = {**base, **candidate, "functions": entries}
-    merged.pop("tested_at", None)
-    if fingerprint is not None:
-        merged["tests_fingerprint"] = fingerprint
+    for retired in _RETIRED_KEYS:
+        merged.pop(retired, None)
     if _unchanged(existing, merged):
         return existing
     return merged
@@ -206,16 +207,14 @@ def _carry_entry(
 def _unchanged(existing: dict | None, merged: dict) -> bool:
     """True when merged differs from existing only in source_sha256.
 
-    Scores and the tests fingerprint must match too. An existing that still holds
-    tested_at counts as changed, so the reconcile that drops the key is a write.
+    Scores must match too, compared by function id. An existing that still holds a retired key counts as changed,
+    so the reconcile that drops the key is a write.
     """
-    return (
-        existing is not None
-        and "tested_at" not in existing
-        and manifests_structurally_equal(existing, merged)
-        and (existing.get("tests_fingerprint"), {fn["id"]: _scored_fields(fn) for fn in existing["functions"]})
-        == (merged.get("tests_fingerprint"), {fn["id"]: _scored_fields(fn) for fn in merged["functions"]})
-    )
+    if existing is None or any(retired in existing for retired in _RETIRED_KEYS):
+        return False
+    before = dict(zip(map(itemgetter("id"), existing["functions"]), map(_scored_fields, existing["functions"])))
+    after = dict(zip(map(itemgetter("id"), merged["functions"]), map(_scored_fields, merged["functions"])))
+    return manifests_structurally_equal(existing, merged) and before == after
 
 
 def functions_with_survivors(manifest: dict | None) -> set[str]:

@@ -430,9 +430,9 @@ def test_a_config_file_above_the_run_directory_changes_it(tmp_path):
 def test_editing_only_a_manifest_footer_does_not_change_it(tmp_path):
     root = _project(tmp_path)
     source = tmp_path / "src" / "app.py"
-    source.write_text(embed_manifest("VALUE = 1\n", {"functions": [], "tests_fingerprint": "first"}))
+    source.write_text(embed_manifest("VALUE = 1\n", {"functions": [], "source_sha256": "first"}))
     before = fingerprint_of(root, "")
-    source.write_text(embed_manifest("VALUE = 1\n", {"functions": [], "tests_fingerprint": "second"}))
+    source.write_text(embed_manifest("VALUE = 1\n", {"functions": [], "source_sha256": "second"}))
     assert fingerprint_of(root, "") == before
 
 

@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "module_hash": "1fdc72229183c7ac68147cf590673da13e1382ec497fb1b777b35403da32d960",
-  "source_sha256": "f82cd8610188d8073f361e34195b5703445e259e3fd042c4648d52b04711cb91",
+  "module_hash": "5b57784a6a49b4aab92b722902215537ea619a86ce0cfc1a3194af9def7c30a5",
+  "source_sha256": "6a4c22f5858237978f04149e2b627eaa0d0d3acd77f6fd5e2167448a928d9adc",
   "functions": [
     {
       "id": "func/_restore_from_backup",
       "name": "_restore_from_backup",
-      "line": 35,
-      "end_line": 45,
+      "line": 36,
+      "end_line": 46,
       "hash": "f7de5a3b9d1c378a67d931daaf798e4a3b3c5fbacc08e5479274fff83b9005e1",
       "score": {
         "killed": 1,
@@ -21,22 +21,22 @@
     {
       "id": "class/ManifestDiff",
       "name": "ManifestDiff",
-      "line": 48,
-      "end_line": 54,
+      "line": 49,
+      "end_line": 55,
       "hash": "5eed284c06b745031b661201a485d46957cd0e750f495766791cd6270a14fcea"
     },
     {
       "id": "func/_compute_manifest_diff",
       "name": "_compute_manifest_diff",
-      "line": 57,
-      "end_line": 78,
+      "line": 58,
+      "end_line": 79,
       "hash": "326a700250546b0c39d1c950e887004563d9988ea041c3aab45479278c395f67"
     },
     {
       "id": "func/_write_final_source",
       "name": "_write_final_source",
-      "line": 81,
-      "end_line": 93,
+      "line": 82,
+      "end_line": 94,
       "hash": "1541367cfa8d1e506ff2afca11e04665f10b80de727316e84be36f9d3dbe0135",
       "score": {
         "killed": 2,
@@ -48,31 +48,38 @@
       "tests_digest": "496ae8a5c075f21bbf32893ac5f45a8e42bfa67d0dd8f82997e14efc6aca1235"
     },
     {
+      "id": "func/_function_scores",
+      "name": "_function_scores",
+      "line": 97,
+      "end_line": 101,
+      "hash": "459af904173e7b07674c1815749d7d18fbb8e0cf7b1ca7a94833c2808efd3a9a"
+    },
+    {
       "id": "func/_finalize_source",
       "name": "_finalize_source",
-      "line": 96,
-      "end_line": 130,
-      "hash": "2296700c1270abff4196149c6accbf63adb53e2605330ca452c2fae5c4e9e383"
+      "line": 104,
+      "end_line": 138,
+      "hash": "66c0d8cd83099982eea0ed386450a90c6e09fbee02e716c196e16637b5be5315"
     },
     {
       "id": "class/LoadedSource",
       "name": "LoadedSource",
-      "line": 134,
-      "end_line": 143,
+      "line": 142,
+      "end_line": 151,
       "hash": "1acd6d99d6339031c150eb260d87586304a66fe73423e3e0510bfce070ff89db"
     },
     {
       "id": "func/_load_clean_source",
       "name": "_load_clean_source",
-      "line": 146,
-      "end_line": 161,
+      "line": 154,
+      "end_line": 169,
       "hash": "2afc76fa668000512fc45943b2848bc5a8cdcf752f70fd05ef08753af01f1422"
     },
     {
       "id": "func/_changed_site_count",
       "name": "_changed_site_count",
-      "line": 164,
-      "end_line": 166,
+      "line": 172,
+      "end_line": 174,
       "hash": "37102f5fafbdad405ed1f7e6af8ecc4b4a78eec6b39f18e90ee2a38ab89687d2",
       "score": {
         "killed": 1,
@@ -86,8 +93,8 @@
     {
       "id": "func/apply_digest_changes",
       "name": "apply_digest_changes",
-      "line": 169,
-      "end_line": 179,
+      "line": 177,
+      "end_line": 187,
       "hash": "f863c607f2c44412b33cd1a51719692defdcd464157efcd8ef712d90d4481e24",
       "score": {
         "killed": 1,
@@ -101,8 +108,8 @@
     {
       "id": "class/RunSetup",
       "name": "RunSetup",
-      "line": 183,
-      "end_line": 189,
+      "line": 191,
+      "end_line": 197,
       "hash": "d78c4418a9108afff81da114a55881f587327e63e64801b672daa36e8d286160",
       "score": {
         "killed": 0,
@@ -116,8 +123,8 @@
     {
       "id": "func/_prepare_run_setup",
       "name": "_prepare_run_setup",
-      "line": 192,
-      "end_line": 199,
+      "line": 200,
+      "end_line": 207,
       "hash": "63a1e8e943b7d0589a58cf94232f93551d2a622d0aa0636ac7747d606e1fbf5f",
       "score": {
         "killed": 1,
@@ -128,6 +135,5 @@
       "accepted": [],
       "tests_digest": "30106534ddae4f6e8d4b60f50f2849ad426c35e8ea5d6c4892f5cf5294547cb9"
     }
-  ],
-  "tests_fingerprint": "0dc944fad9ed4dce3bf7b4ef6fe1b1c474d5c8db9375840fe1c6977a6aa4caef"
+  ]
 }
