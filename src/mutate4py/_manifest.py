@@ -277,6 +277,7 @@ def is_unscored(manifest: dict) -> bool:
 
 
 def build_manifest(source: str) -> dict:
+    source = strip_manifest(source)
     tree = ast.parse(source)
     module_hash = ast_sha256(tree)
     functions = extract_units(tree)

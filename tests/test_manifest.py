@@ -297,6 +297,13 @@ def test_build_manifest_method_id():
     assert m["functions"][1]["name"] == "m"
 
 
+@pytest.mark.unit
+def test_build_manifest_of_a_footed_source_equals_build_of_its_body():
+    body = "def foo():\n    return 1\n"
+    footed = embed_manifest(body, _make_manifest(module_hash="stale"))
+    assert build_manifest(footed) == build_manifest(body)
+
+
 def _entries(src):
     return {fn["id"]: fn for fn in build_manifest(src)["functions"]}
 
