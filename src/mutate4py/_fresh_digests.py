@@ -20,7 +20,7 @@ def fresh_digests(measurement: Measurement, abs_source: str, clean_source: str) 
     covered = measurement.covered_lines(abs_source)
     sites = discover_sites(clean_source)
     digests: dict[str, str] = {}
-    for fn in build_manifest(clean_source, tested_at="")["functions"]:
+    for fn in build_manifest(clean_source)["functions"]:
         fid = fn["id"]
         site_lines = _reached_sites(sites, fid, covered)
         static_lines = _static_sites(measurement, abs_source, site_lines)

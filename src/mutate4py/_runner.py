@@ -340,7 +340,6 @@ def _run_loop(request: RunMutationsRequest) -> int:
             _close_executor(outcome.executor)
         written = _finalize_source(
             setup.loaded.clean_source,
-            setup.loaded.tested_at,
             setup.bak_path,
             setup.loc,
             existing_manifest=setup.loaded.existing_manifest,

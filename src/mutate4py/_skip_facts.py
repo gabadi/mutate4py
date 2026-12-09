@@ -32,7 +32,7 @@ class _Reading:
 
 
 def _facts_for(manifest: dict, clean: str) -> TargetFacts:
-    current = build_manifest(clean, tested_at="")
+    current = build_manifest(clean)
     return TargetFacts(
         manifest_fingerprint=manifest.get("tests_fingerprint"),
         source_unchanged=manifest.get("source_sha256") == source_sha256(clean),

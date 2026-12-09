@@ -1,23 +1,14 @@
 {
   "version": 1,
-  "tested_at": "2026-11-15T21:51:27Z",
-  "module_hash": "c1366ad12a775fdc92ffaaf8fc546c07d6718515b422fd1ad7a5ad31ca2bd6d0",
-  "source_sha256": "35efc247cd530bf4a21c441fd26ebb2e437e766304114c20799ad311f7174f71",
+  "module_hash": "e22d7c2d055bd0fb82ae5fb7861a0a529596a7c9adf81743d7b7e1df2689e833",
+  "source_sha256": "b658e411b1ed86ca13cfb814c95b1646813624c2038b2e4c34e3e794ec2a11ea",
   "functions": [
     {
       "id": "func/fresh_digests",
       "name": "fresh_digests",
       "line": 17,
       "end_line": 28,
-      "hash": "cd616d0b76b89a70cc569ab1e74a00627e83156b5bc4149f32ec92266bde58b6",
-      "score": {
-        "killed": 0,
-        "survived": 0,
-        "uncovered": 0
-      },
-      "survivors": [],
-      "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "hash": "d642d67131319c73a9427ee33c7ca9044c94f0000811a6c938054d14cf87123e"
     },
     {
       "id": "func/_reached_sites",

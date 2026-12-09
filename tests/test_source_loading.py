@@ -33,7 +33,6 @@ def test_finalize_source_records_the_fresh_digest_of_a_function_scored_in_this_r
 
     _finalize_source(
         src,
-        "2026-01-01T00:00:00Z",
         bak_path,
         ManifestLocation(path=src_path),
         scored_run=_CleanScoredRunStub(),
@@ -48,8 +47,8 @@ def test_finalize_source_records_the_fresh_digest_of_a_function_scored_in_this_r
 
 
 @pytest.mark.unit
-def test_finalize_source_embeds_manifest_with_tested_at(tmp_path):
-    """_finalize_source writes the file with a manifest containing the tested_at timestamp."""
+def test_finalize_source_embeds_manifest_without_tested_at(tmp_path):
+    """_finalize_source writes the file with a manifest that carries no timestamp."""
     import json
 
     src = "def f(a, b):\n    return a > b\n"
@@ -58,8 +57,7 @@ def test_finalize_source_embeds_manifest_with_tested_at(tmp_path):
     with open(src_path, "w") as f:
         f.write(src)
 
-    tested_at = "2026-01-01T00:00:00Z"
-    _finalize_source(src, tested_at, bak_path, ManifestLocation(path=src_path))
+    _finalize_source(src, bak_path, ManifestLocation(path=src_path))
 
     with open(src_path) as f:
         content = f.read()
@@ -67,7 +65,7 @@ def test_finalize_source_embeds_manifest_with_tested_at(tmp_path):
     assert "mutate4py-manifest-begin" in content
     manifest_line = [ln for ln in content.splitlines() if ln.startswith("# {")][0]
     manifest = json.loads(manifest_line[2:])
-    assert manifest["tested_at"] == tested_at
+    assert "tested_at" not in manifest
 
 
 @pytest.mark.unit
@@ -81,7 +79,7 @@ def test_finalize_source_removes_bak_when_present(tmp_path):
     with open(bak_path, "w") as f:
         f.write(src)
 
-    _finalize_source(src, "2026-01-01T00:00:00Z", bak_path, ManifestLocation(path=src_path))
+    _finalize_source(src, bak_path, ManifestLocation(path=src_path))
 
     assert not os.path.isfile(bak_path)
 
@@ -97,7 +95,7 @@ def test_finalize_source_manifest_is_valid_dict(tmp_path):
     with open(src_path, "w") as f:
         f.write(src)
 
-    _finalize_source(src, "2026-01-01T00:00:00Z", bak_path, ManifestLocation(path=src_path))
+    _finalize_source(src, bak_path, ManifestLocation(path=src_path))
 
     with open(src_path) as f:
         content = f.read()
@@ -105,7 +103,7 @@ def test_finalize_source_manifest_is_valid_dict(tmp_path):
     manifest_line = [ln for ln in content.splitlines() if ln.startswith("# {")][0]
     manifest = json.loads(manifest_line[2:])
     assert isinstance(manifest, dict)
-    assert "sites" in manifest or "ast_hash" in manifest or "tested_at" in manifest
+    assert "functions" in manifest
 
 
 @pytest.mark.unit
@@ -120,7 +118,7 @@ def test_finalize_source_sidecar_writes_manifest_file_not_footer(tmp_path):
         f.write(src)
     sidecar_path = src_path + ".manifest.json"
 
-    _finalize_source(src, "2026-01-01T00:00:00Z", bak_path, ManifestLocation(path=src_path, manifest_file=True))
+    _finalize_source(src, bak_path, ManifestLocation(path=src_path, manifest_file=True))
 
     with open(src_path) as f:
         content = f.read()
@@ -129,7 +127,7 @@ def test_finalize_source_sidecar_writes_manifest_file_not_footer(tmp_path):
 
     with open(sidecar_path) as f:
         sidecar = json.load(f)
-    assert sidecar["tested_at"] == "2026-01-01T00:00:00Z"
+    assert "tested_at" not in sidecar
     assert sidecar["functions"][0]["id"] == "func/f"
 
 
@@ -143,15 +141,15 @@ def test_finalize_source_sidecar_removes_bak_when_present(tmp_path):
     with open(bak_path, "w") as f:
         f.write(src)
 
-    _finalize_source(src, "2026-01-01T00:00:00Z", bak_path, ManifestLocation(path=src_path, manifest_file=True))
+    _finalize_source(src, bak_path, ManifestLocation(path=src_path, manifest_file=True))
 
     assert not os.path.isfile(bak_path)
 
 
 @pytest.mark.unit
 def test_finalize_source_retains_existing_manifest_when_structurally_equal(tmp_path):
-    """When existing_manifest matches the candidate built from clean_source, the OLD
-    tested_at is kept in the written file rather than being bumped to the new one."""
+    """When existing_manifest matches the candidate built from clean_source, the
+    existing manifest is kept in the written file unchanged."""
     import json
 
     from mutate4py._manifest import build_manifest
@@ -162,12 +160,10 @@ def test_finalize_source_retains_existing_manifest_when_structurally_equal(tmp_p
     with open(src_path, "w") as f:
         f.write(src)
 
-    old_tested_at = "2020-01-01T00:00:00Z"
-    existing_manifest = build_manifest(src, tested_at=old_tested_at)
+    existing_manifest = build_manifest(src)
 
     _finalize_source(
         src,
-        "2026-01-01T00:00:00Z",
         bak_path,
         ManifestLocation(path=src_path),
         existing_manifest=existing_manifest,
@@ -177,13 +173,13 @@ def test_finalize_source_retains_existing_manifest_when_structurally_equal(tmp_p
         content = f.read()
     manifest_line = [ln for ln in content.splitlines() if ln.startswith("# {")][0]
     manifest = json.loads(manifest_line[2:])
-    assert manifest["tested_at"] == old_tested_at
+    assert manifest == existing_manifest
 
 
 @pytest.mark.unit
-def test_finalize_source_bumps_tested_at_when_existing_manifest_differs(tmp_path):
+def test_finalize_source_embeds_a_fresh_manifest_when_existing_manifest_differs(tmp_path):
     """When existing_manifest is structurally different from the candidate, a fresh
-    manifest with the new tested_at is embedded (today's default behavior)."""
+    manifest built from clean_source is embedded."""
     import json
 
     from mutate4py._manifest import build_manifest
@@ -195,13 +191,10 @@ def test_finalize_source_bumps_tested_at_when_existing_manifest_differs(tmp_path
     with open(src_path, "w") as f:
         f.write(new_src)
 
-    old_tested_at = "2020-01-01T00:00:00Z"
-    existing_manifest = build_manifest(old_src, tested_at=old_tested_at)
-    new_tested_at = "2026-01-01T00:00:00Z"
+    existing_manifest = build_manifest(old_src)
 
     _finalize_source(
         new_src,
-        new_tested_at,
         bak_path,
         ManifestLocation(path=src_path),
         existing_manifest=existing_manifest,
@@ -211,7 +204,7 @@ def test_finalize_source_bumps_tested_at_when_existing_manifest_differs(tmp_path
         content = f.read()
     manifest_line = [ln for ln in content.splitlines() if ln.startswith("# {")][0]
     manifest = json.loads(manifest_line[2:])
-    assert manifest["tested_at"] == new_tested_at
+    assert manifest == build_manifest(new_src)
 
 
 @pytest.mark.unit
@@ -227,7 +220,6 @@ def test_finalize_source_without_write_manifest_restores_the_source_and_keeps_th
 
     _finalize_source(
         src,
-        "2026-01-01T00:00:00Z",
         bak_path,
         ManifestLocation(path=src_path, manifest_file=True),
         write_manifest=False,
@@ -246,7 +238,6 @@ def _embedded_footer_run(tmp_path, *, existing_manifest):
         f.write("def f(a, b):\n    return a >= b\n")
     _finalize_source(
         src,
-        "2026-01-01T00:00:00Z",
         src_path + ".bak",
         ManifestLocation(path=src_path, manifest_file=False),
         existing_manifest=existing_manifest,
@@ -260,7 +251,7 @@ def _embedded_footer_run(tmp_path, *, existing_manifest):
 def test_finalize_source_without_write_manifest_writes_the_previous_footer_back_in_embed_mode(tmp_path):
     from mutate4py._manifest import embed_manifest
 
-    previous = {"schema": 1, "tested_at": "2020-01-01T00:00:00Z", "functions": [{"id": "func/f", "hash": "old"}]}
+    previous = {"schema": 1, "functions": [{"id": "func/f", "hash": "old"}]}
 
     src, written = _embedded_footer_run(tmp_path, existing_manifest=previous)
 

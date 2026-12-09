@@ -275,7 +275,7 @@ def test_compute_manifest_diff_includes_functions_with_survivors(tmp_path):
     from mutate4py._source_loading import _compute_manifest_diff
 
     src_path = str(tmp_path / "calc.py")
-    manifest = build_manifest(_SRC, tested_at="2026-01-01T00:00:00Z")
+    manifest = build_manifest(_SRC)
     manifest["functions"][0].update(
         score={"killed": 0, "survived": 1, "uncovered": 0},
         survivors=[{"line": 2, "desc": "a > b -> a >= b"}],
@@ -297,7 +297,7 @@ def test_compute_manifest_diff_includes_functions_without_a_score_block(tmp_path
     from mutate4py._source_loading import _compute_manifest_diff
 
     src_path = str(tmp_path / "calc.py")
-    write_sidecar_manifest(src_path, build_manifest(_SRC, tested_at="2026-01-01T00:00:00Z"))
+    write_sidecar_manifest(src_path, build_manifest(_SRC))
 
     changed = _compute_manifest_diff(_SRC, ManifestLocation(path=src_path, manifest_file=True)).changed_fn_ids
 
@@ -311,7 +311,7 @@ def test_compute_manifest_diff_leaves_out_a_scored_function_without_survivors(tm
     from mutate4py._source_loading import _compute_manifest_diff
 
     src_path = str(tmp_path / "calc.py")
-    manifest = build_manifest(_SRC, tested_at="2026-01-01T00:00:00Z")
+    manifest = build_manifest(_SRC)
     manifest["functions"][0].update(score={"killed": 1, "survived": 0, "uncovered": 0}, survivors=[], accepted=[])
     write_sidecar_manifest(src_path, manifest)
 
@@ -330,7 +330,7 @@ def test_finalize_source_without_scored_run_keeps_unchanged_scores(tmp_path):
     bak_path = src_path + ".bak"
     with open(src_path, "w") as f:
         f.write(_SRC)
-    existing = build_manifest(_SRC, tested_at="2020-01-01T00:00:00Z")
+    existing = build_manifest(_SRC)
     survivors = [{"line": 2, "desc": "a > b -> a >= b"}]
     existing["functions"][0].update(
         score={"killed": 0, "survived": 1, "uncovered": 0}, survivors=survivors, accepted=[]
@@ -338,7 +338,6 @@ def test_finalize_source_without_scored_run_keeps_unchanged_scores(tmp_path):
 
     _finalize_source(
         _SRC,
-        "2026-01-01T00:00:00Z",
         bak_path,
         ManifestLocation(path=src_path, manifest_file=True),
         existing_manifest=existing,

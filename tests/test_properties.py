@@ -28,7 +28,6 @@ _BODY = st.text(
 _MANIFEST = st.fixed_dictionaries(
     {
         "version": st.just(1),
-        "tested_at": st.just("2026-01-01T00:00:00Z"),
         "module_hash": st.text(min_size=1, max_size=64),
         "functions": st.just([]),
     }
@@ -84,7 +83,6 @@ _FN_ENTRY = st.fixed_dictionaries(
 _MANIFEST_WITH_FNS = st.fixed_dictionaries(
     {
         "version": st.just(1),
-        "tested_at": st.just("2026-01-01T00:00:00Z"),
         "module_hash": st.text(min_size=1, max_size=64),
         "functions": st.lists(_FN_ENTRY, min_size=0, max_size=5, unique_by=lambda f: f["id"]),
     }
@@ -98,12 +96,12 @@ def test_manifest_equal_to_itself(m):
 
 
 @pytest.mark.unit
-@given(m=_MANIFEST_WITH_FNS, tested_at=st.text(min_size=1, max_size=30))
-def test_manifest_equal_ignores_tested_at(m, tested_at):
+@given(m=_MANIFEST_WITH_FNS, legacy=st.text(min_size=1, max_size=30))
+def test_manifest_equal_ignores_a_legacy_tested_at(m, legacy):
     import copy
 
     m2 = copy.deepcopy(m)
-    m2["tested_at"] = tested_at
+    m2["tested_at"] = legacy
     assert manifests_structurally_equal(m, m2)
 
 
@@ -152,7 +150,7 @@ _SIMPLE_PY = st.sampled_from(
 @pytest.mark.unit
 @given(src=_SIMPLE_PY)
 def test_build_then_embed_then_extract_roundtrip(src):
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     embedded = embed_manifest(src, m)
     recovered, ok = extract_manifest(embedded)
     assert ok
@@ -163,15 +161,15 @@ def test_build_then_embed_then_extract_roundtrip(src):
 @pytest.mark.unit
 @given(src=_SIMPLE_PY)
 def test_build_manifest_version_always_1(src):
-    m = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
+    m = build_manifest(src)
     assert m["version"] == 1
 
 
 @pytest.mark.unit
 @given(src=_SIMPLE_PY)
 def test_build_manifest_module_hash_stable(src):
-    m1 = build_manifest(src, tested_at="2026-01-01T00:00:00Z")
-    m2 = build_manifest(src, tested_at="2099-12-31T00:00:00Z")
+    m1 = build_manifest(src)
+    m2 = build_manifest(src)
     assert m1["module_hash"] == m2["module_hash"]
     assert m1["functions"] == m2["functions"]
 

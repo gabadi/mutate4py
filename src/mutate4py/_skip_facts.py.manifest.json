@@ -1,8 +1,7 @@
 {
   "version": 1,
-  "tested_at": "2026-11-15T22:00:43Z",
-  "module_hash": "fd01d0e65bb19017a5008f1e61d4e1ebd090b9a4b90e50545eb75157c7906eaf",
-  "source_sha256": "0fb4b233ceb8d3dcc5a2c0cb7dd9b61118e8f1bec6d0699d3eab5a3a2c051c41",
+  "module_hash": "17a7ad80df454922ad59c79e41600d54b199f2439baa6783a81ad85142771ed5",
+  "source_sha256": "2aa8e803a1d2ea72f2e37a52f4774269f1b3f56bd03948e57e8641ff50e16c2c",
   "functions": [
     {
       "id": "class/_Reading",
@@ -24,15 +23,7 @@
       "name": "_facts_for",
       "line": 34,
       "end_line": 42,
-      "hash": "2823bc38cf2fd9cbe6e18abf721c83c48cf9d0fa075482f4bc53bbdec2ffe481",
-      "score": {
-        "killed": 5,
-        "survived": 0,
-        "uncovered": 0
-      },
-      "survivors": [],
-      "accepted": [],
-      "tests_digest": "0e40ef4357a370276651b790424801313d1255a2fc4cf19582d6f96f99458054"
+      "hash": "7d8a2ce61042ccde115d42886a8efe504ba1c65022323b9b1bef7459d7345338"
     },
     {
       "id": "func/_read_target",

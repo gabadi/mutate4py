@@ -4,7 +4,6 @@ happen before coverage acquisition and site selection can start.
 """
 
 import dataclasses
-import datetime
 import logging
 import os
 import shlex
@@ -53,7 +52,6 @@ class ManifestDiff(NamedTuple):
     existing_manifest: dict | None
     manifest_exists: bool
     changed_fn_ids: set[str]
-    tested_at: str
 
 
 def _compute_manifest_diff(source: str, loc: ManifestLocation) -> ManifestDiff:
@@ -70,15 +68,14 @@ def _compute_manifest_diff(source: str, loc: ManifestLocation) -> ManifestDiff:
     """
     clean_source = strip_manifest(source)
     existing_manifest, manifest_exists = _read_existing_manifest(source, loc)
-    tested_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    current_manifest = build_manifest(clean_source, tested_at=tested_at)
+    current_manifest = build_manifest(clean_source)
     changed_fn_ids = (
         diff_manifests(existing_manifest, current_manifest)
         | functions_with_survivors(existing_manifest)
         | functions_with_unmarked_acceptances(existing_manifest, current_manifest, marker_lines(clean_source))
         | unscored_functions(existing_manifest, current_manifest)
     )
-    return ManifestDiff(clean_source, existing_manifest, manifest_exists, changed_fn_ids, tested_at)
+    return ManifestDiff(clean_source, existing_manifest, manifest_exists, changed_fn_ids)
 
 
 def _write_final_source(
@@ -98,7 +95,6 @@ def _write_final_source(
 
 def _finalize_source(  # noqa: PLR0913 - keeps the positional contract tests/test_source_loading.py relies on
     clean_source: str,
-    tested_at: str,
     bak_path: str,
     loc: ManifestLocation,
     *,
@@ -114,7 +110,7 @@ def _finalize_source(  # noqa: PLR0913 - keeps the positional contract tests/tes
     # never reverts), so clean_source must always be restored. Only the
     # manifest choice is conditional — reusing existing_manifest keeps the
     # written bytes identical to what's already on disk when nothing changed.
-    candidate_manifest = build_manifest(clean_source, tested_at=tested_at)
+    candidate_manifest = build_manifest(clean_source)
     scores = None
     if scored_run is not None:
         scores = scored_run.function_scores([fn["id"] for fn in candidate_manifest["functions"]])
@@ -143,7 +139,6 @@ class LoadedSource:
     existing_manifest: dict | None
     manifest_exists: bool
     changed_fn_ids: set[str]
-    tested_at: str
     all_sites: list[Site]
     changed_count: int
 
@@ -161,7 +156,6 @@ def _load_clean_source(bak_path: str, source: str, loc: ManifestLocation) -> Loa
         existing_manifest=diff.existing_manifest,
         manifest_exists=diff.manifest_exists,
         changed_fn_ids=diff.changed_fn_ids,
-        tested_at=diff.tested_at,
         all_sites=all_sites,
         changed_count=_changed_site_count(all_sites, diff.changed_fn_ids),
     )

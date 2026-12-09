@@ -93,7 +93,7 @@ def _scored_manifest(source):
     """Test setup: a Manifest whose every function carries a clean score block, so none is Unscored."""
     from mutate4py._manifest import build_manifest
 
-    manifest = build_manifest(source, tested_at="2026-01-01T00:00:00Z")
+    manifest = build_manifest(source)
     for fn in manifest["functions"]:
         fn.update(score={"killed": 1, "survived": 0, "uncovered": 0}, survivors=[], accepted=[])
     return manifest
@@ -250,10 +250,10 @@ def test_mse_different_function_set():
 
 
 @pytest.mark.unit
-def test_mse_ignores_tested_at():
+def test_mse_ignores_a_legacy_tested_at_key():
     fn = _mse()
     a = {"module_hash": "h", "tested_at": "2026-01-01T00:00:00Z", "functions": []}
-    b = {"module_hash": "h", "tested_at": "2026-06-01T00:00:00Z", "functions": []}
+    b = {"module_hash": "h", "functions": []}
     assert fn(a, b) is True
 
 
@@ -331,53 +331,20 @@ def test_main_update_manifest_mode(tmp_path, capsys):
 
 
 @pytest.mark.unit
-def test_do_update_manifest_tested_at_iso8601_utc_format(tmp_path):
-    # mutant_5,7,8,9,10,13: tested_at = datetime.datetime.now(utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    import re
+def test_do_update_manifest_writes_a_manifest_with_no_tested_at(tmp_path):
+    import json
+
     from mutate4py._runner import update_manifest
 
     p = tmp_path / "s.py"
     p.write_text("def foo():\n    return 1\n")
     update_manifest(path=str(p), source=p.read_text())
-    import json
 
-    content = p.read_text()
-    # Extract the JSON line from the manifest footer
-    for line in content.splitlines():
-        if line.startswith("# {") or (line.startswith("# ") and line[2:].startswith("{")):
-            manifest = json.loads(line[2:])
-            tested_at = manifest["tested_at"]
-            # Must match ISO-8601 UTC format: YYYY-MM-DDTHH:MM:SSZ
-            assert re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", tested_at), (
-                f"tested_at format wrong: {tested_at!r}"
-            )
-            return
-    assert False, "No manifest JSON line found in output"
-
-
-@pytest.mark.unit
-def test_do_update_manifest_uses_utc_not_local_tz(tmp_path):
-    # mutant_7: datetime.now(None) vs datetime.now(utc)
-    # None gives local time without tzinfo; utc gives UTC with tzinfo
-    # The strftime format %Y-%m-%dT%H:%M:%SZ works for both but the timestamp
-    # will differ. We verify by checking the format is valid ISO-8601 UTC.
-    import re
-    from mutate4py._runner import update_manifest
-
-    p = tmp_path / "s.py"
-    p.write_text("def foo():\n    return 1\n")
-    update_manifest(path=str(p), source=p.read_text())
-    content = p.read_text()
-    import json
-
-    for line in content.splitlines():
-        if line.startswith("# ") and line[2:].startswith("{"):
-            m = json.loads(line[2:])
-            ta = m["tested_at"]
-            assert ta.endswith("Z"), f"tested_at must end with Z (UTC): {ta!r}"
-            assert re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", ta)
-            return
-    assert False, "No manifest line found"
+    lines = [ln for ln in p.read_text().splitlines() if ln.startswith("# {")]
+    assert len(lines) == 1
+    manifest = json.loads(lines[0][2:])
+    assert "tested_at" not in manifest
+    assert manifest["functions"][0]["id"] == "func/foo"
 
 
 @pytest.mark.unit
