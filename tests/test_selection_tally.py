@@ -27,6 +27,15 @@ def test_add_ignores_a_plan_with_no_selection():
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("selection", ["narrowed", None])
+def test_add_refuses_a_full_set_plan_whose_selection_is_not_static(selection):
+    tally = SelectionTally()
+    with pytest.raises(ValueError, match="only a static selection"):
+        tally.add(selection, full_set=True)
+    assert tally.counts == {"narrowed": 0, "static": 0, "full": 0}
+
+
+@pytest.mark.unit
 def test_from_plans_tallies_every_planned_selection():
     plans = [
         MutantPlan(["-q", "tests/test_calc.py::test_f"], 5.0, "narrowed"),

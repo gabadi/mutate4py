@@ -168,10 +168,9 @@ def measurement_failure(exc: MeasurementFailed | CoverageCoreRefused) -> tuple[i
 class SelectionTally:
     counts: dict[str, int] = dataclasses.field(default_factory=lambda: {"narrowed": 0, "static": 0, "full": 0})
 
-    def __post_init__(self) -> None:
-        assert self.counts["full"] <= self.counts["static"]
-
     def add(self, selection: str | None, *, full_set: bool) -> None:
+        if full_set and selection != "static":
+            raise ValueError(f"only a static selection can run on the full set, not {selection!r}")
         if selection is None:
             return
         self.counts[selection] += 1
