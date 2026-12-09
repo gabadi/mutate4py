@@ -161,6 +161,12 @@ def test_plan_static_line_with_all_importing_tests_runs_the_full_args_as_the_ful
 
 
 @pytest.mark.unit
+def test_plan_static_line_whose_importing_files_collect_no_node_id_runs_the_full_set(project):
+    source = _FakeSelectionSource("static", rootdir=project, importing_files=["tests/test_calc.py"])
+    assert _plan(project, source) == MutantPlan(args=["-q"], timeout=15.0, selection="static", full_set=True)
+
+
+@pytest.mark.unit
 def test_plan_static_line_with_all_importing_tests_keeps_the_positional_path(project):
     assert _plan(
         project, _FakeSelectionSource("static", rootdir=project), pytest_args=("-q", "tests"), positionals=("tests",)
