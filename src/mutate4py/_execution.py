@@ -23,7 +23,7 @@ from mutate4py._test_dispatch import (
     TimeoutPolicy,
     confirm_plan,
     confirm_survivors,
-    plan_mutant,
+    plan_sites,
 )
 
 __all__ = ["MutantExecCtx", "NoTestsCollectedError"]
@@ -89,9 +89,9 @@ def _run_mutation_loop(
     )
     controls = ControlRuns()
     target = ControlTarget(ctx.path, clean_source, ctx.executor, ctx.abs_source_path)
-    for i, site in enumerate(selected_sites, 1):
-        # Planned before the splice so a disagreement aborts with the source untouched.
-        plan = plan_mutant(site, plan_inputs)
+    # Every Site is planned before the first splice, so a disagreement aborts with the source untouched.
+    plans = plan_sites(selected_sites, plan_inputs)
+    for i, (site, plan) in enumerate(zip(selected_sites, plans, strict=True), 1):
         if plan.selection is not None:
             selection_counts[plan.selection] += 1
             if plan.full_set:

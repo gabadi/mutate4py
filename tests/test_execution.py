@@ -418,10 +418,9 @@ def test_run_mutation_loop_aborts_before_applying_the_mutant_when_a_node_id_file
 
 
 @pytest.mark.unit
-def test_run_mutation_loop_plans_one_site_at_a_time_so_an_earlier_sites_mutant_runs_before_the_abort(tmp_path):
-    """The serial loop checks the node ids of a Site when it reaches that Site. The Mutant of an earlier Site
-    has run by then (a parallel run plans every Site first). The run aborts all the same; the caller restores
-    the source."""
+def test_run_mutation_loop_dispatches_no_mutant_when_a_later_sites_node_id_file_is_missing(tmp_path):
+    """Every Site is planned before the first Mutant runs, as a parallel run plans them, so a later Site's
+    missing file aborts the run with the source untouched and no Mutant dispatched."""
     two_sites = "def f(a, b):\n    return a > b\n\n\ndef g(a, b):\n    return a + b\n"
     by_line = {2: Static(ALL), 6: Narrowed(frozenset({"tests/test_gone.py::t"}))}
 
@@ -436,7 +435,8 @@ def test_run_mutation_loop_plans_one_site_at_a_time_so_an_earlier_sites_mutant_r
     with pytest.raises(NoTestsCollectedError, match="tests/test_gone.py::t"):
         _run_mutation_loop(selected_sites=discover_sites(two_sites), clean_source=two_sites, ctx=ctx)
 
-    assert len(executor.calls) == 1
+    assert executor.calls == []
+    assert (tmp_path / "calc.py").read_text() == two_sites
 
 
 # ── _run_parallel_workers passes timeout_policy ───────────────────────────────

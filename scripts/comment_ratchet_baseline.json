@@ -116,7 +116,7 @@
   "tests/test_django_workers_integration.py": 36,
   "tests/test_env_overlay_integration.py": 14,
   "tests/test_equivalent.py": 5,
-  "tests/test_execution.py": 31,
+  "tests/test_execution.py": 30,
   "tests/test_executor_composition.py": 32,
   "tests/test_executor_description.py": 4,
   "tests/test_executor_selection.py": 23,
