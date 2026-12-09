@@ -4,7 +4,8 @@ Boundary code: it runs only in the spawned Measurement session, which measures
 only the Mutation target files, so no Mutant run ever sees it. Keep it to
 forwarding pytest's hooks; the decisions live in `_measure_record`, which has
 unit tests. `_measurement`'s bootstrap starts coverage.py, then imports this
-module and hands the plugin the running `Coverage` object.
+module and hands the plugin the running `Coverage` object and the import recorder
+that is already installed.
 """
 
 import sys
@@ -18,9 +19,10 @@ __all__ = ["MeasurePlugin"]
 
 
 class MeasurePlugin:
-    def __init__(self, cov, record_path: str) -> None:
+    def __init__(self, cov, record_path: str, imports) -> None:
         self._cov = cov
         self._record_path = record_path
+        self._imports = imports
         self._log = SessionLog()
         self._items: list = []
         self._deselected: set[str] = set()
@@ -71,6 +73,8 @@ class MeasurePlugin:
             module_files=_files(list(sys.modules.values())),
             test_files=tuple(sorted({str(item.path) for item in self._items})),
             deselected_files=tuple(sorted(self._deselected)),
+            imports=self._imports.edges,
+            module_paths=_module_paths(sys.modules),
         )
         with open(self._record_path, "w") as f:
             f.write(dump_record(self._log.finish(facts)))
@@ -78,3 +82,12 @@ class MeasurePlugin:
 
 def _files(modules) -> tuple[str, ...]:
     return tuple(path for path in (getattr(module, "__file__", None) for module in modules) if isinstance(path, str))
+
+
+def _module_paths(modules) -> dict[str, str]:
+    paths = {}
+    for name, module in list(modules.items()):
+        path = getattr(module, "__file__", None)
+        if isinstance(path, str):
+            paths[name] = path
+    return paths

@@ -10,6 +10,7 @@ import os
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from mutate4py._importing_tests import AllTests
 from mutate4py._measure_record import MeasureRecord
 from mutate4py._sidecar_io import SIDECAR_SUFFIX
 from mutate4py._tests_digest import DigestInputs
@@ -20,7 +21,11 @@ _LOCKFILE = "uv.lock"
 _TEST_FOLDER_NAMES = frozenset({"tests", "test"})
 
 
-def digest_inputs_from(record: MeasureRecord, reach: Mapping[str, Mapping[int, frozenset[str]]]) -> DigestInputs:
+def digest_inputs_from(
+    record: MeasureRecord,
+    reach: Mapping[str, Mapping[int, frozenset[str]]],
+    importing: Mapping[str, "frozenset[str] | AllTests"] | None = None,
+) -> DigestInputs:
     rootdir = os.path.realpath(record.rootdir)
     conftests_for = _conftests_for(record, rootdir)
     return DigestInputs(
@@ -29,6 +34,7 @@ def digest_inputs_from(record: MeasureRecord, reach: Mapping[str, Mapping[int, f
         all_test_files=frozenset(conftests_for),
         conftests_for=conftests_for,
         support_files=frozenset(_support_files(record, rootdir)),
+        importing=dict(importing or {}),
     )
 
 

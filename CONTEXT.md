@@ -58,7 +58,8 @@ alone; behaviour-affecting edits change it.
 
 **Tests digest**:
 A Function unit's SHA-256 over the test inputs that can reach its covered Sites: the
-test files the Measurement shows reaching them, their conftests, the run's support
+test files the Measurement shows reaching its narrowed lines, the Importing tests of its
+static lines, their conftests, the run's support
 files (imported helper modules, and every non-Python file under the test folders), the
 pytest table of `pyproject.toml`, the pytest ini file and `uv.lock`. Stored
 beside the Function unit's score. A stored digest that no longer matches the fresh one
@@ -176,7 +177,14 @@ _Avoid_: result, status, outcome (reserve *outcome* for Selection outcome)
 **Selection outcome**:
 What the Measurement says about a Site's line — **narrowed** (named tests reach it, so
 only those run) or **static** (import-time code no single test owns, or a line no test
-reached, so the full test set runs).
+reached). The Measurement names its Importing tests for it, or gives ALL when it cannot.
+
+**Importing tests**:
+The test files whose recorded import chain reaches the module of a static Site: the
+Measurement's import records, walked backward from that module. A walk stops at a test
+file, or at a conftest (every test file under it). ALL, every collected test file, when
+a walk cannot name them (ADR 0029).
+_Avoid_: importers (an importer is the file of one import record), dependents
 
 **Empty context**:
 Coverage.py's whole-run context, as opposed to a named per-test one. A line matched

@@ -1,29 +1,21 @@
 {
   "version": 1,
-  "tested_at": "2026-11-15T22:02:12Z",
-  "module_hash": "498b9bf0bdb55bac49d0e6c51878617f83a3fd2fdf49dc4774a56fede12726d2",
-  "source_sha256": "1994a72d0bfc33f8ede7f340128d0f5020b3ea17bfa4244bf7c9b461d796ff76",
+  "tested_at": "2026-12-09T03:10:17Z",
+  "module_hash": "88a7c96b9ea6ab7e2693a010928f0b3661eace1676774466c9519b721785633b",
+  "source_sha256": "c19cf873b8951b72d3d5fd8e1c184d847c55237a150cfd6fcdf2ed40e98ee542",
   "functions": [
     {
       "id": "class/DigestInputs",
       "name": "DigestInputs",
-      "line": 14,
-      "end_line": 21,
-      "hash": "484c268a9ca299f1a74fea1649d56f230cf54dfbdefc98cbe035a9b6832ddf75",
-      "score": {
-        "killed": 1,
-        "survived": 0,
-        "uncovered": 0
-      },
-      "survivors": [],
-      "accepted": [],
-      "tests_digest": "ea6c954ad1305ee70f2015b6d6a2305e9ef6215aa904313d6f59c846775db6c4"
+      "line": 16,
+      "end_line": 27,
+      "hash": "baf21a8791becd3791cda0ffb8412cc294c1e56426e7733f34005efe5562b043"
     },
     {
       "id": "class/FunctionUnit",
       "name": "FunctionUnit",
-      "line": 25,
-      "end_line": 29,
+      "line": 31,
+      "end_line": 35,
       "hash": "9198405e0b1c8c97f93359337410d47b290a7b75f4238cfacadd58790b822955",
       "score": {
         "killed": 1,
@@ -37,8 +29,8 @@
     {
       "id": "func/_content_sha",
       "name": "_content_sha",
-      "line": 32,
-      "end_line": 42,
+      "line": 38,
+      "end_line": 48,
       "hash": "c1b32101c09efe87b60a9dd281957c50aaa65c627bdac23843971bbf72e2ae3e",
       "score": {
         "killed": 2,
@@ -52,23 +44,15 @@
     {
       "id": "func/_reaching_tests",
       "name": "_reaching_tests",
-      "line": 45,
-      "end_line": 55,
-      "hash": "8c0e78927bde1cbf560a0a0d51aabbeccf00d2ea6fe4bda636a9633123b0287d",
-      "score": {
-        "killed": 0,
-        "survived": 0,
-        "uncovered": 0
-      },
-      "survivors": [],
-      "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "line": 51,
+      "end_line": 64,
+      "hash": "ea71f3dc333c2ad1e80bc565527be77d24a9d2e016f6bd12f5e2af95e2a69272"
     },
     {
       "id": "func/function_digest",
       "name": "function_digest",
-      "line": 58,
-      "end_line": 69,
+      "line": 67,
+      "end_line": 78,
       "hash": "37023249c4953ae4c08571746265591a39adc5f54ba389ff79f4782416da60b1",
       "score": {
         "killed": 0,
