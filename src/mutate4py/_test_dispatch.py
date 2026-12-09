@@ -254,15 +254,24 @@ def plan_mutant(site: Site, inputs: PlanInputs) -> MutantPlan:
         node_ids = sorted(found.node_ids)
         return _subset_plan(node_ids, node_ids, inputs, "narrowed", where)
     if isinstance(found, Static):
-        node_ids = [] if found.tests is ALL else inputs.selection_source.node_ids_in(found.tests)
-        if node_ids:
-            return _importing_plan(node_ids, inputs, where)
-    if isinstance(found, (Static, Uncovered)):
-        full = inputs.timeout_policy.timeout_for(None)
-        return MutantPlan(list(inputs.pytest_args), full, "static", full_set=True)
+        return _static_plan(found, inputs, where)
+    if isinstance(found, Uncovered):
+        return _full_suite_plan(inputs)
     # Every other outcome raises, so an unrecognized one can never fall through to
     # a full-suite run that the report would then miscount as narrowed.
     raise ValueError(f"{inputs.abs_source_path}:{site.line}: unrecognized selection outcome {found!r}")
+
+
+def _static_plan(found: Static, inputs: PlanInputs, where: str) -> MutantPlan:
+    node_ids = [] if found.tests is ALL else inputs.selection_source.node_ids_in(found.tests)
+    if node_ids:
+        return _importing_plan(node_ids, inputs, where)
+    return _full_suite_plan(inputs)
+
+
+def _full_suite_plan(inputs: PlanInputs) -> MutantPlan:
+    full = inputs.timeout_policy.timeout_for(None)
+    return MutantPlan(list(inputs.pytest_args), full, "static", full_set=True)
 
 
 def confirm_plan(pytest_args: list[str], timeout_policy: TimeoutPolicy) -> MutantPlan:

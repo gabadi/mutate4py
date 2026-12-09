@@ -144,7 +144,14 @@ depends_on = []
 [[modules]]
 path = "mutate4py._manifest"
 layer = "domain"
-depends_on = ["mutate4py._unit_extraction"]
+depends_on = ["mutate4py._acceptance_markers", "mutate4py._unit_extraction"]
+
+# The marker-on-own-lines count an accepted survivor needs. Split from `_manifest`, which sits at its
+# size cap (tests/test_module_size_guard.py).
+[[modules]]
+path = "mutate4py._acceptance_markers"
+layer = "domain"
+depends_on = []
 
 # The functions whose stored tests digest a run's fresh digests change (#106). Split from
 # `_manifest`, which sits at its size cap (tests/test_module_size_guard.py).

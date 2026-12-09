@@ -8,6 +8,7 @@ from collections import Counter
 from operator import itemgetter
 from typing import NamedTuple
 
+from mutate4py._acceptance_markers import markers_on_own_lines
 from mutate4py._sidecar_io import parse_json_text
 from mutate4py._unit_extraction import ast_sha256, extract_units
 
@@ -180,13 +181,17 @@ def reconcile_manifest(
     merged = {**base, **candidate, "functions": entries}
     for retired in _RETIRED_KEYS:
         merged.pop(retired, None)
-    if existing is None or any(retired in existing for retired in _RETIRED_KEYS):
-        return Reconciled(merged, changed=True)
-    before = dict(zip(map(itemgetter("id"), existing["functions"]), map(_scored_fields, existing["functions"])))
-    after = dict(zip(map(itemgetter("id"), merged["functions"]), map(_scored_fields, merged["functions"])))
-    if manifests_structurally_equal(existing, merged) and before == after:
+    if _unchanged_by(existing, merged):
         return Reconciled(existing, changed=False)
     return Reconciled(merged, changed=True)
+
+
+def _unchanged_by(existing: dict | None, merged: dict) -> bool:
+    if existing is None or any(retired in existing for retired in _RETIRED_KEYS):
+        return False
+    before = dict(zip(map(itemgetter("id"), existing["functions"]), map(_scored_fields, existing["functions"])))
+    after = dict(zip(map(itemgetter("id"), merged["functions"]), map(_scored_fields, merged["functions"])))
+    return manifests_structurally_equal(existing, merged) and before == after
 
 
 def _carry_entry(
@@ -241,24 +246,9 @@ def _acceptance_unmarked(fn: dict, cur: dict, units: list[dict], markers: dict[i
     accepted = (_scored_fields(fn) or {}).get("accepted")
     if not accepted:
         return False
-    found = _markers_on_own_lines(cur, units, markers)
+    found = markers_on_own_lines(cur, units, markers)
     needed = Counter(reason for _, reason in {(a["line"], a["reason"]) for a in accepted})
     return any(count > found[reason] for reason, count in needed.items())
-
-
-def _is_nested_in(unit: dict, cur: dict) -> bool:
-    return unit["id"] != cur["id"] and cur["line"] <= unit["line"] and unit["end_line"] <= cur["end_line"]
-
-
-def _on_own_lines(cur: dict, nested: list[dict], line: int) -> bool:
-    return cur["line"] <= line <= cur["end_line"] and not any(
-        unit["line"] <= line <= unit["end_line"] for unit in nested
-    )
-
-
-def _markers_on_own_lines(cur: dict, units: list[dict], markers: dict[int, str]) -> Counter[str]:
-    nested = [unit for unit in units if _is_nested_in(unit, cur)]
-    return Counter(reason for line, reason in markers.items() if _on_own_lines(cur, nested, line))
 
 
 def has_accepted_survivors(manifest: dict) -> bool:
