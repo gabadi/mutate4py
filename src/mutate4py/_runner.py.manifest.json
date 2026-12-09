@@ -1,8 +1,7 @@
 {
   "version": 1,
-  "tested_at": "2026-11-15T23:11:10Z",
-  "module_hash": "c60f3465894ee736ccac0ae5f0b689e59518af63517c98391b15927e8d834612",
-  "source_sha256": "9081a0364064f1eefc72c0e49860cebe309c4f635a8d400813f802ea7a898b22",
+  "module_hash": "32ae4a38bc7d8632bb9842eb6ebdcaa51c8eb696f73bc72e52a03891dbc411f1",
+  "source_sha256": "c0b496e62e59bceef8f29da44548e83cb7a26098038b7364d0c7310dc3a6c150",
   "functions": [
     {
       "id": "func/_print_lines",
@@ -188,22 +187,14 @@
       "id": "func/_run_loop",
       "name": "_run_loop",
       "line": 315,
-      "end_line": 358,
-      "hash": "550fce86c7a96f147521776c6b5e17e24f99638693004caa91bd7a4306ae3e05",
-      "score": {
-        "killed": 5,
-        "survived": 0,
-        "uncovered": 0
-      },
-      "survivors": [],
-      "accepted": [],
-      "tests_digest": "17ea4593729320a505959bbce0ec44388ab4df636b30f29cd161b1ef5376be8c"
+      "end_line": 357,
+      "hash": "ac621273a9e8322773f464fa337e99839544e4e55b98a68ea664ca88c5e19f7a"
     },
     {
       "id": "func/_report_run",
       "name": "_report_run",
-      "line": 361,
-      "end_line": 397,
+      "line": 360,
+      "end_line": 396,
       "hash": "90b8964d7b740f25aa4d90aa9aa0b486d2dff269e3bcb66a733ab7078e489bea",
       "score": {
         "killed": 7,

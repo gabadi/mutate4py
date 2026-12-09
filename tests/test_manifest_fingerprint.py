@@ -8,9 +8,6 @@ import pytest
 
 from mutate4py._manifest import build_manifest
 
-TESTED_AT = "2026-01-01T00:00:00Z"
-TESTED_LATER = "2026-02-02T00:00:00Z"
-
 SRC = "def f(a, b):\n    return a > b\n\n\ndef g(x):\n    return x + 1\n"
 
 _SCORES = {
@@ -31,7 +28,7 @@ _SCORES = {
 def test_scored_reconcile_writes_the_fingerprint_into_the_manifest():
     from mutate4py._manifest import reconcile_manifest
 
-    candidate = build_manifest(SRC, tested_at=TESTED_AT)
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(None, candidate, _SCORES, fingerprint="fp-new")
 
@@ -42,8 +39,8 @@ def test_scored_reconcile_writes_the_fingerprint_into_the_manifest():
 def test_a_fingerprint_only_change_is_written_not_returned_by_identity():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-old")
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES, fingerprint="fp-old")
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(existing, candidate, _SCORES, fingerprint="fp-new")
 
@@ -55,8 +52,8 @@ def test_a_fingerprint_only_change_is_written_not_returned_by_identity():
 def test_an_unchanged_fingerprint_keeps_the_existing_object():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-same")
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES, fingerprint="fp-same")
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(existing, candidate, _SCORES, fingerprint="fp-same")
 
@@ -67,8 +64,8 @@ def test_an_unchanged_fingerprint_keeps_the_existing_object():
 def test_a_run_without_a_fingerprint_keeps_the_stored_one():
     from mutate4py._manifest import reconcile_manifest
 
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-old")
-    candidate = build_manifest(SRC, tested_at=TESTED_LATER)
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES, fingerprint="fp-old")
+    candidate = build_manifest(SRC)
 
     result = reconcile_manifest(existing, candidate, _SCORES)
 
@@ -106,7 +103,6 @@ def test_finalize_source_records_the_fingerprint_of_a_completed_scored_run(tmp_p
 
     _finalize_source(
         SRC,
-        TESTED_AT,
         src_path + ".bak",
         ManifestLocation(path=src_path),
         scored_run=_CompletedRunStub(),
@@ -125,11 +121,10 @@ def test_finalize_source_of_an_unscored_run_keeps_the_stored_fingerprint(tmp_pat
     src_path = str(tmp_path / "f.py")
     with open(src_path, "w") as f:
         f.write(SRC)
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-old")
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES, fingerprint="fp-old")
 
     _finalize_source(
         SRC,
-        TESTED_LATER,
         src_path + ".bak",
         ManifestLocation(path=src_path),
         existing_manifest=existing,
@@ -157,11 +152,10 @@ def test_finalize_source_of_a_run_that_scored_nothing_records_the_fresh_fingerpr
     src_path = str(tmp_path / "f.py")
     with open(src_path, "w") as f:
         f.write(SRC)
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-old")
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES, fingerprint="fp-old")
 
     _finalize_source(
         SRC,
-        TESTED_LATER,
         src_path + ".bak",
         ManifestLocation(path=src_path),
         existing_manifest=existing,
@@ -208,7 +202,7 @@ def test_update_manifest_keeps_the_stored_fingerprint_when_it_rewrites_the_sidec
     from mutate4py._manifest_storage import write_sidecar_manifest
 
     src_path = str(tmp_path / "f.py")
-    existing = reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), _SCORES, fingerprint="fp-old")
+    existing = reconcile_manifest(None, build_manifest(SRC), _SCORES, fingerprint="fp-old")
     write_sidecar_manifest(src_path, existing)
     changed = SRC.replace("a > b", "a >= b")
 
@@ -224,7 +218,7 @@ def test_check_manifest_passes_an_unchanged_source_whatever_the_stored_fingerpri
     from mutate4py._manifest_storage import write_sidecar_manifest
 
     src_path = str(tmp_path / "f.py")
-    manifest = build_manifest(SRC, tested_at=TESTED_AT)
+    manifest = build_manifest(SRC)
     if stored is not None:
         manifest["tests_fingerprint"] = stored
     write_sidecar_manifest(src_path, manifest)

@@ -9,8 +9,6 @@ import pytest
 from mutate4py._equivalent import EquivalentMarkerError, equivalent_markers
 from mutate4py._manifest import build_manifest
 
-_TESTED_AT = "2026-01-01T00:00:00Z"
-
 
 @pytest.mark.unit
 def test_marker_maps_line_to_reason():
@@ -60,8 +58,8 @@ def test_marker_text_inside_string_ignored():
 def test_marker_keeps_unit_hash():
     plain = "def f(a, b):\n    return a > b\n"
     marked = "def f(a, b):\n    return a > b  # mutate4py: equivalent same for all inputs\n"
-    plain_fns = build_manifest(plain, tested_at=_TESTED_AT)["functions"]
-    marked_fns = build_manifest(marked, tested_at=_TESTED_AT)["functions"]
+    plain_fns = build_manifest(plain)["functions"]
+    marked_fns = build_manifest(marked)["functions"]
     assert [f["hash"] for f in marked_fns] == [f["hash"] for f in plain_fns]
 
 

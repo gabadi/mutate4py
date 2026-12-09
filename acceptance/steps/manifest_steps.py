@@ -23,8 +23,6 @@ from acceptance.steps.step_lib import (
 
 STEP_HANDLERS, step, run_step = make_registry()
 
-_TESTED_AT = "2026-01-01T00:00:00Z"
-
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _FIXTURES_DIR = os.path.join(_REPO_ROOT, "acceptance", "fixtures")
 _BEGIN_MARKER = "# mutate4py-manifest-begin"
@@ -149,7 +147,7 @@ def given_footer_file(m, params):
 @step(r"a Python source file with an embedded manifest")
 def given_file_with_manifest(m, params):
     ctx.source = "def foo(a, b):\n    return a + b\n"
-    manifest = build_manifest(ctx.source, tested_at=_TESTED_AT)
+    manifest = build_manifest(ctx.source)
     ctx.embedded = embed_manifest(ctx.source, manifest)
     ctx.manifest_built = manifest
     ctx.source_path = _write_tmp(ctx.embedded)
@@ -158,7 +156,7 @@ def given_file_with_manifest(m, params):
 @step(r"a previous manifest built from a function")
 def given_prev_manifest_from_fn(m, params):
     ctx.source = _BASE_FN_SRC
-    ctx.prev_manifest = build_manifest(ctx.source, tested_at=_TESTED_AT)
+    ctx.prev_manifest = build_manifest(ctx.source)
 
 
 @step(r'the function is changed by "(.*)"')
@@ -169,7 +167,7 @@ def given_fn_changed_by(m, params):
     edited = _EDITED_SOURCES[edit]
     if edited is None:
         edited = _BASE_FN_SRC
-    ctx.curr_manifest = build_manifest(edited, tested_at=_TESTED_AT)
+    ctx.curr_manifest = build_manifest(edited)
 
 
 @step(r'a previous manifest with functions "(.*)"')
@@ -193,7 +191,7 @@ def given_missing_path(m, params):
 @step(r"a Python source file with an embedded manifest current as of its content")
 def given_file_with_current_manifest(m, params):
     ctx.source = _BASE_FN_SRC
-    manifest = build_manifest(ctx.source, tested_at=_TESTED_AT)
+    manifest = build_manifest(ctx.source)
     ctx.embedded = embed_manifest(ctx.source, manifest)
     ctx.source_path = _write_tmp(ctx.embedded)
     ctx.file_content_before = ctx.embedded
@@ -211,7 +209,7 @@ def given_file_then_changed(m, params):
     else:
         raise ValueError(f"unknown edit: {edit!r}")
     # Re-embed manifest with new source (keep current manifest footer)
-    manifest = build_manifest(ctx.source, tested_at=_TESTED_AT)
+    manifest = build_manifest(ctx.source)
     ctx.embedded = embed_manifest(new_src, manifest)
     ctx.source_path = _write_tmp(ctx.embedded)
     ctx.file_content_before = ctx.embedded
@@ -247,7 +245,7 @@ def given_copy_with_stale_manifest(m, params):
 
 @step(r"a manifest is embedded into the file")
 def when_embed(m, params):
-    manifest = build_manifest(strip_manifest(ctx.source), tested_at=_TESTED_AT)
+    manifest = build_manifest(strip_manifest(ctx.source))
     ctx.manifest_built = manifest
     ctx.embedded = embed_manifest(ctx.source, manifest)
 
@@ -313,6 +311,13 @@ def then_field_present(m, params):
     field = params.get("field") or m.group(1)
     assert ctx.extracted is not None, "no manifest extracted"
     assert field in ctx.extracted, f"field {field!r} missing from manifest"
+
+
+@step(r'the manifest has no "(.+)" field')
+def then_field_absent(m, params):
+    field = params.get("field") or m.group(1)
+    assert ctx.extracted is not None, "no manifest extracted"
+    assert field not in ctx.extracted, f"field {field!r} present in manifest"
 
 
 @step(r'the first function record has id "(.+)" and name "(.+)"')
@@ -512,7 +517,6 @@ def _parse_fn_spec(spec: str, *, allow_bare_ids: bool = True) -> dict | None:
         )
     return {
         "version": 1,
-        "tested_at": _TESTED_AT,
         "module_hash": "mh",
         "functions": functions,
     }

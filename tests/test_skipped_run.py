@@ -11,7 +11,6 @@ import pytest
 from mutate4py._manifest import build_manifest, reconcile_manifest
 from mutate4py._skipped_run import skipped_run_report
 
-TESTED_AT = "2026-01-01T00:00:00Z"
 SRC = "def f(a, b):\n    return a > b\n"
 CLEAN = {"score": {"killed": 1, "survived": 0, "uncovered": 0}, "survivors": [], "accepted": []}
 SURVIVED = {
@@ -22,7 +21,7 @@ SURVIVED = {
 
 
 def _manifest(scores: dict) -> dict:
-    return reconcile_manifest(None, build_manifest(SRC, tested_at=TESTED_AT), scores, fingerprint="fp")
+    return reconcile_manifest(None, build_manifest(SRC), scores, fingerprint="fp")
 
 
 @pytest.mark.unit

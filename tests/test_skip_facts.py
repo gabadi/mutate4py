@@ -10,7 +10,6 @@ from mutate4py._manifest_storage import write_sidecar_manifest
 from mutate4py._skip_facts import skipped_manifests
 from mutate4py._tests_fingerprint import tests_fingerprint as fingerprint_of
 
-TESTED_AT = "2026-01-01T00:00:00Z"
 
 SRC = "def f(a, b):\n    return a > b\n\n\ndef g(x):\n    return x + 1\n"
 
@@ -29,7 +28,7 @@ def _embed_scored(path: Path, fingerprint: str, *, scores=_SCORES, digests=_DIGE
     source = path.read_text()
     manifest = reconcile_manifest(
         None,
-        build_manifest(source, tested_at=TESTED_AT),
+        build_manifest(source),
         scores,
         fresh_digests=digests,
         fingerprint=fingerprint,
