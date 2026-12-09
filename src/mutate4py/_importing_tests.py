@@ -37,7 +37,19 @@ class _ImportGraph:
         self._importers, self._unattributed = _index_imports(record)
 
     def importing(self, source: str) -> "frozenset[str] | AllTests":
+        entries = self._entries(source)
+        if entries is None:
+            return ALL
         tests: set[str] = set()
+        for entry in entries:
+            tests |= self._tests_reaching(entry)
+        return frozenset(tests)
+
+    def _entries(self, source: str) -> set[str] | None:
+        """Phase 1: walk backward from the source through modules that are neither test files nor
+        conftests, to the first test file or conftest on each path. None when a path reaches a module
+        that no test file can be shown to reach."""
+        entries: set[str] = set()
         seen: set[str] = set()
         stack = [source]
         while stack:
@@ -45,15 +57,36 @@ class _ImportGraph:
             if current in seen:
                 continue
             seen.add(current)
-            if current in self._test_files:
-                tests.add(self._relative(current))
-            elif current in self._conftests:
-                tests.update(self._under_conftest(current))
+            if self._is_test_owned(current):
+                entries.add(current)
             elif self._reached_for_all(current):
-                return ALL
+                return None
             else:
                 stack.extend(self._importers[current])
-        return frozenset(tests)
+        return entries
+
+    def _tests_reaching(self, entry: str) -> set[str]:
+        """Phase 2: walk backward from a test file or conftest through the importers that are test
+        files or conftests. Only these: pytest imports each test file through its own internals, and
+        an upward walk through those would climb into pytest's chain and name every test file that
+        imports any pytest module. Never gives ALL."""
+        tests: set[str] = set()
+        seen: set[str] = set()
+        stack = [entry]
+        while stack:
+            current = stack.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            if current in self._test_files:
+                tests.add(self._relative(current))
+            if current in self._conftests:
+                tests.update(self._under_conftest(current))
+            stack.extend(importer for importer in self._importers.get(current, ()) if self._is_test_owned(importer))
+        return tests
+
+    def _is_test_owned(self, module: str) -> bool:
+        return module in self._test_files or module in self._conftests
 
     def _reached_for_all(self, module: str) -> bool:
         """Nothing imports the module, or the session loads it with no test file to name."""

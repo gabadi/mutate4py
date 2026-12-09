@@ -181,9 +181,10 @@ reached). The Measurement names its Importing tests for it, or gives ALL when it
 
 **Importing tests**:
 The test files whose recorded import chain reaches the module of a static Site: the
-Measurement's import records, walked backward from that module. A walk stops at a test
-file, or at a conftest (every test file under it). ALL, every collected test file, when
-a walk cannot name them (ADR 0029).
+Measurement's import records, walked backward from that module. The walk stops at the
+first test file or conftest on each path, then climbs only through the test files and
+conftests that import it. A conftest stands for every test file under it. ALL, every
+collected test file, when a walk cannot name them (ADR 0029).
 _Avoid_: importers (an importer is the file of one import record), dependents
 
 **Empty context**:
