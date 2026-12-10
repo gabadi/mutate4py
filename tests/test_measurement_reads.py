@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -71,3 +72,106 @@ def test_each_edit_re_scores_only_the_units_whose_reaching_tests_read_it(project
 
         assert {unit for unit in previous if previous[unit] != current[unit]} == expected, rel
         previous = current
+
+
+COLLECTION_PROJECT = {
+    "pytest.ini": "[pytest]\npythonpath = src\n",
+    "src/calc.py": "def f(a):\n    return a + 1\n\n\ndef g(a):\n    return a * 2\n",
+    "tests/data/rates.json": '{"rate": 1}\n',
+    "tests/test_calc.py": textwrap.dedent(
+        """\
+        import json
+        from pathlib import Path
+
+        from calc import f
+
+        RATES = json.loads((Path(__file__).parent / "data" / "rates.json").read_text())
+
+
+        def test_f():
+            assert f(1) == 2
+        """
+    ),
+    "tests/test_more.py": "from calc import g\n\n\ndef test_g():\n    assert g(2) == 4\n",
+}
+
+FIXTURE_PROJECT = {
+    "pytest.ini": "[pytest]\npythonpath = src\n",
+    "src/calc.py": "def f(a):\n    return a + 1\n",
+    "tests/data/rates.json": '{"rate": 1}\n',
+    "tests/conftest.py": textwrap.dedent(
+        """\
+        import json
+        from pathlib import Path
+
+        import pytest
+
+
+        @pytest.fixture(scope="session")
+        def rates():
+            return json.loads((Path(__file__).parent / "data" / "rates.json").read_text())
+        """
+    ),
+    "tests/test_calc.py": textwrap.dedent(
+        """\
+        from calc import f
+
+
+        def test_f(request):
+            rates = request.getfixturevalue("rates")
+            assert f(rates["rate"]) == 2
+        """
+    ),
+}
+
+
+def _generated(tmp_path, files: dict[str, str]) -> Path:
+    root = tmp_path / "project"
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text)
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    (tmp_path / "scratch").mkdir()
+    return root
+
+
+def _measure_src(project: Path):
+    return measure(
+        MeasureRequest(
+            cwd=str(project),
+            pytest_args=("-q", "-p", "no:cacheprovider"),
+            target_files=(str(project / CALC),),
+            scratch_dir=str(project.parent / "scratch"),
+        )
+    )
+
+
+@pytest.mark.system
+def test_a_data_file_read_while_a_test_module_is_collected_is_credited_to_that_module(tmp_path):
+    project = _generated(tmp_path, COLLECTION_PROJECT)
+
+    inputs = _measure_src(project).digest_inputs()
+
+    assert inputs.data_files_for["tests/test_calc.py"] == frozenset({"tests/data/rates.json"})
+    assert "tests/data/rates.json" not in inputs.support_files
+
+
+@pytest.mark.system
+def test_an_edit_to_a_data_file_read_at_collection_re_scores_only_the_units_its_module_reaches(tmp_path):
+    project = _generated(tmp_path, COLLECTION_PROJECT)
+    measurement = _measure_src(project)
+    before = fresh_digests(measurement, str(project / CALC), (project / CALC).read_text())
+    (project / "tests/data/rates.json").write_text('{"rate": 2}\n')
+    after = fresh_digests(measurement, str(project / CALC), (project / CALC).read_text())
+
+    assert {unit for unit in before if before[unit] != after[unit]} == {"func/f"}
+
+
+@pytest.mark.system
+def test_a_session_fixture_read_through_getfixturevalue_is_credited_to_the_test_that_set_it_up(tmp_path):
+    project = _generated(tmp_path, FIXTURE_PROJECT)
+
+    inputs = _measure_src(project).digest_inputs()
+
+    assert inputs.data_files_for["tests/test_calc.py"] == frozenset({"tests/data/rates.json"})

@@ -20,12 +20,21 @@ def test_a_read_is_credited_to_the_context_that_was_current_when_it_happened(tmp
 
 
 @pytest.mark.unit
-def test_switch_returns_the_context_it_replaces_so_a_nested_context_can_restore_it():
+def test_switch_replaces_the_context_and_returns_nothing():
     recorder = ReadRecorder()
-    previous = recorder.switch("tests/test_a.py::test_x")
 
-    assert recorder.switch("fixture:db") == "tests/test_a.py::test_x"
-    assert previous == ""
+    assert recorder.switch("tests/test_a.py::test_x") is None
+    assert recorder.current == "tests/test_a.py::test_x"
+
+
+@pytest.mark.unit
+def test_a_sqlite_database_connected_to_is_a_read(tmp_path):
+    db = str(tmp_path / "rates.db")
+    recorder = ReadRecorder()
+
+    recorder.observe("sqlite3.connect", (db,))
+
+    assert recorder.reads == {"": (db,)}
 
 
 @pytest.mark.unit
@@ -56,12 +65,12 @@ def test_is_write_reads_the_mode_string_or_the_os_open_flags(mode_and_flags, wri
 
 @pytest.mark.unit
 @pytest.mark.parametrize("name", ["calc.py", "calc.pyc"])
-def test_python_source_and_bytecode_are_not_reads(name):
+def test_a_python_source_or_bytecode_read_is_recorded_for_the_digest_to_filter(name):
     recorder = ReadRecorder()
 
     recorder.observe("open", (f"/proj/tests/{name}", "rb"))
 
-    assert recorder.reads == {}
+    assert recorder.reads == {"": (f"/proj/tests/{name}",)}
 
 
 @pytest.mark.unit

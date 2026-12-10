@@ -8,6 +8,7 @@ import tomllib
 __all__ = [
     "CONFIG_FILES",
     "CONFIG_FILE_OPTIONS",
+    "accepted_inifiles",
     "ancestors",
     "config_addopts",
     "conftest_bounds",
@@ -70,6 +71,15 @@ def _holds_inifile(directory: str) -> bool:
     """Whether `directory` holds a file pytest accepts as its inifile."""
     paths = [os.path.join(directory, name) for name in (*CONFIG_FILES, "pyproject.toml")]
     return any(os.path.isfile(path) and _is_inifile(path) for path in paths)
+
+
+_SEARCH_ORDER = ("pytest.toml", ".pytest.toml", "pytest.ini", ".pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg")
+
+
+def accepted_inifiles(directory: str) -> list[str]:
+    """The files in `directory` pytest accepts as its inifile, in its search order: the first is the one it reads."""
+    paths = (os.path.join(directory, name) for name in _SEARCH_ORDER)
+    return [path for path in paths if os.path.isfile(path) and _is_inifile(path)]
 
 
 def inifile_dir(start: str) -> str | None:

@@ -1,6 +1,6 @@
 # A per-function tests digest decides whether a scored function is still proven
 
-The `tests_digest` of a function hashes the test files that reach its covered Site lines (for a static Site, its Importing tests), their conftests, the support files and the data files those tests read (see the Amendment). A function whose Unit hash and digest did not change is skipped, and a run whose Fingerprint record entry proves its Manifest skips its Measurement.
+The `tests_digest` of a function hashes the test files that reach its covered Site lines (for a static Site, its Importing tests), their conftests, the support files and the data files those tests read (see README). A function whose Unit hash and digest did not change is skipped, and a run whose Fingerprint record entry proves its Manifest skips its Measurement.
 
 ## Considered Options
 
@@ -22,9 +22,9 @@ The `tests_digest` of a function hashes the test files that reach its covered Si
 - **Write the state folder's `.gitignore` only when the record is created.** A folder an earlier run left (the fork server's scratch directory) never gets one (#136).
 - **Skip a function that has no scored Mutant.** Skipping it would block the no-change skip, so an Unscored function is scored, not skipped.
 - **Per-distribution pins of the third-party packages each test imports, in place of `uv.lock`.** A module an earlier test loaded emits no import event, so the import cannot be attributed to each test. A dependency upgrade also does not justify a re-score, because the test gates catch what it breaks.
-
-## Amendment: data files come from the reads a test makes
-
-The data files of a function digest are the non-Python files that a reaching test opened during the Measurement. Each test's reads are recorded by an audit hook on `open`, keyed by the test's node id, and the reads of a shared-scope fixture count for each test that requests it. Only git-tracked files under rootdir count, so a git-ignored file never re-scores a unit, and a file no test reads never does either. Outside a git repository every file read under rootdir counts. The folder walk that the Considered Options name is replaced by this rule.
-
-`uv.lock` is no longer a digest input. A dependency upgrade can change test results, and the normal test gates catch that; it does not make a mutation score stale enough to justify a re-score. So a change to `uv.lock` re-scores nothing.
+- **Walk every non-Python file under the test folders for data files.** A file that no test reads re-scores each unit beside it, and so does a git-ignored file.
+- **Count every read under rootdir, git-ignored files included.** A git-ignored file that a run rewrites would re-score its units on every run.
+- **Put collection-time and session-fixture reads in the whole-run context.** Every unit reaches the whole-run context, so one data file read at collection would re-score every unit.
+- **Credit a shared fixture's reads only to the tests that request it by name.** A fixture set up through `request.getfixturevalue` is not in `item.fixturenames`, so its reads would be missed.
+- **Hash every accepted config file in full.** Pytest reads one inifile. An edit to an unread one would change the run fingerprint and force a Measurement that changes no unit.
+- **Keep `uv.lock` as a digest input.** A lockfile change would re-score every unit. The test gates catch a dependency upgrade that changes test results.

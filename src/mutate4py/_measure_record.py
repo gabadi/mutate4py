@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from typing import Literal
@@ -16,17 +17,21 @@ __all__ = [
     "core_from_sys_info",
     "dump_record",
     "load_record",
+    "collection_context",
     "file_of_test",
     "module_paths_of",
     "shared_fixture_context",
     "test_roots",
+    "EMPTY_CONTEXT",
     "SHARED_SCOPES",
 ]
 
 _TRACER_CORES = {"CTracer": "ctrace", "PyTracer": "pytrace", "SysMonitor": "sysmon"}
 _CONFTEST = "conftest.py"
+EMPTY_CONTEXT = ""
 SHARED_SCOPES = frozenset({"session", "package"})
 _FIXTURE_CONTEXT = "fixture:"
+_COLLECTION_CONTEXT = "collection:"
 
 
 def core_from_sys_info(sys_info: Iterable[tuple[str, object]]) -> str:
@@ -43,6 +48,11 @@ def file_of_test(nodeid: str) -> str:
 def shared_fixture_context(fixture: str) -> str:
     """The read context of a shared-scope fixture's setup; its reads reach every test that requests it."""
     return _FIXTURE_CONTEXT + fixture
+
+
+def collection_context(test_file: str) -> str:
+    """The read context of a test module's collection: its import-time reads belong to the module's tests."""
+    return _COLLECTION_CONTEXT + test_file
 
 
 def module_paths_of(modules: Mapping[str, object]) -> dict[str, str]:
@@ -226,9 +236,21 @@ def _resolved(facts: SessionFacts, tracked: frozenset[str] | None) -> SessionFac
     )
 
 
+_ENVIRONMENT_PARTS = frozenset({".venv", "site-packages"})
+
+
 def _is_kept(path: str, rootdir: str, tracked: frozenset[str] | None) -> bool:
-    """Whether a resolved read lies under rootdir and, when the tracked set is known, is git-tracked."""
-    return path.startswith(rootdir + os.sep) and (tracked is None or os.path.relpath(path, rootdir) in tracked)
+    """Whether a read lies under rootdir: git-tracked when the tracked set is known, else not in an environment."""
+    if not path.startswith(rootdir + os.sep):
+        return False
+    if tracked is not None:
+        return os.path.relpath(path, rootdir) in tracked
+    return not _in_environment(path)
+
+
+def _in_environment(path: str) -> bool:
+    """Whether a resolved path lies in the running interpreter's prefix or in a conventional environment directory."""
+    return path.startswith(_resolve(sys.prefix) + os.sep) or not _ENVIRONMENT_PARTS.isdisjoint(path.split(os.sep))
 
 
 def _reads_under(

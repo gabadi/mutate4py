@@ -1,12 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.4.2
 
 ### Changed
 
-- The tests digest's data files are the files that a test opened during the Measurement, not every non-Python file under the test folders (amends ADR 0029). A data file re-scores only the units whose reaching tests read it. A file no test reads, and a file git ignores, never re-scores a unit.
+- The tests digest's data files are the non-Python files that a test opened during the Measurement, not every non-Python file under the test folders (the folder walk of ADR 0029 is rejected). A data file is credited to the test files whose tests read it, and re-scores the units those test files reach. In a git repository, a file git does not track never re-scores a unit. Outside one, every file read under rootdir counts, except files in an environment (a virtualenv or `site-packages`). The README's Tests digest section lists the read limits.
 - `uv.lock` is no longer a tests digest input. A lockfile change re-scores nothing: a dependency upgrade can change test results, and the normal test gates catch that.
-- The first run after upgrading re-scores each unit whose stored digest no longer matches. This is a one-time cost.
+- The digest no longer includes `uv.lock`, so every stored digest that included it changes once. The first run after upgrading re-scores each such unit once. This is a one-time cost.
+
+### Fixed
+
+- The config file that the tests digest hashes is the one pytest reads, in pytest's search order: `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`, `pyproject.toml`, `tox.ini` and `setup.cfg`. Editing a file that pytest does not pick does not re-score a unit.
+- A data file read while a test module is collected is credited to that module's test files only. A session fixture set up through `getfixturevalue` credits its data file reads to the test that set it up.
+- A SQLite database that a test connects to is a data file.
+- A git-tracked data file under a collection root is in the run fingerprint, so editing it forces a Measurement.
+- Outside a git repository, a read from an environment under rootdir is not a data file.
 
 ## 0.4.1
 

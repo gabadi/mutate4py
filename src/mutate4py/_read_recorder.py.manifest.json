@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "module_hash": "bacffc9239d0143d1c3748fd8b11163d6303df69268ef5ed2034b93c7924c345",
-  "source_sha256": "ed3e4cb448ef8de45a0ed25f358b3dc98576514f8a13f87e710a460834febc16",
+  "module_hash": "56cb63cd0b65473833b6b7e733edf2027a2e5e338179389f582ca4fe2a8dda12",
+  "source_sha256": "8c8ca6ce6fbcae5d07047d1714cd976a28130bf3ac15e76ea4711ac5c6b7dfeb",
   "functions": [
     {
       "id": "class/ReadRecorder",
       "name": "ReadRecorder",
       "line": 13,
-      "end_line": 39,
+      "end_line": 38,
       "hash": "0ab3bf2b27a1289875219235fb766a9d0cda0a38b841abf2d8a0a4d5dec28cc4",
       "score": {
         "killed": 0,
@@ -67,8 +67,8 @@
       "id": "func/ReadRecorder.switch",
       "name": "switch",
       "line": 26,
-      "end_line": 28,
-      "hash": "2a3cfd49528e721dc4e7b8c47999f738b3c9a5b595cb2f7ac556255a9f9867b5",
+      "end_line": 27,
+      "hash": "44150ee41dc2b9e4fc77747467add9be9e86b1a14269bcd6eec57a5b10c7b528",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -81,8 +81,8 @@
     {
       "id": "func/ReadRecorder.install",
       "name": "install",
-      "line": 30,
-      "end_line": 31,
+      "line": 29,
+      "end_line": 30,
       "hash": "e0bbf80250d89103bdb558bb053d57820712bb7e14b49336029a8cfe347357e6",
       "score": {
         "killed": 0,
@@ -96,9 +96,9 @@
     {
       "id": "func/ReadRecorder.observe",
       "name": "observe",
-      "line": 33,
-      "end_line": 39,
-      "hash": "c08d8d982deff79e56ec7959bbc18b4bb770689926b3af4f0fac01d3050365d5",
+      "line": 32,
+      "end_line": 38,
+      "hash": "5a9b324e75dc7a22591f81b19f502a926dbe3a55be943eccdf2f8bc45daff6a7",
       "score": {
         "killed": 7,
         "survived": 0,
@@ -106,13 +106,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "dd3ba0c4dfe985901c6bd94e677411cfefc41d426ff95d13389394be0150fdbc"
+      "tests_digest": "a8ed7977c14171f626a6d0d09e617677b111e96a743e7acfb3d1b6c2d689608a"
     },
     {
       "id": "func/_path_of",
       "name": "_path_of",
-      "line": 42,
-      "end_line": 46,
+      "line": 41,
+      "end_line": 45,
       "hash": "4c5365116bb5134d7ed577296f7f3a5d1336ce34e47fce03fd71d28aaacebf61",
       "score": {
         "killed": 0,
@@ -126,8 +126,8 @@
     {
       "id": "func/_is_write",
       "name": "_is_write",
-      "line": 49,
-      "end_line": 55,
+      "line": 48,
+      "end_line": 54,
       "hash": "12469d3b5ee5fb73f7ae26206f0dbc0f215897eb4df3c1b9cda291dc62b74012",
       "score": {
         "killed": 6,
@@ -136,7 +136,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "dd3ba0c4dfe985901c6bd94e677411cfefc41d426ff95d13389394be0150fdbc"
+      "tests_digest": "a8ed7977c14171f626a6d0d09e617677b111e96a743e7acfb3d1b6c2d689608a"
     }
   ]
 }

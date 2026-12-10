@@ -212,9 +212,26 @@ entry with Survivors is retried once.
 The Tests digest is a SHA-256 over the test inputs that can reach the function's covered
 Site lines: the test files the Measurement shows reaching them, their conftests, the
 run's support files, the data files those tests read, the pytest table of `pyproject.toml`
-and the pytest ini file. `uv.lock` is not an input: a dependency upgrade is caught by the
-test gates, so a lockfile change re-scores nothing. So an edit to a test that reaches a
-function re-scores that function even though the function itself did not change.
+and the pytest inifile that pytest reads (the first of `pytest.toml`, `.pytest.toml`,
+`pytest.ini`, `.pytest.ini`, `pyproject.toml` with a `[tool.pytest]` table, `tox.ini` with
+`[pytest]`, and `setup.cfg` with `[tool:pytest]` that pytest accepts). `uv.lock` is not an
+input: a dependency upgrade is caught by the test gates, so a lockfile change re-scores
+nothing. So an edit to a test that reaches a function re-scores that function even though
+the function itself did not change.
+
+A **data file** is a non-Python file under rootdir that a test opened during the
+Measurement. A file no test reads never re-scores a function. In a git repository, a file
+git does not track, or git ignores, never re-scores a function. Outside one, every file
+read under rootdir counts, except files in an environment (a virtualenv or `site-packages`).
+
+Read limits: the Measurement sees the reads that Python code makes through `open` and
+`sqlite3.connect`. It does not see a read made in C code or by a subprocess, so such a
+read never re-scores a function. A data file outside every collection root is not in the
+run fingerprint. A data file read while a test module is collected is credited only to
+that module's test files. A session fixture set up through `getfixturevalue` is credited
+to the test that set it up, not to a later test that reuses it. Outside a git repository
+the run fingerprint hashes only `*.py` under the roots, so a change to a data file alone
+does not stop a whole-run skip.
 
 A function whose Unit hash and digest are both unchanged is **skipped**, even when it
 records Survivors. Its recorded Survivors print under `Recorded survivors (function unchanged, not re-run):`,

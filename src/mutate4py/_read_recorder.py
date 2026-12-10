@@ -7,7 +7,7 @@ __all__ = ["ReadRecorder"]
 
 _WRITE_MODE_CHARS = frozenset("wax+")
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
-_NOT_DATA_SUFFIXES = (".py", ".pyc")
+_READ_EVENTS = frozenset({"open", "sqlite3.connect"})
 
 
 class ReadRecorder:
@@ -23,18 +23,17 @@ class ReadRecorder:
     def reads(self) -> dict[str, tuple[str, ...]]:
         return {context: tuple(paths) for context, paths in self._reads.items()}
 
-    def switch(self, context: str) -> str:
-        previous, self._context = self._context, context
-        return previous
+    def switch(self, context: str) -> None:
+        self._context = context
 
     def install(self) -> None:
         sys.addaudithook(self.observe)
 
     def observe(self, event: str, args: tuple) -> None:
-        if event != "open" or not args:
+        if event not in _READ_EVENTS or not args:
             return
         path = _path_of(args[0])
-        if path is None or _is_write(args[1:]) or path.endswith(_NOT_DATA_SUFFIXES):
+        if path is None or _is_write(args[1:]):
             return
         self._reads.setdefault(self._context, {})[path] = None
 

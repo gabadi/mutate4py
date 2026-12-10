@@ -10,6 +10,7 @@ from mutate4py._measure_record import (
     SHARED_SCOPES,
     SessionFacts,
     SessionLog,
+    collection_context,
     core_from_sys_info,
     dump_record,
     module_paths_of,
@@ -50,6 +51,17 @@ class MeasurePlugin:
         finally:
             self._reads.switch(outer)
             self._log.fixture_set_up(fixturedef.argname, fixturedef.scope, time.perf_counter() - start)
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_make_collect_report(self, collector):
+        if not isinstance(collector, pytest.Module):
+            return (yield)
+        outer = self._reads.current
+        self._reads.switch(collection_context(collector.nodeid))
+        try:
+            return (yield)
+        finally:
+            self._reads.switch(outer)
 
     def pytest_runtest_logreport(self, report) -> None:
         self._log.test_phase(report.nodeid, report.when, report.duration, failed=report.failed)

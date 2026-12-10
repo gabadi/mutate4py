@@ -15,6 +15,7 @@ from coverage import CoverageData
 from mutate4py._digest_inputs import digest_inputs_from
 from mutate4py._importing_tests import ALL, AllTests, importing_tests
 from mutate4py._measure_record import (
+    EMPTY_CONTEXT,
     SHARED_SCOPES,
     FixtureSetup,
     ImportEdge,
@@ -71,7 +72,6 @@ _NO_TESTS_EXIT = 5
 _DROPPED_ENV = ("COVERAGE_PROCESS_START", "COVERAGE_RCFILE")
 _DROPPED_ENV_PREFIX = "COV_CORE_"
 
-_EMPTY_CONTEXT = ""
 _SYSMON_HINT = (
     "mutate4py forces the ctrace core (COVERAGE_CORE=ctrace, coverage's config file ignored); "
     "check that nothing in the Project environment overrides COVERAGE_CORE or restarts coverage, "
@@ -174,7 +174,7 @@ class Measurement:
 
     def outcome(self, path: str, line: int) -> Narrowed | Static | Uncovered:
         contexts = self._line_contexts(path).get(line, frozenset())
-        named = contexts - {_EMPTY_CONTEXT}
+        named = contexts - {EMPTY_CONTEXT}
         if named:
             return Narrowed(named)
         return Static(self._importing.get(_canonical(path), ALL)) if contexts else Uncovered()
@@ -186,14 +186,13 @@ class Measurement:
         return frozenset(self._line_contexts(path))
 
     def empty_lines(self, path: str) -> frozenset[int]:
-        return frozenset(line for line, contexts in self._line_contexts(path).items() if _EMPTY_CONTEXT in contexts)
+        return frozenset(line for line, contexts in self._line_contexts(path).items() if EMPTY_CONTEXT in contexts)
 
     def digest_inputs(self) -> DigestInputs:
         """The tests digest's inputs: each measured line's reaching test files, and the session's files."""
         reach = {
             path: {
-                line: frozenset(file_of_test(name) for name in names - {_EMPTY_CONTEXT})
-                for line, names in lines.items()
+                line: frozenset(file_of_test(name) for name in names - {EMPTY_CONTEXT}) for line, names in lines.items()
             }
             for path, lines in self._contexts.items()
         }

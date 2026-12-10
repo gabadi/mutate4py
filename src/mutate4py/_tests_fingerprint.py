@@ -11,11 +11,12 @@ import tomllib
 import uuid
 from collections.abc import Sequence
 
+from mutate4py._git_tracked import tracked_files
 from mutate4py._manifest import strip_manifest
 from mutate4py._py_tree import walkable_dirs
 from mutate4py._pytest_inifile import (
     CONFIG_FILE_OPTIONS,
-    CONFIG_FILES,
+    accepted_inifiles,
     ancestors,
     conftest_bounds,
     inifile_dir,
@@ -61,15 +62,16 @@ def _file_sha(path: str) -> str:
         return hashlib.sha256(_hashable(path, handle.read())).hexdigest()
 
 
-def _py_inputs(root: str, base: str) -> list[tuple[str, str]]:
-    """(base-relative path, content sha) for every *.py under `root`."""
+def _py_inputs(root: str, base: str, tracked: frozenset[str] | None) -> list[tuple[str, str]]:
+    """(base-relative path, content sha) for every *.py under `root`, and every git-tracked file under it."""
     found: list[tuple[str, str]] = []
     for dirpath, dirs, files in os.walk(root):
         dirs[:] = walkable_dirs(dirs)
         for name in files:
-            if name.endswith(".py"):
-                path = os.path.join(dirpath, name)
-                found.append((os.path.relpath(path, base), _file_sha(path)))
+            path = os.path.join(dirpath, name)
+            rel = os.path.relpath(path, base)
+            if name.endswith(".py") or (tracked is not None and rel in tracked):
+                found.append((rel, _file_sha(path)))
     return found
 
 
@@ -78,10 +80,10 @@ def _file_input(path: str, base: str) -> tuple[str, str]:
     return os.path.relpath(path, base), (_file_sha(path) if os.path.isfile(path) else "absent")
 
 
-def _root_inputs(root: str, base: str) -> list[tuple[str, str]]:
-    """Inputs under one collection root: every *.py beneath a directory, or the one named file."""
+def _root_inputs(root: str, base: str, tracked: frozenset[str] | None) -> list[tuple[str, str]]:
+    """Inputs under one collection root: every *.py and tracked file beneath a directory, or the one named file."""
     if os.path.isdir(root):
-        return _py_inputs(root, base)
+        return _py_inputs(root, base, tracked)
     return [_file_input(root, base)]
 
 
@@ -101,13 +103,15 @@ def _pyproject_pytest_table(path: str) -> str:
 
 
 def _config_inputs(directory: str, base: str) -> list[tuple[str, str]]:
-    """Every config file pytest may read from `directory`, plus its pytest table."""
+    """The pyproject pytest table, the inifile pytest reads hashed whole, and other accepted files by presence."""
     found: list[tuple[str, str]] = []
-    for name in CONFIG_FILES:
-        found.extend(_existing_file_input(os.path.join(directory, name), base))
     pyproject = os.path.join(directory, "pyproject.toml")
     if os.path.isfile(pyproject):
         found.append((os.path.relpath(pyproject, base), _pyproject_pytest_table(pyproject)))
+    accepted = accepted_inifiles(directory)
+    for path in accepted:
+        if os.path.basename(path) != "pyproject.toml":
+            found.append((os.path.relpath(path, base), _file_sha(path) if path == accepted[0] else "accepted"))
     return found
 
 
@@ -157,9 +161,10 @@ def fingerprint_inputs(cwd: str, pytest_args: str) -> dict[str, str]:
     tokens = shlex.split(pytest_args)
     roots = collection_roots(cwd, tokens)
     bounds = conftest_bounds(cwd, tokens, [cwd, pytest_start(cwd, tokens)])
+    tracked = tracked_files(cwd)
     entries: dict[str, str] = {}
     for root in roots:
-        entries.update(_root_inputs(root, cwd))
+        entries.update(_root_inputs(root, cwd, tracked))
         entries.update(_conftest_inputs(root, cwd, bounds))
     entries.update(_config_and_lock_inputs(cwd, roots, tokens))
     entries["<pytest-args>"] = pytest_args

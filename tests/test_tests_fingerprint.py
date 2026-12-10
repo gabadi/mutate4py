@@ -3,6 +3,7 @@
 import dataclasses
 import importlib.metadata
 import shlex
+import subprocess
 import sys
 
 import pytest
@@ -293,13 +294,56 @@ def test_a_missing_mutate4py_install_still_fingerprints(tmp_path, monkeypatch):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("name", [".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg"])
-def test_editing_another_pytest_config_file_changes_it(tmp_path, name):
+@pytest.mark.parametrize("name", [".pytest.ini", "tox.ini"])
+def test_editing_an_accepted_config_file_pytest_does_not_pick_does_not_change_it(tmp_path, name):
     root = _project(tmp_path)
     (tmp_path / name).write_text("[pytest]\n")
     before = fingerprint_of(root, "")
     (tmp_path / name).write_text("[pytest]\naddopts = -q\n")
+    assert fingerprint_of(root, "") == before
+
+
+@pytest.mark.unit
+def test_editing_a_setup_cfg_that_is_not_the_chosen_inifile_does_not_change_it(tmp_path):
+    root = _project(tmp_path)
+    (tmp_path / "setup.cfg").write_text("[flake8]\nmax-line-length = 100\n")
+    before = fingerprint_of(root, "")
+    (tmp_path / "setup.cfg").write_text("[flake8]\nmax-line-length = 120\n")
+    assert fingerprint_of(root, "") == before
+
+
+@pytest.mark.unit
+def test_editing_a_pytest_toml_that_outranks_the_pytest_ini_changes_it(tmp_path):
+    root = _project(tmp_path)
+    (tmp_path / "pytest.toml").write_text('[pytest]\naddopts = ["-q"]\n')
+    before = fingerprint_of(root, "")
+    (tmp_path / "pytest.toml").write_text('[pytest]\naddopts = ["-x"]\n')
     assert fingerprint_of(root, "") != before
+
+
+def _git_in(root, *args: str) -> None:
+    subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+
+
+@pytest.mark.system
+def test_editing_a_git_tracked_data_file_under_a_root_changes_it(tmp_path):
+    root = _project(tmp_path)
+    (tmp_path / "tests" / "rates.json").write_text('{"rate": 1}\n')
+    _git_in(tmp_path, "init", "-q")
+    _git_in(tmp_path, "add", "-A")
+    before = fingerprint_of(root, "")
+    (tmp_path / "tests" / "rates.json").write_text('{"rate": 2}\n')
+    assert fingerprint_of(root, "") != before
+
+
+@pytest.mark.system
+def test_editing_an_untracked_data_file_under_a_root_does_not_change_it(tmp_path):
+    root = _project(tmp_path)
+    (tmp_path / "tests" / "rates.json").write_text('{"rate": 1}\n')
+    _git_in(tmp_path, "init", "-q")
+    before = fingerprint_of(root, "")
+    (tmp_path / "tests" / "rates.json").write_text('{"rate": 2}\n')
+    assert fingerprint_of(root, "") == before
 
 
 @pytest.mark.unit
@@ -497,12 +541,22 @@ def test_a_superproject_conftest_changes_a_submodule_run(tmp_path):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("name", ["pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg"])
-def test_creating_a_config_file_in_an_ancestor_changes_it(tmp_path, name):
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("pytest.ini", "[pytest]\n"),
+        (".pytest.ini", "[pytest]\n"),
+        ("pytest.toml", "[pytest]\n"),
+        (".pytest.toml", "[pytest]\n"),
+        ("tox.ini", "[pytest]\n"),
+        ("setup.cfg", "[tool:pytest]\n"),
+    ],
+)
+def test_creating_a_config_file_in_an_ancestor_changes_it(tmp_path, name, text):
     root = _checkout(tmp_path, "checkout")
     (tmp_path / "checkout" / "pytest.ini").unlink()
     before = fingerprint_of(root, "tests")
-    (tmp_path / name).write_text("[pytest]\n")
+    (tmp_path / name).write_text(text)
     created = fingerprint_of(root, "tests")
     assert created != before
     (tmp_path / name).unlink()

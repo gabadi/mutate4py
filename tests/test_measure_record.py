@@ -1,6 +1,7 @@
 """The Measurement's record format: the pure half of the in-session plugin."""
 
 import os
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -231,6 +232,24 @@ def test_a_read_git_does_not_track_is_dropped_once_the_tracked_set_is_known():
     )
 
     record = SessionLog().finish(facts, tracked=frozenset({"tests/data/rates.json"}))
+
+    assert record.reads == {"tests/test_a.py::test_x": ("/proj/tests/data/rates.json",)}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "environment_read",
+    [
+        "/proj/env/pyvenv.cfg",
+        "/proj/.venv/lib/data.json",
+        "/proj/vendor/site-packages/pkg/data.json",
+    ],
+)
+def test_with_no_tracked_set_a_read_from_an_environment_under_the_rootdir_is_dropped(monkeypatch, environment_read):
+    monkeypatch.setattr(sys, "prefix", "/proj/env")
+    facts = _session(reads={"tests/test_a.py::test_x": ("/proj/tests/data/rates.json", environment_read)})
+
+    record = SessionLog().finish(facts, tracked=None)
 
     assert record.reads == {"tests/test_a.py::test_x": ("/proj/tests/data/rates.json",)}
 
