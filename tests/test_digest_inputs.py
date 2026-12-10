@@ -67,13 +67,49 @@ def test_a_data_file_outside_the_collected_test_folders_is_no_data_file(digest_p
 
 
 @pytest.mark.unit
-def test_a_test_file_collects_its_own_directory_not_the_outermost_tests_folder(digest_project):
+def test_a_test_file_takes_the_outermost_tests_folder_above_it_as_its_data_root(digest_project):
     _write(digest_project.root, {"apps/a/tests/unit/data.json": "{}", "apps/a/tests/data/rates.json": "{}"})
     record = _collecting(digest_project, "apps/a/tests/unit/test_x.py")
 
     inputs = digest_inputs_from(record, reach={})
 
-    assert inputs.data_files == frozenset({"apps/a/tests/unit/data.json"})
+    assert inputs.data_files == frozenset({"apps/a/tests/unit/data.json", "apps/a/tests/data/rates.json"})
+
+
+@pytest.mark.unit
+def test_a_subfolder_holding_a_collected_test_file_keeps_its_data_files(digest_project):
+    _write(digest_project.root, {_RATES: "{}", "tests/sub/data.json": "{}"})
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES, "tests/sub/data.json"})
+
+
+@pytest.mark.unit
+def test_outside_git_a_subfolder_whose_test_files_none_were_collected_is_no_data_file(digest_project):
+    _write(
+        digest_project.root,
+        {
+            _RATES: "{}",
+            "tests/browser/test_page.py": "def test_page():\n    pass\n",
+            "tests/browser/data/page.json": "{}",
+        },
+    )
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
+
+
+@pytest.mark.unit
+def test_inside_git_a_subfolder_whose_test_files_none_were_collected_is_no_data_file(digest_project, monkeypatch):
+    _write(digest_project.root, {_RATES: "{}"})
+    tracked = frozenset({_RATES, _CALC_FILE, _MORE_FILE, "tests/browser/test_page.py", "tests/browser/data/page.json"})
+    monkeypatch.setattr("mutate4py._digest_inputs.tracked_files", lambda _rootdir: tracked)
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
 
 
 @pytest.mark.unit

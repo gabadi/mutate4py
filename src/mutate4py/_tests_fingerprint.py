@@ -149,8 +149,8 @@ def _conftest_inputs(root: str, base: str, bounds: list[str] | None) -> list[tup
     return found
 
 
-def _config_and_lock_inputs(cwd: str, roots: list[str], tokens: list[str]) -> list[tuple[str, str]]:
-    found = [_file_input(os.path.join(cwd, "uv.lock"), cwd), *_explicit_config_inputs(cwd, tokens)]
+def _run_config_inputs(cwd: str, roots: list[str], tokens: list[str]) -> list[tuple[str, str]]:
+    found = list(_explicit_config_inputs(cwd, tokens))
     for directory in _config_dirs(cwd, roots, tokens):
         found.extend(_config_inputs(directory, cwd))
     return found
@@ -174,7 +174,7 @@ def fingerprint_inputs(cwd: str, pytest_args: str) -> dict[str, str]:
         entries.update(_root_inputs(root, cwd))
         entries.update(_conftest_inputs(root, cwd, bounds))
     entries.update(_tracked_data_inputs(cwd, tracked))
-    entries.update(_config_and_lock_inputs(cwd, roots, tokens))
+    entries.update(_run_config_inputs(cwd, roots, tokens))
     entries["<pytest-args>"] = pytest_args
     entries["<python-version>"] = sys.version
     entries["<mutate4py-version>"] = _mutate4py_version()

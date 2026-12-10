@@ -4,8 +4,8 @@
 
 ### Changed
 
-- The tests digest's data files are the git-tracked non-Python files under the folders of the collected test files, and every unit's digest hashes the same set. A run on `tests/unit` takes the files under `tests/unit/**`. A file outside those folders, such as `tests/data` beside `tests/unit`, never re-scores a unit. Sidecars, files under `.pytest_cache` or `.mutate4py`, and git-ignored files are not data files. Outside git, the visible non-Python files under the collected folders are walked, with `__pycache__` and dot-directories pruned. The README's Tests digest section lists the limits.
-- `uv.lock` is no longer a tests digest input. A lockfile change re-scores nothing: a dependency upgrade can change test results, and the normal test gates catch that.
+- The tests digest's data files are the git-tracked non-Python files under the outermost `tests` or `test` folder above each collected test file, and every unit's digest hashes the same set. A run on `tests/unit` takes `tests/data` beside it, because that folder holds no test file. A subfolder whose test files none of this run collected, such as `tests/browser` beside a run on `tests/unit`, is left out, so an edit there re-scores nothing. Sidecars, files under `.pytest_cache` or `.mutate4py`, and git-ignored files are not data files. Outside git, the visible non-Python files under those folders are walked, with `__pycache__` and dot-directories pruned. The README's Tests digest section lists the limits.
+- `uv.lock` is not an input to the tests digest or the run fingerprint. A lockfile change forces no Measurement and re-scores nothing: the test gates cover dependency changes.
 - The digest's inputs changed, so every stored digest changes once. The first run after upgrading re-scores each unit once. This is a one-time cost.
 
 ### Fixed

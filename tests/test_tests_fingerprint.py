@@ -283,11 +283,11 @@ def test_editing_a_git_tracked_manifest_sidecar_does_not_change_it(tmp_path, mon
 
 
 @pytest.mark.unit
-def test_editing_the_lockfile_changes_it(tmp_path):
+def test_editing_the_lockfile_leaves_the_run_fingerprint_unchanged(tmp_path):
     root = _project(tmp_path)
     before = fingerprint_of(root, "")
     (tmp_path / "uv.lock").write_text("version = 2\n")
-    assert fingerprint_of(root, "") != before
+    assert fingerprint_of(root, "") == before
 
 
 @pytest.mark.unit

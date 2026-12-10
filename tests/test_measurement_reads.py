@@ -87,12 +87,34 @@ def test_a_tracked_data_file_under_the_collected_test_dir_re_scores_every_unit(t
 
 
 @pytest.mark.system
+def test_a_data_file_beside_the_collected_test_dir_re_scores_every_unit(tmp_path):
+    project = _generated(tmp_path, {**PROJECT, "tests/data/x.json": '{"x": 1}\n'})
+    measurement = _measure(project)
+    before = _digests(measurement, project)
+
+    _edit(project, "tests/data/x.json")
+
+    assert _re_scored(before, _digests(measurement, project)) == UNITS
+
+
+@pytest.mark.system
 def test_an_edit_under_a_test_dir_that_is_not_collected_re_scores_nothing(tmp_path):
     project = _generated(tmp_path, PROJECT)
     measurement = _measure(project)
     before = _digests(measurement, project)
 
     _edit(project, "tests/browser/data/page.json")
+
+    assert _re_scored(before, _digests(measurement, project)) == set()
+
+
+@pytest.mark.system
+def test_a_data_file_beside_uncollected_test_files_re_scores_nothing(tmp_path):
+    project = _generated(tmp_path, {**PROJECT, "tests/browser/page.json": '{"page": 2}\n'})
+    measurement = _measure(project)
+    before = _digests(measurement, project)
+
+    _edit(project, "tests/browser/page.json")
 
     assert _re_scored(before, _digests(measurement, project)) == set()
 

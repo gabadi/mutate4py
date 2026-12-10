@@ -211,23 +211,24 @@ entry with Survivors is retried once.
 
 The Tests digest is a SHA-256 over the test inputs that can reach the function's covered
 Site lines: the test files the Measurement shows reaching them, their conftests, the
-run's support files, the data files under the folders of the collected test files, the pytest table of `pyproject.toml`
+run's support files, the data files of the test roots (below), the pytest table of `pyproject.toml`
 and the pytest inifile that pytest reads (the first of `pytest.toml`, `.pytest.toml`,
 `pytest.ini`, `.pytest.ini`, `pyproject.toml` with a `[tool.pytest]` table, `tox.ini` with
-`[pytest]`, and `setup.cfg` with `[tool:pytest]` that pytest accepts). `uv.lock` is not a
-Tests digest input: a dependency upgrade is caught by the test gates, so a lockfile change
-re-scores nothing. The run fingerprint still hashes `uv.lock`, so a lockfile change forces
-a Measurement. So an edit to a test that reaches a function re-scores that function even though
-the function itself did not change.
+`[pytest]`, and `setup.cfg` with `[tool:pytest]` that pytest accepts). `uv.lock` is not an input
+to the Tests digest or the run fingerprint: the test gates cover dependency changes. So an edit to
+a test that reaches a function re-scores that function even though the function itself did not
+change.
 
-A **data file** is a non-Python file under the folder of a collected test file. A run on
-`tests/unit` collects the files under `tests/unit/**`; a test file directly in rootdir adds
-no folder. Every unit's Tests digest hashes the same data files, whether or not a test reads
-them. In a git repository only git-tracked files count, so a git-ignored file never re-scores
-a function. Outside git, the visible files under those folders count, with `__pycache__` and
-dot-directories pruned. Sidecars (`*.manifest.json`) and files under `.pytest_cache` or
-`.mutate4py` are never data files. Data beside the collected folders, such as `tests/data`
-next to `tests/unit`, is not hashed, so an edit there re-scores nothing.
+A **data file** is a non-Python file under the outermost `tests` or `test` folder above a collected
+test file. A test file with no such folder above it counts its own folder, and a test file directly
+in rootdir adds no folder. A run on `tests/unit` therefore takes every file under `tests`, so
+`tests/data` beside `tests/unit` is hashed. A subfolder whose test files none of this run collected
+is left out: a run on `tests/unit` does not hash `tests/browser/**` when `tests/browser` holds test
+files that were not collected, so an edit there re-scores nothing. Every unit's Tests digest hashes
+the same data files, whether or not a test reads them. In a git repository only git-tracked files
+count, so a git-ignored file never re-scores a function. Outside git, the visible files under those
+folders count, with `__pycache__` and dot-directories pruned. Sidecars (`*.manifest.json`) and files
+under `.pytest_cache` or `.mutate4py` are never data files.
 
 In a git repository the run fingerprint hashes every git-tracked data file under the
 working directory, even outside the collection roots, so a change to one forces a
