@@ -13,6 +13,7 @@
 - The config file that the tests digest hashes is the one pytest reads, in pytest's search order: `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`, `pyproject.toml`, `tox.ini` and `setup.cfg`. Editing a file that pytest does not pick does not re-score a unit.
 - A data file read while a test module is collected, or in a session, package, module or class fixture's setup, is credited to every unit. A session fixture reused through `getfixturevalue` no longer loses its data file reads.
 - A SQLite database that a test connects to is a data file, and a `file:` URI is credited as the database file it names.
+- A relative `open()` or `sqlite3.connect` path is credited as the file it named in the working directory when the read happened. Before, it was resolved at the end of the Measurement, so a test that changed directory and read a relative data file re-scored nothing.
 - A git-tracked data file anywhere under the working directory is in the run fingerprint, so editing it forces a Measurement.
 - Outside a git repository, a read from an environment under rootdir is not a data file.
 

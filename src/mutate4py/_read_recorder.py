@@ -40,13 +40,23 @@ class ReadRecorder:
 
 
 def _path_of(event: str, value: object) -> str | None:
-    """The str path an `open` or `sqlite3.connect` target names; a file descriptor is not a path."""
+    """The absolute path an `open` or `sqlite3.connect` target names at the event; a file descriptor is not a path."""
     if not isinstance(value, (str, bytes, os.PathLike)):
         return None
     path = os.fsdecode(value)
     if event == "sqlite3.connect" and path.startswith("file:"):
-        return _sqlite_path(path)
-    return path
+        path = _sqlite_path(path)
+    return _absolute(path)
+
+
+def _absolute(path: str) -> str | None:
+    """The path itself when absolute, else joined to the working directory now; None when that directory is gone."""
+    if os.path.isabs(path):
+        return path
+    try:
+        return os.path.join(os.getcwd(), path)
+    except OSError:
+        return None
 
 
 def _sqlite_path(uri: str) -> str:

@@ -67,12 +67,76 @@ def test_a_sqlite_uri_with_percent_escapes_is_credited_as_the_decoded_file_name(
 
 
 @pytest.mark.unit
-def test_an_open_of_a_file_whose_name_starts_with_file_is_the_name_itself():
+def test_an_open_of_a_file_whose_name_starts_with_file_is_the_name_itself(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     recorder = ReadRecorder()
 
     recorder.observe("open", ("file:notes.txt", "r"))
 
-    assert recorder.reads == {"": ("file:notes.txt",)}
+    assert recorder.reads == {"": (str(tmp_path / "file:notes.txt"),)}
+
+
+@pytest.mark.unit
+def test_a_relative_open_is_credited_as_the_file_it_named_in_the_working_directory_at_the_time(tmp_path, monkeypatch):
+    data = tmp_path / "tests" / "data"
+    data.mkdir(parents=True)
+    recorder = ReadRecorder()
+    monkeypatch.chdir(data)
+
+    recorder.observe("open", ("rates.json", "r"))
+    monkeypatch.undo()
+
+    assert recorder.reads == {"": (str(data / "rates.json"),)}
+
+
+@pytest.mark.unit
+def test_a_relative_sqlite_path_is_credited_as_the_file_it_named_in_the_working_directory_at_the_time(
+    tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    recorder = ReadRecorder()
+
+    recorder.observe("sqlite3.connect", ("rates.db",))
+    monkeypatch.undo()
+
+    assert recorder.reads == {"": (str(tmp_path / "rates.db"),)}
+
+
+@pytest.mark.unit
+def test_a_relative_sqlite_uri_is_credited_as_the_file_it_names_in_the_working_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    recorder = ReadRecorder()
+
+    recorder.observe("sqlite3.connect", ("file:rates.db?mode=ro",))
+    monkeypatch.undo()
+
+    assert recorder.reads == {"": (str(tmp_path / "rates.db"),)}
+
+
+@pytest.mark.unit
+def test_a_relative_read_is_dropped_when_the_working_directory_no_longer_exists(monkeypatch):
+    def gone():
+        raise FileNotFoundError("the working directory was removed")
+
+    monkeypatch.setattr(os, "getcwd", gone)
+    recorder = ReadRecorder()
+
+    recorder.observe("open", ("rates.json", "r"))
+
+    assert recorder.reads == {}
+
+
+@pytest.mark.unit
+def test_an_absolute_read_is_credited_even_when_the_working_directory_no_longer_exists(tmp_path, monkeypatch):
+    def gone():
+        raise FileNotFoundError("the working directory was removed")
+
+    monkeypatch.setattr(os, "getcwd", gone)
+    recorder = ReadRecorder()
+
+    recorder.observe("open", (str(tmp_path / "rates.json"), "r"))
+
+    assert recorder.reads == {"": (str(tmp_path / "rates.json"),)}
 
 
 @pytest.mark.unit

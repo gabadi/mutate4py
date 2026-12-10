@@ -196,3 +196,45 @@ def test_an_edit_to_a_session_fixture_data_file_set_up_by_getfixturevalue_re_sco
     after = fresh_digests(measurement, str(project / CALC), (project / CALC).read_text())
 
     assert {unit for unit in before if before[unit] != after[unit]} == {"func/f", "func/g"}
+
+
+RELATIVE_PROJECT = {
+    "pytest.ini": "[pytest]\npythonpath = src\n",
+    "src/calc.py": "def f(a):\n    return a + 1\n\n\ndef g(a):\n    return a * 2\n",
+    "tests/data/rates.json": '{"rate": 1}\n',
+    "tests/test_relative.py": textwrap.dedent(
+        """\
+        import json
+        from pathlib import Path
+
+        from calc import f
+
+
+        def test_f(monkeypatch):
+            monkeypatch.chdir(Path(__file__).parent / "data")
+            with open("rates.json") as handle:
+                rate = json.load(handle)["rate"]
+            assert f(rate) == 2
+        """
+    ),
+}
+
+
+@pytest.mark.system
+def test_a_read_by_a_relative_path_after_a_chdir_is_credited_to_the_file_it_named(tmp_path):
+    project = _generated(tmp_path, RELATIVE_PROJECT)
+
+    inputs = _measure_src(project).digest_inputs()
+
+    assert inputs.data_files_for == {"tests/test_relative.py": frozenset({"tests/data/rates.json"})}
+
+
+@pytest.mark.system
+def test_an_edit_to_a_file_read_by_a_relative_path_after_a_chdir_re_scores_the_unit_that_read_it(tmp_path):
+    project = _generated(tmp_path, RELATIVE_PROJECT)
+    measurement = _measure_src(project)
+    before = fresh_digests(measurement, str(project / CALC), (project / CALC).read_text())
+    (project / "tests/data/rates.json").write_text('{"rate": 2}\n')
+    after = fresh_digests(measurement, str(project / CALC), (project / CALC).read_text())
+
+    assert {unit for unit in before if before[unit] != after[unit]} == {"func/f"}
