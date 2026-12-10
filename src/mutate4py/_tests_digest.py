@@ -20,6 +20,7 @@ class DigestInputs:
     conftests_for: Mapping[str, tuple[str, ...]]
     support_files: frozenset[str]
     importing: Mapping[str, "frozenset[str] | AllTests"] = field(default_factory=dict)
+    data_files_for: Mapping[str, frozenset[str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -30,9 +31,14 @@ class FunctionUnit:
     function_id: str
 
 
+_MISSING = "missing"
+
+
 def _content_sha(rootdir: Path, relpath: str) -> str:
-    """SHA-256 of a file's bytes; for pyproject.toml, of its [tool.pytest] table only."""
+    """SHA-256 of a file's bytes; of its [tool.pytest] table for pyproject.toml; a missing file is a sentinel."""
     path = rootdir / relpath
+    if not path.is_file():
+        return _MISSING
     if path.name != "pyproject.toml":
         return hashlib.sha256(path.read_bytes()).hexdigest()
     pytest_table = tomllib.loads(path.read_text(encoding="utf-8")).get("tool", {}).get("pytest")
@@ -62,6 +68,7 @@ def function_digest(
     """SHA-256 over sorted (relpath, content SHA-256) pairs for one function."""
     tests = _reaching_tests(inputs, unit, site_lines, static_lines)
     conftests = {c for t in tests for c in inputs.conftests_for[t]}
-    relpaths = tests | conftests | inputs.support_files
+    data = {d for t in tests for d in inputs.data_files_for.get(t, frozenset())}
+    relpaths = tests | conftests | inputs.support_files | data
     pairs = sorted((rel, _content_sha(inputs.rootdir, rel)) for rel in relpaths)
     return hashlib.sha256(json.dumps(pairs, separators=(",", ":")).encode()).hexdigest()

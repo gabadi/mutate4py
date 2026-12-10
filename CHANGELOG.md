@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The tests digest's data files are the files that a test opened during the Measurement, not every non-Python file under the test folders (amends ADR 0029). A data file re-scores only the units whose reaching tests read it. A file no test reads, and a file git ignores, never re-scores a unit.
+- `uv.lock` is no longer a tests digest input. A lockfile change re-scores nothing: a dependency upgrade can change test results, and the normal test gates catch that.
+- The first run after upgrading re-scores each unit whose stored digest no longer matches. This is a one-time cost.
+
 ## 0.4.1
 
 ### Added

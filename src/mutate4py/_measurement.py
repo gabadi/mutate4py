@@ -14,7 +14,14 @@ from coverage import CoverageData
 
 from mutate4py._digest_inputs import digest_inputs_from
 from mutate4py._importing_tests import ALL, AllTests, importing_tests
-from mutate4py._measure_record import FixtureSetup, ImportEdge, MeasureRecord, file_of_test, load_record
+from mutate4py._measure_record import (
+    SHARED_SCOPES,
+    FixtureSetup,
+    ImportEdge,
+    MeasureRecord,
+    file_of_test,
+    load_record,
+)
 from mutate4py._plugin_neutralisation import neutralising_args
 from mutate4py._selection_outcome import Narrowed, Static, Uncovered
 from mutate4py._tests_digest import DigestInputs
@@ -47,11 +54,14 @@ except Exception:
 cov.start()
 try:
     from mutate4py._import_recorder import ImportRecorder
+    from mutate4py._read_recorder import ReadRecorder
     imports = ImportRecorder()
     imports.install()
+    reads = ReadRecorder()
+    reads.install()
     import pytest
     from mutate4py._measure_plugin import MeasurePlugin
-    status = pytest.main(sys.argv[2:], plugins=[MeasurePlugin(cov, config["record_file"], imports)])
+    status = pytest.main(sys.argv[2:], plugins=[MeasurePlugin(cov, config["record_file"], imports, reads)])
 finally:
     cov.stop()
     cov.save()
@@ -62,7 +72,6 @@ _DROPPED_ENV = ("COVERAGE_PROCESS_START", "COVERAGE_RCFILE")
 _DROPPED_ENV_PREFIX = "COV_CORE_"
 
 _EMPTY_CONTEXT = ""
-_SHARED_SCOPES = frozenset({"session", "package"})
 _SYSMON_HINT = (
     "mutate4py forces the ctrace core (COVERAGE_CORE=ctrace, coverage's config file ignored); "
     "check that nothing in the Project environment overrides COVERAGE_CORE or restarts coverage, "
@@ -207,7 +216,7 @@ def _largest_setup_by_file(record: MeasureRecord) -> dict[str, float]:
 
 def _payable(setup: FixtureSetup, test_file: str, requested: set[str]) -> bool:
     """Whether a test in `test_file` can pay for this setup."""
-    return file_of_test(setup.nodeid) == test_file or (setup.scope in _SHARED_SCOPES and setup.fixture in requested)
+    return file_of_test(setup.nodeid) == test_file or (setup.scope in SHARED_SCOPES and setup.fixture in requested)
 
 
 def measurement_from(data: CoverageData, record: MeasureRecord, wall: float) -> Measurement:

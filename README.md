@@ -211,9 +211,10 @@ entry with Survivors is retried once.
 
 The Tests digest is a SHA-256 over the test inputs that can reach the function's covered
 Site lines: the test files the Measurement shows reaching them, their conftests, the
-run's support files, the pytest table of `pyproject.toml`, the pytest ini file and
-`uv.lock`. So an edit to a test that reaches a function re-scores that function even
-though the function itself did not change.
+run's support files, the data files those tests read, the pytest table of `pyproject.toml`
+and the pytest ini file. `uv.lock` is not an input: a dependency upgrade is caught by the
+test gates, so a lockfile change re-scores nothing. So an edit to a test that reaches a
+function re-scores that function even though the function itself did not change.
 
 A function whose Unit hash and digest are both unchanged is **skipped**, even when it
 records Survivors. Its recorded Survivors print under `Recorded survivors (function unchanged, not re-run):`,

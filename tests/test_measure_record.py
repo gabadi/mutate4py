@@ -206,6 +206,51 @@ def test_every_file_path_in_the_record_is_stored_resolved_through_a_symlink(tmp_
 
 
 @pytest.mark.unit
+def test_reads_are_kept_per_context_and_limited_to_files_under_the_rootdir():
+    facts = _session(
+        reads={
+            "tests/test_a.py::test_x": ("/proj/tests/data/rates.json", "/elsewhere/other.json"),
+            "": ("/proj/tests/data/golden.txt",),
+            "fixture:db": ("/proj/tests/data/rates.json", "/proj/tests/data/rates.json"),
+        }
+    )
+
+    record = SessionLog().finish(facts)
+
+    assert record.reads == {
+        "tests/test_a.py::test_x": ("/proj/tests/data/rates.json",),
+        "": ("/proj/tests/data/golden.txt",),
+        "fixture:db": ("/proj/tests/data/rates.json",),
+    }
+
+
+@pytest.mark.unit
+def test_a_read_git_does_not_track_is_dropped_once_the_tracked_set_is_known():
+    facts = _session(
+        reads={"tests/test_a.py::test_x": ("/proj/tests/data/rates.json", "/proj/tests/data/ignored.json")}
+    )
+
+    record = SessionLog().finish(facts, tracked=frozenset({"tests/data/rates.json"}))
+
+    assert record.reads == {"tests/test_a.py::test_x": ("/proj/tests/data/rates.json",)}
+
+
+@pytest.mark.unit
+def test_reads_are_resolved_through_a_symlink_and_survive_the_json_round_trip(tmp_path):
+    real = tmp_path / "real"
+    (real / "tests").mkdir(parents=True)
+    link = tmp_path / "link"
+    link.symlink_to(real, target_is_directory=True)
+    read = os.path.join(link, "tests", "rates.json")
+    facts = _session(rootdir=str(link), reads={"tests/test_a.py::test_x": (read,)})
+
+    record = SessionLog().finish(facts)
+
+    assert record.reads == {"tests/test_a.py::test_x": (os.path.join(os.path.realpath(real), "tests", "rates.json"),)}
+    assert load_record(dump_record(record)) == record
+
+
+@pytest.mark.unit
 def test_module_paths_of_keeps_only_the_modules_with_a_file_path():
     modules = {
         "pkg": SimpleNamespace(__file__="/proj/pkg/__init__.py"),
