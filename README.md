@@ -224,14 +224,18 @@ test file. A test file with no such folder above it counts its own folder, and a
 in rootdir adds no folder. A run on `tests/unit` therefore takes every file under `tests`, so
 `tests/data` beside `tests/unit` is hashed. A subfolder whose test files none of this run collected
 is left out: a run on `tests/unit` does not hash `tests/browser/**` when `tests/browser` holds test
-files that were not collected, so an edit there re-scores nothing. Every unit's Tests digest hashes
-the same data files, whether or not a test reads them. In a git repository only git-tracked files
-count, so a git-ignored file never re-scores a function. Outside git, the visible files under those
-folders count, with `__pycache__` and dot-directories pruned. Sidecars (`*.manifest.json`) and files
-under `.pytest_cache` or `.mutate4py` are never data files.
+files that were not collected, so an edit there re-scores nothing. That exclusion does not apply to
+a subfolder that a `norecursedirs` pattern matches, or that an `--ignore` or `collect_ignore` path
+reaches, and a run with an `--ignore-glob` or a collect hook leaves out no subfolder. Every unit's
+Tests digest hashes the same data files, whether or not a test reads them. In a git repository only
+files that git tracks or does not ignore count, so a git-ignored file never re-scores a function and
+a new fixture counts before it is committed. Outside git, the visible files under those folders
+count, with dot-files and dot-directories left out. Sidecars (`*.manifest.json`), lockfiles, and
+files under `__pycache__`, `venv`, `node_modules`, `.pytest_cache`, `.mutate4py` or `.venv` are never
+data files.
 
-In a git repository the run fingerprint hashes every git-tracked data file under the
-working directory, even outside the collection roots, so a change to one forces a
+In a git repository the run fingerprint hashes every data file under the working directory that
+git tracks or does not ignore, even outside the collection roots, so a change to one forces a
 Measurement. Outside a git repository the run fingerprint hashes only `*.py` under the
 roots, so a change to a data file alone does not stop a whole-run skip.
 

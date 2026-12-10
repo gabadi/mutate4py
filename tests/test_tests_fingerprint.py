@@ -282,9 +282,11 @@ def test_editing_a_git_tracked_manifest_sidecar_does_not_change_it(tmp_path, mon
     assert fingerprint_of(root, "tests") == before
 
 
-@pytest.mark.unit
+@pytest.mark.system
 def test_editing_the_lockfile_leaves_the_run_fingerprint_unchanged(tmp_path):
     root = _project(tmp_path)
+    subprocess.run(["git", "init", "-q", root], check=True)
+    subprocess.run(["git", "-C", root, "add", "-A"], check=True)
     before = fingerprint_of(root, "")
     (tmp_path / "uv.lock").write_text("version = 2\n")
     assert fingerprint_of(root, "") == before
@@ -367,13 +369,13 @@ def test_editing_a_git_tracked_data_file_under_a_root_changes_it(tmp_path):
 
 
 @pytest.mark.system
-def test_editing_an_untracked_data_file_under_a_root_does_not_change_it(tmp_path):
+def test_editing_an_untracked_data_file_under_a_root_changes_it(tmp_path):
     root = _project(tmp_path)
     (tmp_path / "tests" / "rates.json").write_text('{"rate": 1}\n')
     _git_in(tmp_path, "init", "-q")
     before = fingerprint_of(root, "")
     (tmp_path / "tests" / "rates.json").write_text('{"rate": 2}\n')
-    assert fingerprint_of(root, "") == before
+    assert fingerprint_of(root, "") != before
 
 
 @pytest.mark.unit

@@ -27,6 +27,8 @@ _TRACER_CORES = {"CTracer": "ctrace", "PyTracer": "pytrace", "SysMonitor": "sysm
 _CONFTEST = "conftest.py"
 EMPTY_CONTEXT = ""
 SHARED_SCOPES = frozenset({"session", "package"})
+PYTEST_NORECURSEDIRS = ("*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}")
+PYTEST_PYTHON_FILES = ("test_*.py", "*_test.py")
 
 
 def core_from_sys_info(sys_info: Iterable[tuple[str, object]]) -> str:
@@ -92,6 +94,11 @@ class SessionFacts:
     deselected_files: tuple[str, ...] = ()
     imports: tuple[ImportEdge, ...] = ()
     module_paths: dict[str, str] = field(default_factory=dict)
+    ignored_paths: tuple[str, ...] = ()
+    ignored_globs: tuple[str, ...] = ()
+    norecursedirs: tuple[str, ...] = PYTEST_NORECURSEDIRS
+    python_files: tuple[str, ...] = PYTEST_PYTHON_FILES
+    custom_collect_hooks: bool = False
 
 
 @dataclass(frozen=True)
@@ -111,6 +118,11 @@ class MeasureRecord:
     imports: tuple[ImportEdge, ...] = ()
     module_paths: dict[str, str] = field(default_factory=dict)
     session_roots: tuple[str, ...] = ()
+    ignored_paths: tuple[str, ...] = ()
+    ignored_globs: tuple[str, ...] = ()
+    norecursedirs: tuple[str, ...] = PYTEST_NORECURSEDIRS
+    python_files: tuple[str, ...] = PYTEST_PYTHON_FILES
+    custom_collect_hooks: bool = False
 
 
 def test_roots(test_files: Iterable[str], rootdir: str) -> set[str]:
@@ -188,6 +200,11 @@ class SessionLog:
             imports=resolved.imports,
             module_paths=resolved.module_paths,
             session_roots=session_roots,
+            ignored_paths=resolved.ignored_paths,
+            ignored_globs=resolved.ignored_globs,
+            norecursedirs=resolved.norecursedirs,
+            python_files=resolved.python_files,
+            custom_collect_hooks=resolved.custom_collect_hooks,
         )
 
 
@@ -205,6 +222,7 @@ def _resolved(facts: SessionFacts) -> SessionFacts:
         rootdir=_resolve(facts.rootdir),
         inipath=_resolve(facts.inipath) if facts.inipath is not None else None,
         module_files=_resolve_all(facts.module_files),
+        ignored_paths=_resolve_all(facts.ignored_paths),
         test_files=tuple(sorted(set(_resolve_all(facts.test_files)))),
         deselected_files=tuple(sorted(set(_resolve_all(facts.deselected_files)))),
         imports=tuple(
@@ -237,6 +255,11 @@ def load_record(text: str) -> MeasureRecord:
         imports=tuple(_import_edge(edge) for edge in raw["imports"]),
         module_paths=dict(raw["module_paths"]),
         session_roots=tuple(raw["session_roots"]),
+        ignored_paths=tuple(raw["ignored_paths"]),
+        ignored_globs=tuple(raw["ignored_globs"]),
+        norecursedirs=tuple(raw["norecursedirs"]),
+        python_files=tuple(raw["python_files"]),
+        custom_collect_hooks=raw["custom_collect_hooks"],
     )
 
 

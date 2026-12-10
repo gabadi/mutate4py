@@ -192,8 +192,8 @@ path = "mutate4py._tests_digest"
 layer = "domain"
 depends_on = ["mutate4py._importing_tests"]
 
-# Builds the plain DigestInputs from the record (#105). Reads the git index for the data files,
-# or walks the test folders outside git.
+# Builds the plain DigestInputs from the record (#105). Lists the data files from git (tracked or
+# not ignored), or walks the test folders outside git.
 [[modules]]
 path = "mutate4py._digest_inputs"
 layer = "domain"

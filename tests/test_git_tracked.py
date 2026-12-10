@@ -1,4 +1,4 @@
-"""The git index paths the data-file rule filters against (_git_tracked.py); these run real git."""
+"""The tracked or not-ignored git paths the data-file rule filters against; these run real git."""
 
 import subprocess
 
@@ -8,14 +8,15 @@ from mutate4py._git_tracked import tracked_files
 
 
 @pytest.mark.system
-def test_tracked_files_are_the_git_index_paths_relative_to_rootdir(tmp_path):
+def test_tracked_files_are_the_tracked_and_unignored_paths_relative_to_rootdir(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    for rel in ("tests/data/a.json", "tests/data/b.json"):
+    (tmp_path / ".gitignore").write_text("tests/data/ignored.json\n")
+    for rel in ("tests/data/a.json", "tests/data/b.json", "tests/data/ignored.json"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text("{}")
-    subprocess.run(["git", "-C", str(tmp_path), "add", "tests/data/a.json"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "tests/data/a.json", ".gitignore"], check=True)
 
-    assert tracked_files(str(tmp_path)) == frozenset({"tests/data/a.json"})
+    assert tracked_files(str(tmp_path)) == frozenset({"tests/data/a.json", "tests/data/b.json", ".gitignore"})
 
 
 @pytest.mark.system

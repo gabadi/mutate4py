@@ -1,5 +1,6 @@
 """Build the plain DigestInputs a function digest reads, with record paths made relative to rootdir."""
 
+import fnmatch
 import os
 from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
@@ -7,13 +8,15 @@ from pathlib import Path
 from mutate4py._git_tracked import tracked_files
 from mutate4py._importing_tests import AllTests
 from mutate4py._measure_record import MeasureRecord
+from mutate4py._py_tree import PRUNED_DIR_NAMES, walkable_dirs
 from mutate4py._sidecar_io import SIDECAR_SUFFIX
 from mutate4py._tests_digest import DigestInputs
 
 __all__ = ["digest_inputs_from", "is_data"]
 
 _NOT_DATA_SUFFIXES = (".py", ".pyc", SIDECAR_SUFFIX)
-_TOOL_STATE_DIRS = frozenset({".pytest_cache", ".mutate4py"})
+_NOT_DATA_DIRS = PRUNED_DIR_NAMES | frozenset({".pytest_cache", ".mutate4py", ".venv"})
+_LOCKFILES = frozenset({"uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock"})
 _TEST_FOLDER_NAMES = frozenset({"tests", "test"})
 
 
@@ -52,16 +55,41 @@ def _support_files(record: MeasureRecord, rootdir: str) -> set[str]:
 
 
 def _data_files(record: MeasureRecord, rootdir: str) -> set[str]:
-    """The data files under the test roots, minus the subfolders whose test files none of this run collected."""
+    """The data files under the test roots, minus the subfolders pytest would walk but this run did not collect."""
     roots = _test_roots(record, rootdir)
     files = _candidate_files(rootdir, roots)
-    collected = _relatives(record.test_files, rootdir)
-    skipped = _uncollected_subfolders(files | collected, roots, collected)
+    skipped = _skipped_folders(record, rootdir, roots, files)
     return {rel for rel in files if is_data(rel) and not _under_any(rel, skipped)}
 
 
+def _skipped_folders(record: MeasureRecord, rootdir: str, roots: set[str], files: set[str]) -> set[str]:
+    """The uncollected subfolders whose data is left out; none when a collect hook or ignore glob may skip more."""
+    if record.custom_collect_hooks or record.ignored_globs:
+        return set()
+    collected = _relatives(record.test_files, rootdir)
+    uncollected = _uncollected_subfolders(files | collected, roots, collected, record.python_files)
+    return {folder for folder in uncollected if not _kept_by_pytest(folder, record, rootdir)}
+
+
+def _kept_by_pytest(folder: str, record: MeasureRecord, rootdir: str) -> bool:
+    """Whether pytest may never have walked folder, or an ignored path reaches it, so its data stays."""
+    return _norecursed(folder, record.norecursedirs) or any(
+        _touches(folder, _relative(path, rootdir)) for path in record.ignored_paths
+    )
+
+
+def _norecursed(folder: str, patterns: tuple[str, ...]) -> bool:
+    """Whether a folder name on the way down to folder matches a norecursedirs pattern."""
+    return any(fnmatch.fnmatch(part, pattern) for part in folder.split(os.sep) for pattern in patterns)
+
+
+def _touches(folder: str, ignored: str) -> bool:
+    """Whether the ignored path is folder itself, sits above it, or sits within it."""
+    return folder == ignored or _under_any(folder, (ignored,)) or _under_any(ignored, (folder,))
+
+
 def _candidate_files(rootdir: str, roots: set[str]) -> set[str]:
-    """Every file under the roots: the git-tracked ones inside git, the visible ones outside it."""
+    """Every file under the roots: the git paths tracked or not ignored inside git, the visible ones outside."""
     if not roots:
         return set()
     listed = tracked_files(rootdir)
@@ -94,9 +122,11 @@ def _under_roots(listed: Iterable[str], roots: Iterable[str]) -> set[str]:
     return {rel for rel in listed if _under_any(rel, roots)}
 
 
-def _uncollected_subfolders(candidates: Iterable[str], roots: set[str], collected: set[str]) -> set[str]:
+def _uncollected_subfolders(
+    candidates: Iterable[str], roots: set[str], collected: set[str], python_files: tuple[str, ...]
+) -> set[str]:
     """The subfolders of a root that hold test files, none of them collected by this run."""
-    test_files = [rel for rel in candidates if _is_test_file(rel)]
+    test_files = [rel for rel in candidates if _is_test_file(rel, python_files)]
     return _folders_holding(test_files, roots) - _folders_holding(collected, roots)
 
 
@@ -119,9 +149,10 @@ def _subfolders_between(rel: str, root: str) -> Iterator[str]:
         folder = os.path.dirname(folder)
 
 
-def _is_test_file(rel: str) -> bool:
+def _is_test_file(rel: str, python_files: tuple[str, ...]) -> bool:
+    """Whether rel is a Python file whose name matches one of pytest's python_files patterns."""
     name = os.path.basename(rel)
-    return name.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
+    return name.endswith(".py") and any(fnmatch.fnmatch(name, pattern) for pattern in python_files)
 
 
 def _under_any(rel: str, folders: Iterable[str]) -> bool:
@@ -129,7 +160,7 @@ def _under_any(rel: str, folders: Iterable[str]) -> bool:
 
 
 def _walked(rootdir: str, roots: Iterable[str]) -> set[str]:
-    """Outside git: every visible file under each root, pruned of __pycache__, dot-dirs and dot-files."""
+    """Outside git: every visible file under each root, with pruned directories and dot-files left out."""
     return {
         _relative(os.path.join(directory, name), rootdir)
         for root in roots
@@ -141,13 +172,17 @@ def _walked(rootdir: str, roots: Iterable[str]) -> set[str]:
 
 def _walk_visible(root: str) -> Iterable[tuple[str, list[str]]]:
     for directory, subdirectories, names in os.walk(root):
-        subdirectories[:] = [name for name in subdirectories if name != "__pycache__" and not name.startswith(".")]
+        subdirectories[:] = walkable_dirs(subdirectories)
         yield directory, names
 
 
 def is_data(rel: str) -> bool:
-    """Whether the rootdir-relative path `rel` is a data file: not Python, a sidecar, or tool state."""
-    return not rel.endswith(_NOT_DATA_SUFFIXES) and _TOOL_STATE_DIRS.isdisjoint(rel.split(os.sep))
+    """Whether the rootdir-relative path `rel` is a data file: not Python, a sidecar, a lockfile, or tool state."""
+    return (
+        not rel.endswith(_NOT_DATA_SUFFIXES)
+        and os.path.basename(rel) not in _LOCKFILES
+        and _NOT_DATA_DIRS.isdisjoint(rel.split(os.sep))
+    )
 
 
 def _relative(path: str, rootdir: str) -> str:

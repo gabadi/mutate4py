@@ -65,9 +65,10 @@ unit's score. A stored digest that no longer matches the fresh one re-scores tha
 (ADR 0029). `uv.lock` is not an input.
 
 **Data file**:
-A non-Python file under the outermost `tests` or `test` folder above a collected test file,
-unless it sits in a subfolder whose test files none of this run collected: git-tracked in a git
-repository, visible outside one. Every Function unit's Tests digest hashes the same Data
+A non-Python file under the outermost `tests` or `test` folder above a collected test file
+that git tracks or does not ignore (the visible files outside git). A subfolder whose test
+files none of this run collected is left out, unless pytest does not walk into it or an
+ignore option names it. Every Function unit's Tests digest hashes the same Data
 files, read or not.
 
 **Support file**:

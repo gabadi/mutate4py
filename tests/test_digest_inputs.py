@@ -113,6 +113,59 @@ def test_inside_git_a_subfolder_whose_test_files_none_were_collected_is_no_data_
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("ignored", ["tests/browser", "tests/browser/test_page.py", "tests"])
+def test_a_subfolder_an_ignore_path_reaches_keeps_its_data_files(digest_project, ignored):
+    _write(
+        digest_project.root,
+        {
+            _RATES: "{}",
+            "tests/browser/test_page.py": "def test_page():\n    pass\n",
+            "tests/browser/data/page.json": "{}",
+        },
+    )
+    record = dataclasses.replace(digest_project.record, ignored_paths=(str(digest_project.root / ignored),))
+
+    inputs = digest_inputs_from(record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES, "tests/browser/data/page.json"})
+
+
+@pytest.mark.unit
+def test_an_ignore_path_elsewhere_leaves_an_uncollected_subfolder_out(digest_project):
+    _write(
+        digest_project.root,
+        {
+            _RATES: "{}",
+            "tests/browser/test_page.py": "def test_page():\n    pass\n",
+            "tests/browser/data/page.json": "{}",
+        },
+    )
+    record = dataclasses.replace(digest_project.record, ignored_paths=(str(digest_project.root / "tests/helpers"),))
+
+    inputs = digest_inputs_from(record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("disabler", [{"custom_collect_hooks": True}, {"ignored_globs": ("tests/*_slow.py",)}])
+def test_a_collect_hook_or_ignore_glob_keeps_every_uncollected_subfolder(digest_project, disabler):
+    _write(
+        digest_project.root,
+        {
+            _RATES: "{}",
+            "tests/browser/test_page.py": "def test_page():\n    pass\n",
+            "tests/browser/data/page.json": "{}",
+        },
+    )
+    record = dataclasses.replace(digest_project.record, **disabler)
+
+    inputs = digest_inputs_from(record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES, "tests/browser/data/page.json"})
+
+
+@pytest.mark.unit
 def test_a_test_file_directly_in_rootdir_adds_no_folder(digest_project):
     _write(digest_project.root, {"data.json": "{}"})
     record = _collecting(digest_project, "test_top.py")
@@ -180,6 +233,46 @@ def test_a_lockfile_is_never_a_support_file(digest_project):
     inputs = digest_inputs_from(digest_project.record, reach={})
 
     assert "uv.lock" not in inputs.support_files
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("lockfile", ["uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock"])
+def test_a_lockfile_under_a_collected_test_folder_is_no_data_file(digest_project, lockfile):
+    _write(digest_project.root, {f"tests/data/{lockfile}": "version = 1\n", _RATES: "{}"})
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
+
+
+@pytest.mark.unit
+def test_outside_git_venv_and_node_modules_under_a_test_root_are_no_data_files(digest_project):
+    _write(
+        digest_project.root,
+        {_RATES: "{}", "tests/venv/lib/pkg.json": "{}", "tests/node_modules/dep/index.json": "{}"},
+    )
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
+
+
+@pytest.mark.unit
+def test_a_measurement_lists_the_git_paths_once_for_all_its_digest_inputs(digest_project, monkeypatch):
+    listings = []
+
+    def listed(rootdir):
+        listings.append(rootdir)
+        return frozenset()
+
+    monkeypatch.setattr("mutate4py._digest_inputs.tracked_files", listed)
+    src = str(digest_project.root / "src" / "calc.py")
+    measurement = measurement_for(src, {"tests/test_calc.py::test_f": [2]}, record=digest_project.record)
+
+    measurement.digest_inputs()
+    measurement.digest_inputs()
+
+    assert len(listings) == 1
 
 
 @pytest.mark.unit

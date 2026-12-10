@@ -126,6 +126,8 @@ def test_an_edited_function_no_test_reaches_is_scored_so_the_next_run_skips(tmp_
 def test_a_lockfile_edit_alone_skips_the_run(tmp_path):
     _project(tmp_path, _KILLING_TESTS)
     (tmp_path / "uv.lock").write_text("version = 1\n")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "-A"], check=True)
     assert _scored(tmp_path).returncode == 0
     (tmp_path / "uv.lock").write_text("version = 2\n")
 

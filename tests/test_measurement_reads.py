@@ -39,6 +39,12 @@ SUBPROCESS_READ = textwrap.dedent(
     """
 )
 
+_TOOL_TESTS = {
+    "pytest.ini": "[pytest]\npythonpath = src\n",
+    "src/calc.py": PROJECT["src/calc.py"],
+    "tests/test_tool.py": "from calc import f, g\n\n\ndef test_tool():\n    assert f(1) == 2\n    assert g(2) == 4\n",
+}
+
 
 def _generated(tmp_path, files: dict[str, str]) -> Path:
     root = tmp_path / "project"
@@ -51,11 +57,11 @@ def _generated(tmp_path, files: dict[str, str]) -> Path:
     return root
 
 
-def _measure(project: Path):
+def _measure(project: Path, *targets: str):
     return measure(
         MeasureRequest(
             cwd=str(project),
-            pytest_args=("-q", "-p", "no:cacheprovider", "tests/unit"),
+            pytest_args=("-q", "-p", "no:cacheprovider", *(targets or ("tests/unit",))),
             target_files=(str(project / CALC),),
             scratch_dir=str(project.parent / "scratch"),
         )
@@ -148,5 +154,62 @@ def test_an_edit_to_a_data_file_read_only_in_a_subprocess_re_scores_every_unit(t
     before = _digests(measurement, project)
 
     _edit(project, "tests/unit/data/rates.json")
+
+    assert _re_scored(before, _digests(measurement, project)) == UNITS
+
+
+@pytest.mark.system
+def test_a_data_file_in_a_folder_the_run_ignores_re_scores_every_unit(tmp_path):
+    project = _generated(
+        tmp_path,
+        {
+            **_TOOL_TESTS,
+            "tests/fixtures/cases.txt": "1\n",
+            "tests/fixtures/proj/tests/test_x.py": "def test_x():\n    assert True\n",
+        },
+    )
+    measurement = _measure(project, "tests", "--ignore=tests/fixtures")
+    before = _digests(measurement, project)
+    assert measurement.tests == 1
+
+    _edit(project, "tests/fixtures/cases.txt")
+
+    assert _re_scored(before, _digests(measurement, project)) == UNITS
+
+
+@pytest.mark.system
+def test_a_data_file_in_a_folder_pytest_never_recurses_into_re_scores_every_unit(tmp_path):
+    project = _generated(
+        tmp_path,
+        {**_TOOL_TESTS, "tests/build/test_b.py": "def test_b():\n    assert True\n", "tests/build/data.json": "{}\n"},
+    )
+    measurement = _measure(project, "tests")
+    before = _digests(measurement, project)
+    assert measurement.tests == 1
+
+    _edit(project, "tests/build/data.json")
+
+    assert _re_scored(before, _digests(measurement, project)) == UNITS
+
+
+@pytest.mark.system
+def test_a_data_file_in_a_folder_a_conftest_ignores_re_scores_every_unit(tmp_path):
+    project = _generated(tmp_path, {**PROJECT, "tests/conftest.py": 'collect_ignore = ["browser"]\n'})
+    measurement = _measure(project)
+    before = _digests(measurement, project)
+
+    _edit(project, "tests/browser/data/page.json")
+
+    assert _re_scored(before, _digests(measurement, project)) == UNITS
+
+
+@pytest.mark.system
+def test_an_untracked_data_file_under_the_collected_test_dir_re_scores_every_unit(tmp_path):
+    project = _generated(tmp_path, PROJECT)
+    (project / "tests/unit/data/new.json").write_text('{"new": 1}\n')
+    measurement = _measure(project)
+    before = _digests(measurement, project)
+
+    _edit(project, "tests/unit/data/new.json")
 
     assert _re_scored(before, _digests(measurement, project)) == UNITS

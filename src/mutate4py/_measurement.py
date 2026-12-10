@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from coverage import CoverageData
@@ -128,6 +128,7 @@ class Measurement:
     _importing: MappingProxyType[str, frozenset[str] | AllTests]
     _record: MeasureRecord
     wall: float
+    _memo: dict[str, DigestInputs] = field(default_factory=dict, init=False, compare=False, repr=False)
 
     @property
     def core(self) -> str:
@@ -186,7 +187,12 @@ class Measurement:
         return frozenset(line for line, contexts in self._line_contexts(path).items() if EMPTY_CONTEXT in contexts)
 
     def digest_inputs(self) -> DigestInputs:
-        """The tests digest's inputs: each measured line's reaching test files, and the session's files."""
+        """The tests digest's inputs, built once: each measured line's reaching test files, and the session's files."""
+        if "inputs" not in self._memo:
+            self._memo["inputs"] = self._build_digest_inputs()
+        return self._memo["inputs"]
+
+    def _build_digest_inputs(self) -> DigestInputs:
         reach = {
             path: {
                 line: frozenset(file_of_test(name) for name in names - {EMPTY_CONTEXT}) for line, names in lines.items()

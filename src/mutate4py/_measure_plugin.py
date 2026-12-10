@@ -1,7 +1,9 @@
 """The pytest plugin inside the Measurement session: it forwards pytest's hooks and writes the record."""
 
+import os
 import sys
 import time
+from types import ModuleType
 
 import pytest
 
@@ -70,6 +72,11 @@ class MeasurePlugin:
             deselected_files=tuple(sorted(self._deselected)),
             imports=self._imports.edges,
             module_paths=module_paths_of(sys.modules),
+            ignored_paths=_ignore_list(config, "ignore", "collect_ignore"),
+            ignored_globs=_ignore_list(config, "ignore_glob", "collect_ignore_glob"),
+            norecursedirs=tuple(config.getini("norecursedirs")),
+            python_files=tuple(config.getini("python_files")),
+            custom_collect_hooks=_custom_collect_hooks(config),
         )
         with open(self._record_path, "w") as f:
             f.write(dump_record(self._log.finish(facts)))
@@ -81,3 +88,41 @@ def _files(modules) -> tuple[str, ...]:
 
 def _explicit_positionals(config) -> tuple[str, ...]:
     return tuple(config.known_args_namespace.file_or_dir)
+
+
+def _ignore_list(config, option: str, conftest_attribute: str) -> tuple[str, ...]:
+    """The --ignore or --ignore-glob values, and each conftest's collect_ignore values joined to its folder."""
+    listed = [os.path.abspath(value) for value in config.getoption(option) or ()]
+    for conftest in _conftests(config):
+        base = os.path.dirname(conftest.__file__)
+        listed.extend(os.path.join(base, value) for value in getattr(conftest, conftest_attribute, ()))
+    return tuple(listed)
+
+
+def _conftests(config) -> list:
+    return [
+        plugin
+        for plugin in config.pluginmanager.get_plugins()
+        if os.path.basename(getattr(plugin, "__file__", None) or "") == "conftest.py"
+    ]
+
+
+_COLLECT_HOOKS = (
+    "pytest_ignore_collect",
+    "pytest_collect_directory",
+    "pytest_collect_file",
+    "pytest_pycollect_makemodule",
+)
+
+
+def _custom_collect_hooks(config) -> bool:
+    """Whether a plugin outside pytest itself hooks collection, so no folder can be told apart by its tests alone."""
+    return any(_hooks_collection(plugin) for plugin in config.pluginmanager.get_plugins())
+
+
+def _hooks_collection(plugin) -> bool:
+    return (
+        isinstance(plugin, ModuleType)
+        and not plugin.__name__.startswith("_pytest")
+        and any(hasattr(plugin, hook) for hook in _COLLECT_HOOKS)
+    )

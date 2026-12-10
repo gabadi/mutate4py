@@ -81,7 +81,7 @@ def _file_input(path: str, base: str) -> tuple[str, str]:
 
 
 def _tracked_data_inputs(cwd: str, tracked: frozenset[str] | None) -> list[tuple[str, str]]:
-    """(cwd-relative path, sha) of every git-tracked data file under cwd: not Python, a sidecar or tool state."""
+    """(cwd-relative path, sha) of every data file under cwd that git tracks or does not ignore."""
     if tracked is None:
         return []
     return [_file_input(os.path.join(cwd, rel), cwd) for rel in sorted(tracked) if is_data(rel)]
