@@ -170,7 +170,7 @@ depends_on = ["mutate4py._manifest"]
 [[modules]]
 path = "mutate4py._tests_fingerprint"
 layer = "domain"
-depends_on = ["mutate4py._manifest", "mutate4py._git_tracked"]
+depends_on = ["mutate4py._manifest", "mutate4py._git_tracked", "mutate4py._digest_inputs"]
 
 [[modules]]
 path = "mutate4py._scoring"

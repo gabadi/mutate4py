@@ -15,7 +15,7 @@ CALC, TOOLS = Path("src", "calc.py"), Path("src", "tools.py")
 EDITS = [
     ("tests/test_calc.py", {"func/f"}),
     ("tests/data/rates.json", {"func/f"}),
-    ("tests/data/shared.json", {"func/g"}),
+    ("tests/data/shared.json", {"func/f", "func/g"}),
     ("tests/data/ignored.json", set()),
 ]
 
@@ -54,11 +54,10 @@ def _digests(measurement, project: Path) -> dict[str, str]:
 def test_each_unit_digests_only_the_git_tracked_data_files_its_tests_read(project):
     inputs = _measure(project).digest_inputs()
 
-    assert inputs.data_files_for == {
-        "tests/test_calc.py": frozenset({"tests/data/rates.json"}),
-        "tests/test_more.py": frozenset({"tests/data/shared.json"}),
-    }
-    assert not {"tests/data/rates.json", "tests/data/shared.json", "tests/data/ignored.json"} & inputs.support_files
+    assert inputs.data_files_for == {"tests/test_calc.py": frozenset({"tests/data/rates.json"})}
+    assert "tests/data/shared.json" in inputs.support_files
+    assert "tests/data/rates.json" not in inputs.support_files
+    assert "tests/data/ignored.json" not in inputs.support_files
 
 
 @pytest.mark.system
@@ -97,7 +96,7 @@ COLLECTION_PROJECT = {
 
 FIXTURE_PROJECT = {
     "pytest.ini": "[pytest]\npythonpath = src\n",
-    "src/calc.py": "def f(a):\n    return a + 1\n",
+    "src/calc.py": "def f(a):\n    return a + 1\n\n\ndef g(a):\n    return a * 2\n",
     "tests/data/rates.json": '{"rate": 1}\n',
     "tests/conftest.py": textwrap.dedent(
         """\
@@ -120,6 +119,16 @@ FIXTURE_PROJECT = {
         def test_f(request):
             rates = request.getfixturevalue("rates")
             assert f(rates["rate"]) == 2
+        """
+    ),
+    "tests/test_more.py": textwrap.dedent(
+        """\
+        from calc import g
+
+
+        def test_g(request):
+            rates = request.getfixturevalue("rates")
+            assert g(rates["rate"]) == 2
         """
     ),
 }
@@ -148,30 +157,42 @@ def _measure_src(project: Path):
 
 
 @pytest.mark.system
-def test_a_data_file_read_while_a_test_module_is_collected_is_credited_to_that_module(tmp_path):
+def test_a_data_file_read_while_a_test_module_is_collected_is_support_for_every_unit(tmp_path):
     project = _generated(tmp_path, COLLECTION_PROJECT)
 
     inputs = _measure_src(project).digest_inputs()
 
-    assert inputs.data_files_for["tests/test_calc.py"] == frozenset({"tests/data/rates.json"})
-    assert "tests/data/rates.json" not in inputs.support_files
+    assert "tests/data/rates.json" in inputs.support_files
+    assert all("tests/data/rates.json" not in files for files in inputs.data_files_for.values())
 
 
 @pytest.mark.system
-def test_an_edit_to_a_data_file_read_at_collection_re_scores_only_the_units_its_module_reaches(tmp_path):
+def test_an_edit_to_a_data_file_read_at_collection_re_scores_every_unit(tmp_path):
     project = _generated(tmp_path, COLLECTION_PROJECT)
     measurement = _measure_src(project)
     before = fresh_digests(measurement, str(project / CALC), (project / CALC).read_text())
     (project / "tests/data/rates.json").write_text('{"rate": 2}\n')
     after = fresh_digests(measurement, str(project / CALC), (project / CALC).read_text())
 
-    assert {unit for unit in before if before[unit] != after[unit]} == {"func/f"}
+    assert {unit for unit in before if before[unit] != after[unit]} == {"func/f", "func/g"}
 
 
 @pytest.mark.system
-def test_a_session_fixture_read_through_getfixturevalue_is_credited_to_the_test_that_set_it_up(tmp_path):
+def test_a_session_fixture_read_through_getfixturevalue_is_support_for_every_unit(tmp_path):
     project = _generated(tmp_path, FIXTURE_PROJECT)
 
     inputs = _measure_src(project).digest_inputs()
 
-    assert inputs.data_files_for["tests/test_calc.py"] == frozenset({"tests/data/rates.json"})
+    assert "tests/data/rates.json" in inputs.support_files
+    assert all("tests/data/rates.json" not in files for files in inputs.data_files_for.values())
+
+
+@pytest.mark.system
+def test_an_edit_to_a_session_fixture_data_file_set_up_by_getfixturevalue_re_scores_every_unit(tmp_path):
+    project = _generated(tmp_path, FIXTURE_PROJECT)
+    measurement = _measure_src(project)
+    before = fresh_digests(measurement, str(project / CALC), (project / CALC).read_text())
+    (project / "tests/data/rates.json").write_text('{"rate": 2}\n')
+    after = fresh_digests(measurement, str(project / CALC), (project / CALC).read_text())
+
+    assert {unit for unit in before if before[unit] != after[unit]} == {"func/f", "func/g"}

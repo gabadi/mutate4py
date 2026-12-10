@@ -7,14 +7,12 @@ import pytest
 
 from mutate4py._git_tracked import tracked_files
 from mutate4py._measure_record import (
-    SHARED_SCOPES,
+    EMPTY_CONTEXT,
     SessionFacts,
     SessionLog,
-    collection_context,
     core_from_sys_info,
     dump_record,
     module_paths_of,
-    shared_fixture_context,
 )
 
 __all__ = ["MeasurePlugin"]
@@ -38,8 +36,8 @@ class MeasurePlugin:
         try:
             return (yield)
         finally:
-            self._cov.switch_context("")
-            self._reads.switch("")
+            self._cov.switch_context(EMPTY_CONTEXT)
+            self._reads.switch(EMPTY_CONTEXT)
 
     @pytest.hookimpl(wrapper=True)
     def pytest_fixture_setup(self, fixturedef, request):
@@ -51,17 +49,6 @@ class MeasurePlugin:
         finally:
             self._reads.switch(outer)
             self._log.fixture_set_up(fixturedef.argname, fixturedef.scope, time.perf_counter() - start)
-
-    @pytest.hookimpl(wrapper=True)
-    def pytest_make_collect_report(self, collector):
-        if not isinstance(collector, pytest.Module):
-            return (yield)
-        outer = self._reads.current
-        self._reads.switch(collection_context(collector.nodeid))
-        try:
-            return (yield)
-        finally:
-            self._reads.switch(outer)
 
     def pytest_runtest_logreport(self, report) -> None:
         self._log.test_phase(report.nodeid, report.when, report.duration, failed=report.failed)
@@ -97,8 +84,8 @@ class MeasurePlugin:
 
 
 def _read_context(fixturedef, outer: str) -> str:
-    """A shared-scope fixture's setup is credited to its fixture context; any other setup keeps the test's context."""
-    return shared_fixture_context(fixturedef.argname) if fixturedef.scope in SHARED_SCOPES else outer
+    """A function-scoped fixture's setup keeps its test's context; any wider-scoped setup is credited to every unit."""
+    return outer if fixturedef.scope == "function" else EMPTY_CONTEXT
 
 
 def _files(modules) -> tuple[str, ...]:

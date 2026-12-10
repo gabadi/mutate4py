@@ -212,7 +212,7 @@ def test_reads_are_kept_per_context_and_limited_to_files_under_the_rootdir():
         reads={
             "tests/test_a.py::test_x": ("/proj/tests/data/rates.json", "/elsewhere/other.json"),
             "": ("/proj/tests/data/golden.txt",),
-            "fixture:db": ("/proj/tests/data/rates.json", "/proj/tests/data/rates.json"),
+            "tests/test_b.py::test_y": ("/proj/tests/data/rates.json", "/proj/tests/data/rates.json"),
         }
     )
 
@@ -221,7 +221,7 @@ def test_reads_are_kept_per_context_and_limited_to_files_under_the_rootdir():
     assert record.reads == {
         "tests/test_a.py::test_x": ("/proj/tests/data/rates.json",),
         "": ("/proj/tests/data/golden.txt",),
-        "fixture:db": ("/proj/tests/data/rates.json",),
+        "tests/test_b.py::test_y": ("/proj/tests/data/rates.json",),
     }
 
 

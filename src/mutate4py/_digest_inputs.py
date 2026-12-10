@@ -1,7 +1,6 @@
 """Build the plain DigestInputs a function digest reads, with record paths made relative to rootdir."""
 
 import os
-from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
@@ -9,14 +8,12 @@ from mutate4py._importing_tests import AllTests
 from mutate4py._measure_record import (
     EMPTY_CONTEXT,
     MeasureRecord,
-    collection_context,
     file_of_test,
-    shared_fixture_context,
 )
 from mutate4py._sidecar_io import SIDECAR_SUFFIX
 from mutate4py._tests_digest import DigestInputs
 
-__all__ = ["digest_inputs_from"]
+__all__ = ["digest_inputs_from", "is_data"]
 
 _NOT_DATA_SUFFIXES = (".py", ".pyc", SIDECAR_SUFFIX)
 _TOOL_STATE_DIRS = frozenset({".pytest_cache", ".mutate4py"})
@@ -66,28 +63,21 @@ def _data_files_for(record: MeasureRecord, rootdir: str) -> dict[str, frozenset[
 
 
 def _test_reads(record: MeasureRecord) -> dict[str, set[str]]:
-    """Per test file, the paths its tests read: their own reads, their shared fixtures, and collection reads."""
-    set_up: dict[str, set[str]] = defaultdict(set)
-    for setup in record.fixture_setups:
-        set_up[setup.nodeid].add(setup.fixture)
+    """Per test file, the paths its tests read in their own context."""
     by_file: dict[str, set[str]] = {}
-    for nodeid, names in record.requested.items():
-        paths = set(record.reads.get(nodeid, ()))
-        for name in set(names) | set_up[nodeid]:
-            paths.update(record.reads.get(shared_fixture_context(name), ()))
-        by_file.setdefault(file_of_test(nodeid), set()).update(paths)
-    for test_file, paths in by_file.items():
-        paths.update(record.reads.get(collection_context(test_file), ()))
+    for nodeid in record.requested:
+        by_file.setdefault(file_of_test(nodeid), set()).update(record.reads.get(nodeid, ()))
     return by_file
 
 
 def _data_paths(paths: Iterable[str], rootdir: str) -> set[str]:
     """The rootdir-relative paths that are data: under rootdir, and not Python, a sidecar or tool state."""
     relatives = {_relative(path, rootdir) for path in paths if path.startswith(rootdir + os.sep)}
-    return {rel for rel in relatives if _is_data(rel)}
+    return {rel for rel in relatives if is_data(rel)}
 
 
-def _is_data(rel: str) -> bool:
+def is_data(rel: str) -> bool:
+    """Whether the rootdir-relative path `rel` is a data file: not Python, a sidecar, or tool state."""
     return not rel.endswith(_NOT_DATA_SUFFIXES) and _TOOL_STATE_DIRS.isdisjoint(rel.split(os.sep))
 
 

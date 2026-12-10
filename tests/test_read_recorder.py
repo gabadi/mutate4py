@@ -38,6 +38,44 @@ def test_a_sqlite_database_connected_to_is_a_read(tmp_path):
 
 
 @pytest.mark.unit
+def test_a_sqlite_uri_is_credited_as_its_database_file_without_the_query(tmp_path):
+    db = tmp_path / "rates.db"
+    recorder = ReadRecorder()
+
+    recorder.observe("sqlite3.connect", (f"file:{db}?mode=ro",))
+
+    assert recorder.reads == {"": (str(db),)}
+
+
+@pytest.mark.unit
+def test_a_sqlite_uri_with_an_empty_authority_is_credited_as_its_database_file(tmp_path):
+    db = tmp_path / "rates.db"
+    recorder = ReadRecorder()
+
+    recorder.observe("sqlite3.connect", (f"file://{db}?mode=ro",))
+
+    assert recorder.reads == {"": (str(db),)}
+
+
+@pytest.mark.unit
+def test_a_sqlite_uri_with_percent_escapes_is_credited_as_the_decoded_file_name(tmp_path):
+    recorder = ReadRecorder()
+
+    recorder.observe("sqlite3.connect", (f"file:{tmp_path}/my%20rates.db",))
+
+    assert recorder.reads == {"": (str(tmp_path / "my rates.db"),)}
+
+
+@pytest.mark.unit
+def test_an_open_of_a_file_whose_name_starts_with_file_is_the_name_itself():
+    recorder = ReadRecorder()
+
+    recorder.observe("open", ("file:notes.txt", "r"))
+
+    assert recorder.reads == {"": ("file:notes.txt",)}
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize("mode", ["w", "a", "x", "r+", "wb"])
 def test_an_open_for_writing_is_not_a_read(mode):
     recorder = ReadRecorder()

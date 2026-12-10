@@ -32,7 +32,7 @@ def ancestors(path: str) -> list[str]:
         current = parent
 
 
-CONFIG_FILES = ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg")
+CONFIG_FILES = ("pytest.toml", ".pytest.toml", "pytest.ini", ".pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg")
 
 
 def _has_ini_section(path: str, section: str) -> bool:
@@ -69,16 +69,13 @@ def _is_inifile(path: str) -> bool:
 
 def _holds_inifile(directory: str) -> bool:
     """Whether `directory` holds a file pytest accepts as its inifile."""
-    paths = [os.path.join(directory, name) for name in (*CONFIG_FILES, "pyproject.toml")]
+    paths = [os.path.join(directory, name) for name in CONFIG_FILES]
     return any(os.path.isfile(path) and _is_inifile(path) for path in paths)
-
-
-_SEARCH_ORDER = ("pytest.toml", ".pytest.toml", "pytest.ini", ".pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg")
 
 
 def accepted_inifiles(directory: str) -> list[str]:
     """The files in `directory` pytest accepts as its inifile, in its search order: the first is the one it reads."""
-    paths = (os.path.join(directory, name) for name in _SEARCH_ORDER)
+    paths = (os.path.join(directory, name) for name in CONFIG_FILES)
     return [path for path in paths if os.path.isfile(path) and _is_inifile(path)]
 
 
@@ -184,7 +181,7 @@ def _addopts_of(path: str) -> str:
 def _searched_config_files(starts: list[str]) -> list[str]:
     """The config files in the inifile directory of each of `starts` (none for a start with no inifile)."""
     directories = [directory for directory in map(inifile_dir, starts) if directory]
-    return [os.path.join(directory, name) for directory in directories for name in (*CONFIG_FILES, "pyproject.toml")]
+    return [os.path.join(directory, name) for directory in directories for name in CONFIG_FILES]
 
 
 def _addopts_set_confcutdir(cwd: str, tokens: list[str], starts: list[str]) -> bool:

@@ -11,9 +11,9 @@
 ### Fixed
 
 - The config file that the tests digest hashes is the one pytest reads, in pytest's search order: `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`, `pyproject.toml`, `tox.ini` and `setup.cfg`. Editing a file that pytest does not pick does not re-score a unit.
-- A data file read while a test module is collected is credited to that module's test files only. A session fixture set up through `getfixturevalue` credits its data file reads to the test that set it up.
-- A SQLite database that a test connects to is a data file.
-- A git-tracked data file under a collection root is in the run fingerprint, so editing it forces a Measurement.
+- A data file read while a test module is collected, or in a session, package, module or class fixture's setup, is credited to every unit. A session fixture reused through `getfixturevalue` no longer loses its data file reads.
+- A SQLite database that a test connects to is a data file, and a `file:` URI is credited as the database file it names.
+- A git-tracked data file anywhere under the working directory is in the run fingerprint, so editing it forces a Measurement.
 - Outside a git repository, a read from an environment under rootdir is not a data file.
 
 ## 0.4.1

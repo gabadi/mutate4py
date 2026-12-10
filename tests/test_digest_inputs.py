@@ -92,14 +92,14 @@ def test_a_file_read_outside_any_test_is_a_support_file_that_every_unit_digests(
 
 
 @pytest.mark.unit
-def test_a_file_read_through_a_shared_fixture_belongs_to_each_test_file_that_requests_it(digest_project):
+def test_a_file_read_during_a_shared_fixture_setup_is_a_support_file_that_every_unit_digests(digest_project):
     _write(digest_project.root, {_RATES: "{}"})
-    requested = {_F: ("shared_db",), _G: ("shared_db",)}
-    record = _reading(digest_project.record, {"fixture:shared_db": (str(digest_project.root / _RATES),)}, requested)
+    record = _reading(digest_project.record, {"": (str(digest_project.root / _RATES),)})
 
     inputs = digest_inputs_from(record, reach={})
 
-    assert inputs.data_files_for == {_CALC_FILE: frozenset({_RATES}), _MORE_FILE: frozenset({_RATES})}
+    assert _RATES in inputs.support_files
+    assert inputs.data_files_for == {}
 
 
 @pytest.mark.unit

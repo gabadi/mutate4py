@@ -1,7 +1,8 @@
-"""The files each pytest context opens for reading, credited through an audit hook on `open`."""
+"""The files each pytest context reads, credited through an audit hook on `open` and `sqlite3.connect`."""
 
 import os
 import sys
+from urllib.parse import unquote
 
 __all__ = ["ReadRecorder"]
 
@@ -32,17 +33,28 @@ class ReadRecorder:
     def observe(self, event: str, args: tuple) -> None:
         if event not in _READ_EVENTS or not args:
             return
-        path = _path_of(args[0])
+        path = _path_of(event, args[0])
         if path is None or _is_write(args[1:]):
             return
         self._reads.setdefault(self._context, {})[path] = None
 
 
-def _path_of(value: object) -> str | None:
-    """The str path of an `open` target; a file descriptor is not a path."""
-    if isinstance(value, (str, bytes, os.PathLike)):
-        return os.fsdecode(value)
-    return None
+def _path_of(event: str, value: object) -> str | None:
+    """The str path an `open` or `sqlite3.connect` target names; a file descriptor is not a path."""
+    if not isinstance(value, (str, bytes, os.PathLike)):
+        return None
+    path = os.fsdecode(value)
+    if event == "sqlite3.connect" and path.startswith("file:"):
+        return _sqlite_path(path)
+    return path
+
+
+def _sqlite_path(uri: str) -> str:
+    """The file a `file:` URI names: its path without the authority, the query, or percent-escapes."""
+    location = uri.removeprefix("file:").partition("?")[0]
+    if location.startswith("//"):
+        location = "/" + location[2:].partition("/")[2]
+    return unquote(location)
 
 
 def _is_write(mode_and_flags: tuple) -> bool:

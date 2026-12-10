@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "module_hash": "a0814298d5ddccf146d8973daa269cfe2db216676e3784da0541a65681aac8d6",
-  "source_sha256": "8280eb7cfe1cc2c1c429df448f69ed51dc907a18bfa98ec1871ba6e2901b2f7b",
+  "module_hash": "1f809fa4a63746b61e5afd82c32ac6c06bc3e8d647ec202f39a0911d78c759b7",
+  "source_sha256": "08ac0fa3aa3a3b77bb51ec86dd90fcafb4787b66bf837a1ca22fb3c32a04ce36",
   "functions": [
     {
       "id": "class/TargetFacts",
       "name": "TargetFacts",
-      "line": 30,
-      "end_line": 34,
+      "line": 31,
+      "end_line": 35,
       "hash": "9505cf2ced977f21ad3c7208f04a7f7938e55e448be969b9058dce6e1c88cf36",
       "score": {
         "killed": 1,
@@ -16,13 +16,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "48de223bb0973d4a7bdedef925769b6e355d20c7e0221510b32b48762f8bcc43"
+      "tests_digest": "cacc90f151c5aefa453fee8f62d6507b4b4d7240c9337b1aa7dd4382e29711dc"
     },
     {
       "id": "func/_target_skippable",
       "name": "_target_skippable",
-      "line": 37,
-      "end_line": 43,
+      "line": 38,
+      "end_line": 44,
       "hash": "e113c34b9d1b9d40d0f18ce149f018c322643a30a3b0928656d9558a0707c474",
       "score": {
         "killed": 2,
@@ -31,13 +31,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "7937b16252da1cab907196e63a2600bbbcda2679b37d05e450e68ee354834b0a"
+      "tests_digest": "666e2a9919b9d071fbc7405e55736b71a16aeab7edb8b5b77055692a950d7e97"
     },
     {
       "id": "func/can_skip_measurement",
       "name": "can_skip_measurement",
-      "line": 46,
-      "end_line": 50,
+      "line": 47,
+      "end_line": 51,
       "hash": "24240a7d8282c288bb75d9e90afbc1ba34fe01b9791e4d5a26d927971668aeb3",
       "score": {
         "killed": 2,
@@ -46,13 +46,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "7937b16252da1cab907196e63a2600bbbcda2679b37d05e450e68ee354834b0a"
+      "tests_digest": "666e2a9919b9d071fbc7405e55736b71a16aeab7edb8b5b77055692a950d7e97"
     },
     {
       "id": "func/_hashable",
       "name": "_hashable",
-      "line": 53,
-      "end_line": 57,
+      "line": 54,
+      "end_line": 58,
       "hash": "5530ba916915ad51c4f5f746ccfbc1328d52cbccc6a8f6ff3d944c32a7b7d33d",
       "score": {
         "killed": 1,
@@ -61,13 +61,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b0d71da810054407b7bed8bdde7aaa5274fc5709af16bf7494ecdf4c276d7df1"
+      "tests_digest": "932f1eb80278d51f8eea08b77a6803f801be61aa842b03db871df392e7773c94"
     },
     {
       "id": "func/_file_sha",
       "name": "_file_sha",
-      "line": 60,
-      "end_line": 62,
+      "line": 61,
+      "end_line": 63,
       "hash": "251b2e780c2fbff9223df48db0cf41033b99ebf32fcbd216798c1cb45bd154df",
       "score": {
         "killed": 0,
@@ -81,17 +81,17 @@
     {
       "id": "func/_py_inputs",
       "name": "_py_inputs",
-      "line": 65,
+      "line": 66,
       "end_line": 75,
-      "hash": "8df2e29c81ccffc1e5b6f24ba7d42a55e48efba60b55a7429c0d1fa9b9a3de4a",
+      "hash": "0c6178beaeb73e6642b9cade3ea5ccae2cbb548001c152689355446fc25a1f15",
       "score": {
-        "killed": 4,
+        "killed": 0,
         "survived": 0,
         "uncovered": 0
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b0d71da810054407b7bed8bdde7aaa5274fc5709af16bf7494ecdf4c276d7df1"
+      "tests_digest": "d6c185ae238558b0621918e81bc69ae1a7878cf34a1267032cc3972188197a31"
     },
     {
       "id": "func/_file_input",
@@ -109,11 +109,26 @@
       "tests_digest": "d6c185ae238558b0621918e81bc69ae1a7878cf34a1267032cc3972188197a31"
     },
     {
-      "id": "func/_root_inputs",
-      "name": "_root_inputs",
+      "id": "func/_tracked_data_inputs",
+      "name": "_tracked_data_inputs",
       "line": 83,
       "end_line": 87,
-      "hash": "b1ba8eacbdf280428ff5a8a307c95191d627a29fd76289af2d81ae9344c30283",
+      "hash": "45ea27afd08955d9fbc561fa4971f81690ec938942262f168dfb357e7b6f1f19",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "932f1eb80278d51f8eea08b77a6803f801be61aa842b03db871df392e7773c94"
+    },
+    {
+      "id": "func/_root_inputs",
+      "name": "_root_inputs",
+      "line": 90,
+      "end_line": 94,
+      "hash": "a6d37069970050349c2e6d759328523eaa5ccad6aed7bba870aa881c78160db0",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -126,8 +141,8 @@
     {
       "id": "func/_existing_file_input",
       "name": "_existing_file_input",
-      "line": 90,
-      "end_line": 92,
+      "line": 97,
+      "end_line": 99,
       "hash": "7a9b0f184db8fffa3d489feb1bd645cc44cc8bf227e32b5ffe784f8baf59d0ac",
       "score": {
         "killed": 0,
@@ -141,8 +156,8 @@
     {
       "id": "func/_pyproject_pytest_table",
       "name": "_pyproject_pytest_table",
-      "line": 95,
-      "end_line": 102,
+      "line": 102,
+      "end_line": 109,
       "hash": "10580caa48d61c8bbf3be73ed4f1c5f2ed0ac2b61297404dee4c252dcd857a10",
       "score": {
         "killed": 1,
@@ -151,13 +166,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "e44bd42f0050aab7cc17caed60394fff7ce4a9067e9cc17797eba122b7a59d21"
+      "tests_digest": "d3c43e990315a4055da70ac30c04a6dcb6769c439df76c7f6fb7ed8f3afb22ff"
     },
     {
       "id": "func/_config_inputs",
       "name": "_config_inputs",
-      "line": 105,
-      "end_line": 115,
+      "line": 112,
+      "end_line": 122,
       "hash": "891908245bf88be40f81d4a860912160b9a565e0052f81282ca4dd691343e261",
       "score": {
         "killed": 3,
@@ -166,13 +181,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "e44bd42f0050aab7cc17caed60394fff7ce4a9067e9cc17797eba122b7a59d21"
+      "tests_digest": "d3c43e990315a4055da70ac30c04a6dcb6769c439df76c7f6fb7ed8f3afb22ff"
     },
     {
       "id": "func/_explicit_config_inputs",
       "name": "_explicit_config_inputs",
-      "line": 118,
-      "end_line": 124,
+      "line": 125,
+      "end_line": 131,
       "hash": "880b0e483d5ca2f09e92516c6577889084cf95330af7979137a7d710b66b1d36",
       "score": {
         "killed": 0,
@@ -186,8 +201,8 @@
     {
       "id": "func/_config_dirs",
       "name": "_config_dirs",
-      "line": 127,
-      "end_line": 134,
+      "line": 134,
+      "end_line": 141,
       "hash": "353a0fe7a12a019f0a5dd225aec531ced0ce8b3dbc2615cb79e91bc8c1f7fa2d",
       "score": {
         "killed": 0,
@@ -201,8 +216,8 @@
     {
       "id": "func/_conftest_inputs",
       "name": "_conftest_inputs",
-      "line": 137,
-      "end_line": 142,
+      "line": 144,
+      "end_line": 149,
       "hash": "5da5554dff21acccedc084ea5cb99be0c575979bde35cf3b94edb88ce9e3d490",
       "score": {
         "killed": 0,
@@ -216,8 +231,8 @@
     {
       "id": "func/_config_and_lock_inputs",
       "name": "_config_and_lock_inputs",
-      "line": 145,
-      "end_line": 149,
+      "line": 152,
+      "end_line": 156,
       "hash": "3f094753e6cfa60dc58d435fd5614dc03f30781170a320faddcc1a57f276d875",
       "score": {
         "killed": 0,
@@ -231,8 +246,8 @@
     {
       "id": "func/_mutate4py_version",
       "name": "_mutate4py_version",
-      "line": 152,
-      "end_line": 156,
+      "line": 159,
+      "end_line": 163,
       "hash": "0168d19e257f113e9fdce63f932aa617509a36fa8dc24b2f6534bb7dc3ddc69e",
       "score": {
         "killed": 0,
@@ -246,9 +261,9 @@
     {
       "id": "func/fingerprint_inputs",
       "name": "fingerprint_inputs",
-      "line": 159,
-      "end_line": 173,
-      "hash": "1918ed2f6202224c2ecfdafb95e12794e3d7d9b6757faa57c2976f4dfcf2ba24",
+      "line": 166,
+      "end_line": 181,
+      "hash": "1664a3a8c91d44b40040b5a74962cfd46065e6b7285a4435d8196808d22e15e1",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -261,8 +276,8 @@
     {
       "id": "func/_digest",
       "name": "_digest",
-      "line": 176,
-      "end_line": 177,
+      "line": 184,
+      "end_line": 185,
       "hash": "5563ce180ffeb9f233104413337d374bf5970da6342bbf01c8c2570040d63f5c",
       "score": {
         "killed": 0,
@@ -276,8 +291,8 @@
     {
       "id": "func/tests_fingerprint",
       "name": "tests_fingerprint",
-      "line": 180,
-      "end_line": 185,
+      "line": 188,
+      "end_line": 193,
       "hash": "d0a827e4dfc56e9c1036baef3ca624d45c8caae9865019dff273f0f40b864640",
       "score": {
         "killed": 0,

@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "module_hash": "58a58209316f4eccbd5b6aaba7f99167ad13dd8712fa028a3e3dfcc730186249",
-  "source_sha256": "521dbfee1b7ff737f772c35207373ee905dd9697ea7c84ed816b8e1c42a41284",
+  "module_hash": "843f6158282dd2015e81b6117d43328030f3244af2e57ec963112c549c03004d",
+  "source_sha256": "75397f36d2445e06b59d2cbc2f7f1e9901961748690d8a79de711fa7a48f53c4",
   "functions": [
     {
       "id": "func/ancestors",
@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "a0477d3818f091155a1147767e9df57afde0acf8a6f902000667dcffcb697394"
+      "tests_digest": "369b7795c9078eadd460fd876aabc9ce470479e65f753e10333412e5a7d72f37"
     },
     {
       "id": "func/_has_ini_section",
@@ -31,7 +31,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "a19d615a81fd91fb3ce1ca431f15ebcb4fb32ef54032f97bd0c62a23556b24f9"
+      "tests_digest": "d9a65d408e5db7e8cf636d28a40bf050003a154df27c8591a7e30143dfa90265"
     },
     {
       "id": "func/_pyproject_configures_pytest",
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "251f0bb21a49ef0a0601e17bd1ab1ab24ba39a65366d78ec1b39ad3d763cfbd0"
+      "tests_digest": "482183f1e9fdadbe13f8f26a284f462b991fa34068fcc28e57f0ace836887662"
     },
     {
       "id": "func/_is_inifile",
@@ -61,14 +61,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "251f0bb21a49ef0a0601e17bd1ab1ab24ba39a65366d78ec1b39ad3d763cfbd0"
+      "tests_digest": "482183f1e9fdadbe13f8f26a284f462b991fa34068fcc28e57f0ace836887662"
     },
     {
       "id": "func/_holds_inifile",
       "name": "_holds_inifile",
       "line": 70,
       "end_line": 73,
-      "hash": "430c132423e64e2aea5a77f2d8a2c59f2e5d88d1c0fbedaeb431877f55c5b74e",
+      "hash": "9233994375861ff007f03cb2a2c47e63e281e0924b660d63537655c7f94d6306",
       "score": {
         "killed": 1,
         "survived": 0,
@@ -76,14 +76,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "6e415031de3e36ee4af1197372cea69f149881ee957f90e92b3c9ded33621019"
+      "tests_digest": "02948c8bffcc3acaefc89cc0241b6309f1a7521d2bf53cf9a92f3feaee3e1851"
     },
     {
       "id": "func/accepted_inifiles",
       "name": "accepted_inifiles",
-      "line": 79,
-      "end_line": 82,
-      "hash": "1969b51e41ce0318ab04fd197d0d1b0cab5a0181e4f6fe0cc80383516c3be824",
+      "line": 76,
+      "end_line": 79,
+      "hash": "45981af0fb49ce9ab2e50a290f09814639cbd35e480492b464d7e14e4aadcbab",
       "score": {
         "killed": 1,
         "survived": 0,
@@ -91,13 +91,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b0d71da810054407b7bed8bdde7aaa5274fc5709af16bf7494ecdf4c276d7df1"
+      "tests_digest": "932f1eb80278d51f8eea08b77a6803f801be61aa842b03db871df392e7773c94"
     },
     {
       "id": "func/inifile_dir",
       "name": "inifile_dir",
-      "line": 85,
-      "end_line": 89,
+      "line": 82,
+      "end_line": 86,
       "hash": "71f8544745e33dfdfaa2c86be2ab00240d2fd9d0ab875f6137e2dda16595f910",
       "score": {
         "killed": 1,
@@ -106,13 +106,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "6e415031de3e36ee4af1197372cea69f149881ee957f90e92b3c9ded33621019"
+      "tests_digest": "02948c8bffcc3acaefc89cc0241b6309f1a7521d2bf53cf9a92f3feaee3e1851"
     },
     {
       "id": "func/up_to",
       "name": "up_to",
-      "line": 92,
-      "end_line": 94,
+      "line": 89,
+      "end_line": 91,
       "hash": "9e21713f7fe73d7fa9a329474798c722467ec23c2b53180c5cd961ae918448f8",
       "score": {
         "killed": 3,
@@ -121,13 +121,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b0d71da810054407b7bed8bdde7aaa5274fc5709af16bf7494ecdf4c276d7df1"
+      "tests_digest": "932f1eb80278d51f8eea08b77a6803f801be61aa842b03db871df392e7773c94"
     },
     {
       "id": "func/_attached_value",
       "name": "_attached_value",
-      "line": 97,
-      "end_line": 101,
+      "line": 94,
+      "end_line": 98,
       "hash": "cea18e29917c613976f7303058d7cb732b14053ead4860aee84d7cd941269518",
       "score": {
         "killed": 5,
@@ -136,13 +136,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "4772670906f40bc5d5c5a33588302b608e3ee5e7f74d7cd4ca3de124e905a056"
+      "tests_digest": "eaa59e333f895bbd346797e4a038511c0b000940bae5f178606a3d4e02afb0f9"
     },
     {
       "id": "func/_value_at",
       "name": "_value_at",
-      "line": 104,
-      "end_line": 113,
+      "line": 101,
+      "end_line": 110,
       "hash": "e7505a60823c355a737c1951b8aff8b485ce48490eba0f69da96fbfd5c6e7669",
       "score": {
         "killed": 8,
@@ -151,13 +151,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "4772670906f40bc5d5c5a33588302b608e3ee5e7f74d7cd4ca3de124e905a056"
+      "tests_digest": "eaa59e333f895bbd346797e4a038511c0b000940bae5f178606a3d4e02afb0f9"
     },
     {
       "id": "func/option_values",
       "name": "option_values",
-      "line": 116,
-      "end_line": 119,
+      "line": 113,
+      "end_line": 116,
       "hash": "ca4a529cb0006de6b2f1567d4d535e612530cb24a3836545aa200cb9ceab8f7e",
       "score": {
         "killed": 1,
@@ -166,13 +166,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "6e415031de3e36ee4af1197372cea69f149881ee957f90e92b3c9ded33621019"
+      "tests_digest": "02948c8bffcc3acaefc89cc0241b6309f1a7521d2bf53cf9a92f3feaee3e1851"
     },
     {
       "id": "func/last_option_value",
       "name": "last_option_value",
-      "line": 122,
-      "end_line": 125,
+      "line": 119,
+      "end_line": 122,
       "hash": "8df958e1cfe66d5b100a48f9c04493533fabbd497213dee1ddbb9cde53a07d4e",
       "score": {
         "killed": 2,
@@ -181,13 +181,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "6e415031de3e36ee4af1197372cea69f149881ee957f90e92b3c9ded33621019"
+      "tests_digest": "02948c8bffcc3acaefc89cc0241b6309f1a7521d2bf53cf9a92f3feaee3e1851"
     },
     {
       "id": "func/explicit_bound",
       "name": "explicit_bound",
-      "line": 135,
-      "end_line": 141,
+      "line": 132,
+      "end_line": 138,
       "hash": "a2bb222aaed84ce7a3d9f190632522f479b62fd0404dc413f7324066f3ac930e",
       "score": {
         "killed": 0,
@@ -201,8 +201,8 @@
     {
       "id": "func/_rootdir_option",
       "name": "_rootdir_option",
-      "line": 144,
-      "end_line": 147,
+      "line": 141,
+      "end_line": 144,
       "hash": "6bd960a4a48fb07070316d4ff5189c9641a2cc5e8fff25ff1c4b1fe967cf3035",
       "score": {
         "killed": 0,
@@ -216,8 +216,8 @@
     {
       "id": "func/_as_dict",
       "name": "_as_dict",
-      "line": 150,
-      "end_line": 152,
+      "line": 147,
+      "end_line": 149,
       "hash": "6607b476a0702588cae42cdb78d92b592009339d17edad7b8a49089e61f09151",
       "score": {
         "killed": 0,
@@ -231,8 +231,8 @@
     {
       "id": "func/_toml_addopts",
       "name": "_toml_addopts",
-      "line": 155,
-      "end_line": 160,
+      "line": 152,
+      "end_line": 157,
       "hash": "0920908091f1fec69848a063b86704fc943bec4bc3bce9b339ac513a16797747",
       "score": {
         "killed": 1,
@@ -241,13 +241,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "251f0bb21a49ef0a0601e17bd1ab1ab24ba39a65366d78ec1b39ad3d763cfbd0"
+      "tests_digest": "482183f1e9fdadbe13f8f26a284f462b991fa34068fcc28e57f0ace836887662"
     },
     {
       "id": "func/_addopts_string",
       "name": "_addopts_string",
-      "line": 163,
-      "end_line": 165,
+      "line": 160,
+      "end_line": 162,
       "hash": "fd1047261359f393a6b4582593398a9ba209f456ec4133b13a4b811fcc69f22f",
       "score": {
         "killed": 0,
@@ -261,8 +261,8 @@
     {
       "id": "func/_addopts_of",
       "name": "_addopts_of",
-      "line": 168,
-      "end_line": 181,
+      "line": 165,
+      "end_line": 178,
       "hash": "5a6949108c09900d89c707dfe34e87d4a907c862c9e3d7a6298c39f17db1e321",
       "score": {
         "killed": 0,
@@ -276,9 +276,9 @@
     {
       "id": "func/_searched_config_files",
       "name": "_searched_config_files",
-      "line": 184,
-      "end_line": 187,
-      "hash": "6f03a78830ae877dc35a17b67cb690d1d455a022129da0d38057d6364add5ac9",
+      "line": 181,
+      "end_line": 184,
+      "hash": "c6e6104f209dfc9443188caae15e8a0f16d4b515eab05054d7fe1dc1a7816b87",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -291,8 +291,8 @@
     {
       "id": "func/_addopts_set_confcutdir",
       "name": "_addopts_set_confcutdir",
-      "line": 190,
-      "end_line": 196,
+      "line": 187,
+      "end_line": 193,
       "hash": "50303a776b69b0eb04af25ad26d265e70da73de951489e1edded3192a22d3096",
       "score": {
         "killed": 4,
@@ -301,13 +301,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "6e415031de3e36ee4af1197372cea69f149881ee957f90e92b3c9ded33621019"
+      "tests_digest": "02948c8bffcc3acaefc89cc0241b6309f1a7521d2bf53cf9a92f3feaee3e1851"
     },
     {
       "id": "func/conftest_bounds",
       "name": "conftest_bounds",
-      "line": 199,
-      "end_line": 208,
+      "line": 196,
+      "end_line": 205,
       "hash": "bb7f14b525761782dc0373f893e3958bab73c1d2fdca7a358352382d40b90628",
       "score": {
         "killed": 2,
@@ -316,13 +316,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "6e415031de3e36ee4af1197372cea69f149881ee957f90e92b3c9ded33621019"
+      "tests_digest": "02948c8bffcc3acaefc89cc0241b6309f1a7521d2bf53cf9a92f3feaee3e1851"
     },
     {
       "id": "func/_accepted_config_files",
       "name": "_accepted_config_files",
-      "line": 211,
-      "end_line": 213,
+      "line": 208,
+      "end_line": 210,
       "hash": "520c79ead8de627130cf136d1fac409a1d2d762dd7ea755685dcdf7621948302",
       "score": {
         "killed": 1,
@@ -336,8 +336,8 @@
     {
       "id": "func/_addopts_overrides",
       "name": "_addopts_overrides",
-      "line": 216,
-      "end_line": 219,
+      "line": 213,
+      "end_line": 216,
       "hash": "321cb70f848ab503d4a7b4dbe959c459ea24694780acab177853493d082cbe1e",
       "score": {
         "killed": 0,
@@ -351,8 +351,8 @@
     {
       "id": "func/config_addopts",
       "name": "config_addopts",
-      "line": 222,
-      "end_line": 229,
+      "line": 219,
+      "end_line": 226,
       "hash": "b2745b08a2abdc4f59ea430c1728495035b83886a60d18dfbac5a346fbf67f3a",
       "score": {
         "killed": 2,

@@ -11,6 +11,7 @@ import tomllib
 import uuid
 from collections.abc import Sequence
 
+from mutate4py._digest_inputs import is_data
 from mutate4py._git_tracked import tracked_files
 from mutate4py._manifest import strip_manifest
 from mutate4py._py_tree import walkable_dirs
@@ -62,16 +63,15 @@ def _file_sha(path: str) -> str:
         return hashlib.sha256(_hashable(path, handle.read())).hexdigest()
 
 
-def _py_inputs(root: str, base: str, tracked: frozenset[str] | None) -> list[tuple[str, str]]:
-    """(base-relative path, content sha) for every *.py under `root`, and every git-tracked file under it."""
+def _py_inputs(root: str, base: str) -> list[tuple[str, str]]:
+    """(base-relative path, content sha) for every *.py under `root`."""
     found: list[tuple[str, str]] = []
     for dirpath, dirs, files in os.walk(root):
         dirs[:] = walkable_dirs(dirs)
         for name in files:
-            path = os.path.join(dirpath, name)
-            rel = os.path.relpath(path, base)
-            if name.endswith(".py") or (tracked is not None and rel in tracked):
-                found.append((rel, _file_sha(path)))
+            if name.endswith(".py"):
+                path = os.path.join(dirpath, name)
+                found.append((os.path.relpath(path, base), _file_sha(path)))
     return found
 
 
@@ -80,10 +80,17 @@ def _file_input(path: str, base: str) -> tuple[str, str]:
     return os.path.relpath(path, base), (_file_sha(path) if os.path.isfile(path) else "absent")
 
 
-def _root_inputs(root: str, base: str, tracked: frozenset[str] | None) -> list[tuple[str, str]]:
-    """Inputs under one collection root: every *.py and tracked file beneath a directory, or the one named file."""
+def _tracked_data_inputs(cwd: str, tracked: frozenset[str] | None) -> list[tuple[str, str]]:
+    """(cwd-relative path, sha) of every git-tracked data file under cwd: not Python, a sidecar or tool state."""
+    if tracked is None:
+        return []
+    return [_file_input(os.path.join(cwd, rel), cwd) for rel in sorted(tracked) if is_data(rel)]
+
+
+def _root_inputs(root: str, base: str) -> list[tuple[str, str]]:
+    """Inputs under one collection root: every *.py beneath a directory, or the one named file."""
     if os.path.isdir(root):
-        return _py_inputs(root, base, tracked)
+        return _py_inputs(root, base)
     return [_file_input(root, base)]
 
 
@@ -164,8 +171,9 @@ def fingerprint_inputs(cwd: str, pytest_args: str) -> dict[str, str]:
     tracked = tracked_files(cwd)
     entries: dict[str, str] = {}
     for root in roots:
-        entries.update(_root_inputs(root, cwd, tracked))
+        entries.update(_root_inputs(root, cwd))
         entries.update(_conftest_inputs(root, cwd, bounds))
+    entries.update(_tracked_data_inputs(cwd, tracked))
     entries.update(_config_and_lock_inputs(cwd, roots, tokens))
     entries["<pytest-args>"] = pytest_args
     entries["<python-version>"] = sys.version

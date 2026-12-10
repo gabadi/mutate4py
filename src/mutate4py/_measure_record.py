@@ -17,10 +17,8 @@ __all__ = [
     "core_from_sys_info",
     "dump_record",
     "load_record",
-    "collection_context",
     "file_of_test",
     "module_paths_of",
-    "shared_fixture_context",
     "test_roots",
     "EMPTY_CONTEXT",
     "SHARED_SCOPES",
@@ -30,8 +28,6 @@ _TRACER_CORES = {"CTracer": "ctrace", "PyTracer": "pytrace", "SysMonitor": "sysm
 _CONFTEST = "conftest.py"
 EMPTY_CONTEXT = ""
 SHARED_SCOPES = frozenset({"session", "package"})
-_FIXTURE_CONTEXT = "fixture:"
-_COLLECTION_CONTEXT = "collection:"
 
 
 def core_from_sys_info(sys_info: Iterable[tuple[str, object]]) -> str:
@@ -43,16 +39,6 @@ def core_from_sys_info(sys_info: Iterable[tuple[str, object]]) -> str:
 def file_of_test(nodeid: str) -> str:
     """The test file part of a node id, relative to rootdir like the id itself."""
     return nodeid.split("::", 1)[0]
-
-
-def shared_fixture_context(fixture: str) -> str:
-    """The read context of a shared-scope fixture's setup; its reads reach every test that requests it."""
-    return _FIXTURE_CONTEXT + fixture
-
-
-def collection_context(test_file: str) -> str:
-    """The read context of a test module's collection: its import-time reads belong to the module's tests."""
-    return _COLLECTION_CONTEXT + test_file
 
 
 def module_paths_of(modules: Mapping[str, object]) -> dict[str, str]:

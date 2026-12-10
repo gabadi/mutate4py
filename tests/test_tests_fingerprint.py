@@ -253,6 +253,36 @@ def test_an_option_value_is_the_token_after_its_name_and_nothing_before_it():
 
 
 @pytest.mark.unit
+def test_editing_a_git_tracked_data_file_outside_the_roots_changes_it(tmp_path, monkeypatch):
+    root = _project(tmp_path)
+    (tmp_path / "src" / "rate.txt").write_text("1\n")
+    monkeypatch.setattr("mutate4py._tests_fingerprint.tracked_files", lambda *_: frozenset({"src/rate.txt"}))
+    before = fingerprint_of(root, "tests")
+    (tmp_path / "src" / "rate.txt").write_text("2\n")
+    assert fingerprint_of(root, "tests") != before
+
+
+@pytest.mark.unit
+def test_editing_an_untracked_data_file_outside_the_roots_does_not_change_it(tmp_path, monkeypatch):
+    root = _project(tmp_path)
+    (tmp_path / "src" / "rate.txt").write_text("1\n")
+    monkeypatch.setattr("mutate4py._tests_fingerprint.tracked_files", lambda *_: frozenset())
+    before = fingerprint_of(root, "tests")
+    (tmp_path / "src" / "rate.txt").write_text("2\n")
+    assert fingerprint_of(root, "tests") == before
+
+
+@pytest.mark.unit
+def test_editing_a_git_tracked_manifest_sidecar_does_not_change_it(tmp_path, monkeypatch):
+    root = _project(tmp_path)
+    (tmp_path / "src" / "app.manifest.json").write_text("{}\n")
+    monkeypatch.setattr("mutate4py._tests_fingerprint.tracked_files", lambda *_: frozenset({"src/app.manifest.json"}))
+    before = fingerprint_of(root, "tests")
+    (tmp_path / "src" / "app.manifest.json").write_text('{"written": true}\n')
+    assert fingerprint_of(root, "tests") == before
+
+
+@pytest.mark.unit
 def test_editing_the_lockfile_changes_it(tmp_path):
     root = _project(tmp_path)
     before = fingerprint_of(root, "")
