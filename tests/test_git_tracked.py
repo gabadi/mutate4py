@@ -1,4 +1,4 @@
-"""The git index paths a measurement session reads against (_git_tracked.py); these run real git."""
+"""The git index paths the data-file rule filters against (_git_tracked.py); these run real git."""
 
 import subprocess
 
@@ -24,7 +24,7 @@ def test_tracked_files_is_none_outside_a_git_repository(tmp_path):
 
 
 @pytest.mark.unit
-def test_tracked_files_is_none_when_git_is_missing_so_every_read_under_rootdir_is_kept(monkeypatch):
+def test_tracked_files_is_none_when_git_is_missing(monkeypatch):
     def git_not_installed(*args, **kwargs):
         raise FileNotFoundError("git")
 

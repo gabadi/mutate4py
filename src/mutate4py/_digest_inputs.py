@@ -4,12 +4,9 @@ import os
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from mutate4py._git_tracked import tracked_files
 from mutate4py._importing_tests import AllTests
-from mutate4py._measure_record import (
-    EMPTY_CONTEXT,
-    MeasureRecord,
-    file_of_test,
-)
+from mutate4py._measure_record import MeasureRecord
 from mutate4py._sidecar_io import SIDECAR_SUFFIX
 from mutate4py._tests_digest import DigestInputs
 
@@ -33,7 +30,7 @@ def digest_inputs_from(
         conftests_for=conftests_for,
         support_files=frozenset(_support_files(record, rootdir)),
         importing=dict(importing or {}),
-        data_files_for=_data_files_for(record, rootdir),
+        data_files=frozenset(_data_files(record, rootdir)),
     )
 
 
@@ -50,30 +47,52 @@ def _support_files(record: MeasureRecord, rootdir: str) -> set[str]:
     support = {_relative(path, rootdir) for path in record.support_modules}
     if record.inipath is not None:
         support.add(_relative(record.inipath, rootdir))
-    return support | _data_paths(record.reads.get(EMPTY_CONTEXT, ()), rootdir)
+    return support
 
 
-def _data_files_for(record: MeasureRecord, rootdir: str) -> dict[str, frozenset[str]]:
-    data = {}
-    for test_file, paths in _test_reads(record).items():
-        found = _data_paths(paths, rootdir)
-        if found:
-            data[test_file] = frozenset(found)
-    return data
+def _data_files(record: MeasureRecord, rootdir: str) -> set[str]:
+    """The data files under the folders of the collected test files: git-tracked, or walked outside git."""
+    folders = _collected_folders(record, rootdir)
+    if not folders:
+        return set()
+    listed = tracked_files(rootdir)
+    if listed is None:
+        return _walked(rootdir, folders)
+    return {rel for rel in listed if is_data(rel) and _under_any(rel, folders)}
 
 
-def _test_reads(record: MeasureRecord) -> dict[str, set[str]]:
-    """Per test file, the paths its tests read in their own context."""
-    by_file: dict[str, set[str]] = {}
-    for nodeid in record.requested:
-        by_file.setdefault(file_of_test(nodeid), set()).update(record.reads.get(nodeid, ()))
-    return by_file
+def _collected_folders(record: MeasureRecord, rootdir: str) -> set[str]:
+    """The rootdir-relative directory of each collected test file; a test file directly in rootdir adds none."""
+    return {
+        _relative(os.path.dirname(test_file), rootdir)
+        for test_file in record.test_files
+        if os.path.dirname(test_file).startswith(rootdir + os.sep)
+    }
 
 
-def _data_paths(paths: Iterable[str], rootdir: str) -> set[str]:
-    """The rootdir-relative paths that are data: under rootdir, and not Python, a sidecar or tool state."""
-    relatives = {_relative(path, rootdir) for path in paths if path.startswith(rootdir + os.sep)}
-    return {rel for rel in relatives if is_data(rel)}
+def _under_any(rel: str, folders: Iterable[str]) -> bool:
+    return any(rel.startswith(folder + os.sep) for folder in folders)
+
+
+def _walked(rootdir: str, folders: Iterable[str]) -> set[str]:
+    """Outside git: the visible non-Python files under each folder, pruned of __pycache__ and dot-dirs."""
+    return {
+        _relative(os.path.join(directory, name), rootdir)
+        for folder in folders
+        for directory, names in _walk_visible(os.path.join(rootdir, folder))
+        for name in names
+        if _is_data_name(name)
+    }
+
+
+def _walk_visible(root: str) -> Iterable[tuple[str, list[str]]]:
+    for directory, subdirectories, names in os.walk(root):
+        subdirectories[:] = [name for name in subdirectories if name != "__pycache__" and not name.startswith(".")]
+        yield directory, names
+
+
+def _is_data_name(name: str) -> bool:
+    return not (name.endswith(".py") or name.endswith(SIDECAR_SUFFIX) or name.startswith("."))
 
 
 def is_data(rel: str) -> bool:

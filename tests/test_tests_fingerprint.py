@@ -511,7 +511,7 @@ def test_editing_only_a_manifest_footer_does_not_change_it(tmp_path):
 
 
 @pytest.mark.unit
-def test_every_file_a_digest_reads_is_a_fingerprint_input(digest_project):
+def test_every_test_conftest_and_support_file_is_a_fingerprint_input(digest_project):
     inputs = digest_inputs_from(digest_project.record, reach={})
     named = {*inputs.all_test_files, *inputs.support_files}
     named |= {conftest for conftests in inputs.conftests_for.values() for conftest in conftests}

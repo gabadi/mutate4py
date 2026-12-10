@@ -2,7 +2,6 @@
 
 import json
 import os
-import sys
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from typing import Literal
@@ -93,7 +92,6 @@ class SessionFacts:
     deselected_files: tuple[str, ...] = ()
     imports: tuple[ImportEdge, ...] = ()
     module_paths: dict[str, str] = field(default_factory=dict)
-    reads: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -113,7 +111,6 @@ class MeasureRecord:
     imports: tuple[ImportEdge, ...] = ()
     module_paths: dict[str, str] = field(default_factory=dict)
     session_roots: tuple[str, ...] = ()
-    reads: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 def test_roots(test_files: Iterable[str], rootdir: str) -> set[str]:
@@ -167,15 +164,14 @@ class SessionLog:
         if nodeid not in self._failed:
             self._failed.append(nodeid)
 
-    def finish(self, facts: SessionFacts, tracked: frozenset[str] | None = None) -> MeasureRecord:
-        """The record of the session; `tracked` is the git index under rootdir, or None to keep every read under it."""
+    def finish(self, facts: SessionFacts) -> MeasureRecord:
         tests = {
             nodeid: Timing(duration=sum(phases.values()), setup=phases.get("setup", 0.0))
             for nodeid, phases in self._phases.items()
         }
         conftests = _resolve_all(path for path in facts.plugin_files if os.path.basename(path) == _CONFTEST)
         session_roots = _resolve_all(path for path in facts.plugin_files if os.path.basename(path) != _CONFTEST)
-        resolved = _resolved(facts, tracked)
+        resolved = _resolved(facts)
         return MeasureRecord(
             core=resolved.core,
             collected=resolved.collected,
@@ -192,7 +188,6 @@ class SessionLog:
             imports=resolved.imports,
             module_paths=resolved.module_paths,
             session_roots=session_roots,
-            reads=resolved.reads,
         )
 
 
@@ -204,11 +199,10 @@ def _resolve_all(paths: Iterable[str]) -> tuple[str, ...]:
     return tuple(_resolve(path) for path in paths)
 
 
-def _resolved(facts: SessionFacts, tracked: frozenset[str] | None) -> SessionFacts:
-    rootdir = _resolve(facts.rootdir)
+def _resolved(facts: SessionFacts) -> SessionFacts:
     return replace(
         facts,
-        rootdir=rootdir,
+        rootdir=_resolve(facts.rootdir),
         inipath=_resolve(facts.inipath) if facts.inipath is not None else None,
         module_files=_resolve_all(facts.module_files),
         test_files=tuple(sorted(set(_resolve_all(facts.test_files)))),
@@ -218,37 +212,7 @@ def _resolved(facts: SessionFacts, tracked: frozenset[str] | None) -> SessionFac
             for edge in facts.imports
         ),
         module_paths={name: _resolve(path) for name, path in facts.module_paths.items()},
-        reads=_reads_under(facts.reads, rootdir, tracked),
     )
-
-
-_ENVIRONMENT_PARTS = frozenset({".venv", "site-packages"})
-
-
-def _is_kept(path: str, rootdir: str, tracked: frozenset[str] | None) -> bool:
-    """Whether a read lies under rootdir: git-tracked when the tracked set is known, else not in an environment."""
-    if not path.startswith(rootdir + os.sep):
-        return False
-    if tracked is not None:
-        return os.path.relpath(path, rootdir) in tracked
-    return not _in_environment(path)
-
-
-def _in_environment(path: str) -> bool:
-    """Whether a resolved path lies in the running interpreter's prefix or in a conventional environment directory."""
-    return path.startswith(_resolve(sys.prefix) + os.sep) or not _ENVIRONMENT_PARTS.isdisjoint(path.split(os.sep))
-
-
-def _reads_under(
-    reads: Mapping[str, Iterable[str]], rootdir: str, tracked: frozenset[str] | None
-) -> dict[str, tuple[str, ...]]:
-    """Each context's reads resolved through symlinks, kept under rootdir and, when known, git-tracked; deduplicated."""
-    kept = {}
-    for context, paths in reads.items():
-        resolved = dict.fromkeys(path for path in map(_resolve, paths) if _is_kept(path, rootdir, tracked))
-        if resolved:
-            kept[context] = tuple(resolved)
-    return kept
 
 
 def dump_record(record: MeasureRecord) -> str:
@@ -273,7 +237,6 @@ def load_record(text: str) -> MeasureRecord:
         imports=tuple(_import_edge(edge) for edge in raw["imports"]),
         module_paths=dict(raw["module_paths"]),
         session_roots=tuple(raw["session_roots"]),
-        reads={context: tuple(paths) for context, paths in raw["reads"].items()},
     )
 
 

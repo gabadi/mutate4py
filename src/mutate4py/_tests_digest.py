@@ -20,7 +20,7 @@ class DigestInputs:
     conftests_for: Mapping[str, tuple[str, ...]]
     support_files: frozenset[str]
     importing: Mapping[str, "frozenset[str] | AllTests"] = field(default_factory=dict)
-    data_files_for: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    data_files: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -68,7 +68,6 @@ def function_digest(
     """SHA-256 over sorted (relpath, content SHA-256) pairs for one function."""
     tests = _reaching_tests(inputs, unit, site_lines, static_lines)
     conftests = {c for t in tests for c in inputs.conftests_for[t]}
-    data = {d for t in tests for d in inputs.data_files_for.get(t, frozenset())}
-    relpaths = tests | conftests | inputs.support_files | data
+    relpaths = tests | conftests | inputs.support_files | inputs.data_files
     pairs = sorted((rel, _content_sha(inputs.rootdir, rel)) for rel in relpaths)
     return hashlib.sha256(json.dumps(pairs, separators=(",", ":")).encode()).hexdigest()

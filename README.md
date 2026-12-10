@@ -211,7 +211,7 @@ entry with Survivors is retried once.
 
 The Tests digest is a SHA-256 over the test inputs that can reach the function's covered
 Site lines: the test files the Measurement shows reaching them, their conftests, the
-run's support files, the data files those tests read, the pytest table of `pyproject.toml`
+run's support files, the data files under the folders of the collected test files, the pytest table of `pyproject.toml`
 and the pytest inifile that pytest reads (the first of `pytest.toml`, `.pytest.toml`,
 `pytest.ini`, `.pytest.ini`, `pyproject.toml` with a `[tool.pytest]` table, `tox.ini` with
 `[pytest]`, and `setup.cfg` with `[tool:pytest]` that pytest accepts). `uv.lock` is not a
@@ -220,19 +220,15 @@ re-scores nothing. The run fingerprint still hashes `uv.lock`, so a lockfile cha
 a Measurement. So an edit to a test that reaches a function re-scores that function even though
 the function itself did not change.
 
-A **data file** is a non-Python file under rootdir that a test opened during the
-Measurement. A file no test reads never re-scores a function. In a git repository, a file
-git does not track, or git ignores, never re-scores a function. Outside one, every file
-read under rootdir counts, except files in an environment (a virtualenv or `site-packages`).
+A **data file** is a non-Python file under the folder of a collected test file. A run on
+`tests/unit` collects the files under `tests/unit/**`; a test file directly in rootdir adds
+no folder. Every unit's Tests digest hashes the same data files, whether or not a test reads
+them. In a git repository only git-tracked files count, so a git-ignored file never re-scores
+a function. Outside git, the visible files under those folders count, with `__pycache__` and
+dot-directories pruned. Sidecars (`*.manifest.json`) and files under `.pytest_cache` or
+`.mutate4py` are never data files. Data beside the collected folders, such as `tests/data`
+next to `tests/unit`, is not hashed, so an edit there re-scores nothing.
 
-Read limits: the Measurement sees the reads that Python code makes through `open` and
-`sqlite3.connect`. It does not see a read made in C code or by a subprocess, so such a
-read never re-scores a function. A read made at collection, or in a fixture wider than
-function scope, is credited to every unit, so a change to that file re-scores every unit.
-A relative path is credited as the file it names in the working directory when the read
-happens. The audit event does not carry the `dir_fd` of `os.open`, so a relative name opened
-with `dir_fd` is credited under the working directory. It can name the wrong file, so an edit
-to the file it really opened may not re-score its unit.
 In a git repository the run fingerprint hashes every git-tracked data file under the
 working directory, even outside the collection roots, so a change to one forces a
 Measurement. Outside a git repository the run fingerprint hashes only `*.py` under the

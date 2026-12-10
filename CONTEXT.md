@@ -59,18 +59,19 @@ alone; behaviour-affecting edits change it.
 **Tests digest**:
 A Function unit's SHA-256 over the test inputs that can reach its covered Sites: the
 test files the Measurement shows reaching its lines (the Importing tests for a static line),
-their conftests, the Support files, the Data files those tests read, the pytest table of
+their conftests, the Support files, the Data files under the collected test folders, the pytest table of
 `pyproject.toml`, and the pytest inifile that pytest reads. Stored beside the Function
 unit's score. A stored digest that no longer matches the fresh one re-scores that unit
 (ADR 0029). `uv.lock` is not an input.
 
 **Data file**:
-A non-Python file under rootdir that a test opened during the Measurement. It is credited
-to the test files whose tests read it. In a git repository, only a file git tracks counts.
+A non-Python file under the folder of a collected test file: git-tracked in a git
+repository, visible outside one. Every Function unit's Tests digest hashes the same Data
+files, read or not.
 
 **Support file**:
-A file that every Function unit's Tests digest reads: an imported helper module, the
-pytest inifile, or a file read outside any test (at import time).
+A file that every Function unit's Tests digest reads: an imported helper module, or the
+pytest inifile.
 
 **Differential rerun**:
 Re-testing only the Sites whose Function unit changed since the last Manifest. The

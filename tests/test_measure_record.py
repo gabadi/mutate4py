@@ -1,7 +1,6 @@
 """The Measurement's record format: the pure half of the in-session plugin."""
 
 import os
-import sys
 from types import SimpleNamespace
 
 import pytest
@@ -204,69 +203,6 @@ def test_every_file_path_in_the_record_is_stored_resolved_through_a_symlink(tmp_
     assert record.support_modules == (os.path.join(canonical, "tests", "helpers.py"),)
     assert record.module_paths == {"helpers": os.path.join(canonical, "tests", "helpers.py")}
     assert record.imports[0].importer == os.path.join(canonical, "tests", "test_a.py")
-
-
-@pytest.mark.unit
-def test_reads_are_kept_per_context_and_limited_to_files_under_the_rootdir():
-    facts = _session(
-        reads={
-            "tests/test_a.py::test_x": ("/proj/tests/data/rates.json", "/elsewhere/other.json"),
-            "": ("/proj/tests/data/golden.txt",),
-            "tests/test_b.py::test_y": ("/proj/tests/data/rates.json", "/proj/tests/data/rates.json"),
-        }
-    )
-
-    record = SessionLog().finish(facts)
-
-    assert record.reads == {
-        "tests/test_a.py::test_x": ("/proj/tests/data/rates.json",),
-        "": ("/proj/tests/data/golden.txt",),
-        "tests/test_b.py::test_y": ("/proj/tests/data/rates.json",),
-    }
-
-
-@pytest.mark.unit
-def test_a_read_git_does_not_track_is_dropped_once_the_tracked_set_is_known():
-    facts = _session(
-        reads={"tests/test_a.py::test_x": ("/proj/tests/data/rates.json", "/proj/tests/data/ignored.json")}
-    )
-
-    record = SessionLog().finish(facts, tracked=frozenset({"tests/data/rates.json"}))
-
-    assert record.reads == {"tests/test_a.py::test_x": ("/proj/tests/data/rates.json",)}
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(
-    "environment_read",
-    [
-        "/proj/env/pyvenv.cfg",
-        "/proj/.venv/lib/data.json",
-        "/proj/vendor/site-packages/pkg/data.json",
-    ],
-)
-def test_with_no_tracked_set_a_read_from_an_environment_under_the_rootdir_is_dropped(monkeypatch, environment_read):
-    monkeypatch.setattr(sys, "prefix", "/proj/env")
-    facts = _session(reads={"tests/test_a.py::test_x": ("/proj/tests/data/rates.json", environment_read)})
-
-    record = SessionLog().finish(facts, tracked=None)
-
-    assert record.reads == {"tests/test_a.py::test_x": ("/proj/tests/data/rates.json",)}
-
-
-@pytest.mark.unit
-def test_reads_are_resolved_through_a_symlink_and_survive_the_json_round_trip(tmp_path):
-    real = tmp_path / "real"
-    (real / "tests").mkdir(parents=True)
-    link = tmp_path / "link"
-    link.symlink_to(real, target_is_directory=True)
-    read = os.path.join(link, "tests", "rates.json")
-    facts = _session(rootdir=str(link), reads={"tests/test_a.py::test_x": (read,)})
-
-    record = SessionLog().finish(facts)
-
-    assert record.reads == {"tests/test_a.py::test_x": (os.path.join(os.path.realpath(real), "tests", "rates.json"),)}
-    assert load_record(dump_record(record)) == record
 
 
 @pytest.mark.unit

@@ -55,14 +55,11 @@ except Exception:
 cov.start()
 try:
     from mutate4py._import_recorder import ImportRecorder
-    from mutate4py._read_recorder import ReadRecorder
     imports = ImportRecorder()
     imports.install()
-    reads = ReadRecorder()
-    reads.install()
     import pytest
     from mutate4py._measure_plugin import MeasurePlugin
-    status = pytest.main(sys.argv[2:], plugins=[MeasurePlugin(cov, config["record_file"], imports, reads)])
+    status = pytest.main(sys.argv[2:], plugins=[MeasurePlugin(cov, config["record_file"], imports)])
 finally:
     cov.stop()
     cov.save()

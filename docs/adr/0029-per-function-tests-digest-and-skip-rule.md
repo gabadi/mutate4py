@@ -1,6 +1,6 @@
 # A per-function tests digest decides whether a scored function is still proven
 
-The `tests_digest` of a function hashes the test files that reach its covered Site lines (for a static Site, its Importing tests), their conftests, the support files and the data files those tests read (see README). Reads made at collection, or in a fixture wider than function scope, belong to the Empty context, which every unit reaches. A function whose Unit hash and digest did not change is skipped, and a run whose Fingerprint record entry proves its Manifest skips its Measurement.
+The `tests_digest` of a function hashes the test files that reach its covered Site lines (for a static Site, its Importing tests), their conftests, the support files and the data files under the folders of the collected test files (see README). Every unit hashes the same data files. A function whose Unit hash and digest did not change is skipped, and a run whose Fingerprint record entry proves its Manifest skips its Measurement.
 
 ## Considered Options
 
@@ -22,9 +22,7 @@ The `tests_digest` of a function hashes the test files that reach its covered Si
 - **Write the state folder's `.gitignore` only when the record is created.** A folder an earlier run left (the fork server's scratch directory) never gets one (#136).
 - **Skip a function that has no scored Mutant.** Skipping it would block the no-change skip, so an Unscored function is scored, not skipped.
 - **Per-distribution pins of the third-party packages each test imports, in place of `uv.lock`.** A module an earlier test loaded emits no import event, so the import cannot be attributed to each test. A dependency upgrade also does not justify a re-score, because the test gates catch what it breaks.
-- **Walk every non-Python file under the test folders for data files.** A file that no test reads re-scores each unit beside it, and so does a git-ignored file.
-- **Count every read under rootdir, git-ignored files included.** A git-ignored file that a run rewrites would re-score its units on every run.
-- **Credit a collection-time read only to the test module that imported it.** Only the first module to import a helper would get the read, so an edit to that helper would miss the other modules that use it.
-- **Credit a shared fixture's reads only to the tests that request it by name.** A fixture set up through `request.getfixturevalue` is not in `item.fixturenames`, so its reads would be missed.
+- **Walk every non-Python file under the test folders inside git, for data files.** A git-ignored file that a run writes (a cache or a report) would re-score every unit on each run. The git index lists only what the repository tracks, so the walk is used outside git alone.
+- **Per-test read tracking.** An audit hook credits each file a test opens to that test, and it misses reads it cannot see. A helper cached by an earlier test is not read again, so a later test that uses it gets no credit (cached helper reads). A read made by a subprocess does not reach the hook (subprocess reads). Under xdist, each worker's hook records only the reads of its own tests (xdist workers).
 - **Hash every accepted config file in full.** Pytest reads one inifile. An edit to an unread one would change the run fingerprint and force a Measurement that changes no unit.
 - **Keep `uv.lock` as a digest input.** A lockfile change would re-score every unit. The test gates catch a dependency upgrade that changes test results.

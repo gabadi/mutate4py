@@ -4,18 +4,14 @@
 
 ### Changed
 
-- The tests digest's data files are the non-Python files that a test opened during the Measurement, not every non-Python file under the test folders (the folder walk of ADR 0029 is rejected). A data file is credited to the test files whose tests read it, and re-scores the units those test files reach. In a git repository, a file git does not track never re-scores a unit. Outside one, every file read under rootdir counts, except files in an environment (a virtualenv or `site-packages`). The README's Tests digest section lists the read limits.
+- The tests digest's data files are the git-tracked non-Python files under the folders of the collected test files, and every unit's digest hashes the same set. A run on `tests/unit` takes the files under `tests/unit/**`. A file outside those folders, such as `tests/data` beside `tests/unit`, never re-scores a unit. Sidecars, files under `.pytest_cache` or `.mutate4py`, and git-ignored files are not data files. Outside git, the visible non-Python files under the collected folders are walked, with `__pycache__` and dot-directories pruned. The README's Tests digest section lists the limits.
 - `uv.lock` is no longer a tests digest input. A lockfile change re-scores nothing: a dependency upgrade can change test results, and the normal test gates catch that.
-- The digest no longer includes `uv.lock`, so every stored digest that included it changes once. The first run after upgrading re-scores each such unit once. This is a one-time cost.
+- The digest's inputs changed, so every stored digest changes once. The first run after upgrading re-scores each unit once. This is a one-time cost.
 
 ### Fixed
 
 - The config file that the tests digest hashes is the one pytest reads, in pytest's search order: `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`, `pyproject.toml`, `tox.ini` and `setup.cfg`. Editing a file that pytest does not pick does not re-score a unit.
-- A data file read while a test module is collected, or in a session, package, module or class fixture's setup, is credited to every unit. A session fixture reused through `getfixturevalue` no longer loses its data file reads.
-- A SQLite database that a test connects to is a data file, and a `file:` URI is credited as the database file it names.
-- A relative `open()` or `sqlite3.connect` path is credited as the file it named in the working directory when the read happened. Before, it was resolved at the end of the Measurement, so a test that changed directory and read a relative data file re-scored nothing.
 - A git-tracked data file anywhere under the working directory is in the run fingerprint, so editing it forces a Measurement.
-- Outside a git repository, a read from an environment under rootdir is not a data file.
 
 ## 0.4.1
 

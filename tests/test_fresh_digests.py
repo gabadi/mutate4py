@@ -1,7 +1,5 @@
 """Unit tests for the fresh tests digest of each function in a measured file (_fresh_digests.py)."""
 
-from dataclasses import replace
-
 import pytest
 
 from mutate4py._fresh_digests import fresh_digests
@@ -83,16 +81,12 @@ _RATES = "tests/data/rates.json"
 
 
 @pytest.mark.unit
-def test_a_test_edit_and_a_data_file_edit_each_re_score_only_the_units_that_read_it(digest_project):
+def test_a_test_edit_re_scores_its_unit_and_a_data_file_edit_re_scores_every_unit(digest_project):
     rates = digest_project.root / _RATES
     rates.parent.mkdir(parents=True, exist_ok=True)
     rates.write_text("{}")
-    requested = {"tests/test_calc.py::test_f": ("tmp_path",), "tests/sub/test_more.py::test_g": ("tmp_path",)}
-    record = replace(digest_project.record, requested=requested, reads={"tests/test_calc.py::test_f": (str(rates),)})
     measurement, src = _measured(
-        digest_project,
-        {"tests/test_calc.py::test_f": [2], "tests/sub/test_more.py::test_g": [6]},
-        record=record,
+        digest_project, {"tests/test_calc.py::test_f": [2], "tests/sub/test_more.py::test_g": [6]}
     )
     base = fresh_digests(measurement, src, _CLEAN_CALC)
 
@@ -102,7 +96,7 @@ def test_a_test_edit_and_a_data_file_edit_each_re_score_only_the_units_that_read
     after_data_edit = fresh_digests(measurement, src, _CLEAN_CALC)
 
     assert {unit for unit in base if base[unit] != after_test_edit[unit]} == {"func/f"}
-    assert {unit for unit in after_test_edit if after_test_edit[unit] != after_data_edit[unit]} == {"func/f"}
+    assert {unit for unit in after_test_edit if after_test_edit[unit] != after_data_edit[unit]} == {"func/f", "func/g"}
 
 
 @pytest.mark.unit
