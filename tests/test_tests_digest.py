@@ -30,7 +30,7 @@ def _inputs(root, *, reach=None, all_tests=(), conftests=None, importing=None, d
         conftests_for=conftests_for,
         support_files=frozenset(),
         importing=importing or {},
-        data_files_for=data_files or {},
+        data_files=frozenset(data_files or ()),
     )
 
 
@@ -220,16 +220,14 @@ def test_pyproject_digests_only_the_pytest_table(tmp_path):
     assert function_digest(inputs, UNIT, frozenset({3}), frozenset()) != before
 
 
+_OTHER = FunctionUnit(path="src/other.py", function_id="func/other")
+
+
 @pytest.mark.unit
-def test_data_file_read_by_a_reaching_test_changes_the_digest(tmp_path):
+def test_a_data_file_of_the_test_folders_changes_the_digest_of_a_reaching_unit(tmp_path):
     test_a = _write(tmp_path, "tests/test_app.py", "def test_a():\n    assert handler()\n")
     data = _write(tmp_path, "tests/data/rates.json", '{"a": 1}')
-    inputs = _inputs(
-        tmp_path,
-        reach={SRC: {3: frozenset({test_a})}},
-        all_tests=[test_a],
-        data_files={test_a: frozenset({data})},
-    )
+    inputs = _inputs(tmp_path, reach={SRC: {3: frozenset({test_a})}}, all_tests=[test_a], data_files={data})
     before = function_digest(inputs, UNIT, frozenset({3}), frozenset())
 
     _write(tmp_path, data, '{"a": 2}')
@@ -239,16 +237,30 @@ def test_data_file_read_by_a_reaching_test_changes_the_digest(tmp_path):
 
 
 @pytest.mark.unit
-def test_data_file_read_by_a_test_that_does_not_reach_the_function_leaves_the_digest_unchanged(tmp_path):
+def test_a_data_file_of_the_test_folders_changes_the_digest_of_every_unit(tmp_path):
     test_a = _write(tmp_path, "tests/test_app.py", "def test_a():\n    assert handler()\n")
-    test_b = _write(tmp_path, "tests/test_other.py", "def test_b():\n    assert True\n")
-    other = _write(tmp_path, "tests/data/other.json", "{}")
+    test_b = _write(tmp_path, "tests/test_other.py", "def test_b():\n    assert other()\n")
+    data = _write(tmp_path, "tests/data/rates.json", "{}")
     inputs = _inputs(
         tmp_path,
-        reach={SRC: {3: frozenset({test_a})}},
+        reach={SRC: {3: frozenset({test_a})}, "src/other.py": {4: frozenset({test_b})}},
         all_tests=[test_a, test_b],
-        data_files={test_b: frozenset({other})},
+        data_files={data},
     )
+    before_unit = function_digest(inputs, UNIT, frozenset({3}), frozenset())
+    before_other = function_digest(inputs, _OTHER, frozenset({4}), frozenset())
+
+    _write(tmp_path, data, '{"a": 2}')
+
+    assert function_digest(inputs, UNIT, frozenset({3}), frozenset()) != before_unit
+    assert function_digest(inputs, _OTHER, frozenset({4}), frozenset()) != before_other
+
+
+@pytest.mark.unit
+def test_a_file_outside_the_data_files_leaves_the_digest_unchanged(tmp_path):
+    test_a = _write(tmp_path, "tests/test_app.py", "def test_a():\n    assert handler()\n")
+    other = _write(tmp_path, "tests/data/other.json", "{}")
+    inputs = _inputs(tmp_path, reach={SRC: {3: frozenset({test_a})}}, all_tests=[test_a])
     before = function_digest(inputs, UNIT, frozenset({3}), frozenset())
 
     _write(tmp_path, other, '{"changed": true}')
@@ -258,38 +270,22 @@ def test_data_file_read_by_a_test_that_does_not_reach_the_function_leaves_the_di
 
 
 @pytest.mark.unit
-def test_static_site_digests_the_data_file_of_an_importing_test_file_only(tmp_path):
+def test_a_data_file_changes_the_digest_of_a_static_site_too(tmp_path):
     test_a = _write(tmp_path, "tests/test_app.py", "import app\n")
-    test_b = _write(tmp_path, "tests/test_other.py", "def test_b():\n    assert True\n")
-    data_a = _write(tmp_path, "tests/data/a.json", "{}")
-    data_b = _write(tmp_path, "tests/data/b.json", "{}")
-    inputs = _inputs(
-        tmp_path,
-        all_tests=[test_a, test_b],
-        importing={SRC: frozenset({test_a})},
-        data_files={test_a: frozenset({data_a}), test_b: frozenset({data_b})},
-    )
+    data = _write(tmp_path, "tests/data/a.json", "{}")
+    inputs = _inputs(tmp_path, all_tests=[test_a], importing={SRC: frozenset({test_a})}, data_files={data})
     before = function_digest(inputs, UNIT, frozenset(), frozenset({1}))
 
-    _write(tmp_path, data_b, '{"changed": true}')
-    unchanged = function_digest(inputs, UNIT, frozenset(), frozenset({1}))
-    _write(tmp_path, data_a, '{"changed": true}')
-    changed = function_digest(inputs, UNIT, frozenset(), frozenset({1}))
+    _write(tmp_path, data, '{"changed": true}')
 
-    assert unchanged == before
-    assert changed != before
+    assert function_digest(inputs, UNIT, frozenset(), frozenset({1})) != before
 
 
 @pytest.mark.unit
-def test_a_read_data_file_deleted_since_measurement_gives_a_digest_not_an_error(tmp_path):
+def test_a_data_file_deleted_since_measurement_gives_a_digest_not_an_error(tmp_path):
     test_a = _write(tmp_path, "tests/test_app.py", "def test_a():\n    assert handler()\n")
     data = _write(tmp_path, "tests/data/rates.json", "{}")
-    inputs = _inputs(
-        tmp_path,
-        reach={SRC: {3: frozenset({test_a})}},
-        all_tests=[test_a],
-        data_files={test_a: frozenset({data})},
-    )
+    inputs = _inputs(tmp_path, reach={SRC: {3: frozenset({test_a})}}, all_tests=[test_a], data_files={data})
     before = function_digest(inputs, UNIT, frozenset({3}), frozenset())
 
     (tmp_path / data).unlink()

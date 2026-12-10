@@ -11,20 +11,17 @@ from ._measurement_helpers import measurement_for
 
 _CALC_FILE = "tests/test_calc.py"
 _MORE_FILE = "tests/sub/test_more.py"
-_F = "tests/test_calc.py::test_f"
-_G = "tests/sub/test_more.py::test_g"
 _RATES = "tests/data/rates.json"
-_REQUESTED = {_F: ("tmp_path",), _G: ("tmp_path",)}
-
-
-def _reading(record, reads, requested=_REQUESTED):
-    return dataclasses.replace(record, requested=dict(requested), reads=reads)
 
 
 def _write(root, files):
     for rel, text in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text)
+
+
+def _collecting(digest_project, *rels):
+    return dataclasses.replace(digest_project.record, test_files=tuple(str(digest_project.root / rel) for rel in rels))
 
 
 @pytest.mark.unit
@@ -51,138 +48,182 @@ def test_support_files_are_helpers_under_test_roots_plus_pytest_config(digest_pr
 
 
 @pytest.mark.unit
-def test_a_data_file_read_by_a_test_is_a_data_file_of_its_test_file(digest_project):
+def test_a_data_file_under_a_collected_test_folder_is_a_data_file_of_every_unit(digest_project):
     _write(digest_project.root, {_RATES: "{}"})
-    record = _reading(digest_project.record, {_F: (str(digest_project.root / _RATES),)})
 
-    inputs = digest_inputs_from(record, reach={})
+    inputs = digest_inputs_from(digest_project.record, reach={})
 
-    assert inputs.data_files_for == {_CALC_FILE: frozenset({_RATES})}
+    assert inputs.data_files == frozenset({_RATES})
     assert _RATES not in inputs.support_files
 
 
 @pytest.mark.unit
-def test_a_data_file_no_test_reads_is_neither_a_support_file_nor_a_data_file(digest_project):
-    _write(digest_project.root, {_RATES: "{}"})
-    record = _reading(digest_project.record, {})
+def test_a_data_file_outside_the_collected_test_folders_is_no_data_file(digest_project):
+    _write(digest_project.root, {"apps/a/tests/data/rates.json": "{}", "src/data.json": "{}"})
 
-    inputs = digest_inputs_from(record, reach={})
+    inputs = digest_inputs_from(digest_project.record, reach={})
 
-    assert _RATES not in inputs.support_files
-    assert not any(inputs.data_files_for.values())
+    assert inputs.data_files == frozenset()
 
 
 @pytest.mark.unit
-def test_a_python_file_no_test_reads_is_not_a_support_file(digest_project):
+def test_a_test_file_takes_the_outermost_tests_folder_above_it_as_its_data_root(digest_project):
+    _write(digest_project.root, {"apps/a/tests/unit/data.json": "{}", "apps/a/tests/data/rates.json": "{}"})
+    record = _collecting(digest_project, "apps/a/tests/unit/test_x.py")
+
+    inputs = digest_inputs_from(record, reach={})
+
+    assert inputs.data_files == frozenset({"apps/a/tests/unit/data.json", "apps/a/tests/data/rates.json"})
+
+
+@pytest.mark.unit
+def test_a_subfolder_holding_a_collected_test_file_keeps_its_data_files(digest_project):
+    _write(digest_project.root, {_RATES: "{}", "tests/sub/data.json": "{}"})
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES, "tests/sub/data.json"})
+
+
+@pytest.mark.unit
+def test_outside_git_a_subfolder_whose_test_files_none_were_collected_is_no_data_file(digest_project):
+    _write(
+        digest_project.root,
+        {
+            _RATES: "{}",
+            "tests/browser/test_page.py": "def test_page():\n    pass\n",
+            "tests/browser/data/page.json": "{}",
+        },
+    )
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
+
+
+@pytest.mark.unit
+def test_inside_git_a_subfolder_whose_test_files_none_were_collected_is_no_data_file(digest_project, monkeypatch):
+    _write(digest_project.root, {_RATES: "{}"})
+    tracked = frozenset({_RATES, _CALC_FILE, _MORE_FILE, "tests/browser/test_page.py", "tests/browser/data/page.json"})
+    monkeypatch.setattr("mutate4py._digest_inputs.tracked_files", lambda _rootdir: tracked)
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("ignored", ["tests/browser", "tests/browser/test_page.py", "tests"])
+def test_a_subfolder_an_ignore_path_reaches_keeps_its_data_files(digest_project, ignored):
+    _write(
+        digest_project.root,
+        {
+            _RATES: "{}",
+            "tests/browser/test_page.py": "def test_page():\n    pass\n",
+            "tests/browser/data/page.json": "{}",
+        },
+    )
+    record = dataclasses.replace(digest_project.record, ignored_paths=(str(digest_project.root / ignored),))
+
+    inputs = digest_inputs_from(record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES, "tests/browser/data/page.json"})
+
+
+@pytest.mark.unit
+def test_an_ignore_path_elsewhere_leaves_an_uncollected_subfolder_out(digest_project):
+    _write(
+        digest_project.root,
+        {
+            _RATES: "{}",
+            "tests/browser/test_page.py": "def test_page():\n    pass\n",
+            "tests/browser/data/page.json": "{}",
+        },
+    )
+    record = dataclasses.replace(digest_project.record, ignored_paths=(str(digest_project.root / "tests/helpers"),))
+
+    inputs = digest_inputs_from(record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("disabler", [{"custom_collect_hooks": True}, {"ignored_globs": ("tests/*_slow.py",)}])
+def test_a_collect_hook_or_ignore_glob_keeps_every_uncollected_subfolder(digest_project, disabler):
+    _write(
+        digest_project.root,
+        {
+            _RATES: "{}",
+            "tests/browser/test_page.py": "def test_page():\n    pass\n",
+            "tests/browser/data/page.json": "{}",
+        },
+    )
+    record = dataclasses.replace(digest_project.record, **disabler)
+
+    inputs = digest_inputs_from(record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES, "tests/browser/data/page.json"})
+
+
+@pytest.mark.unit
+def test_a_test_file_directly_in_rootdir_adds_no_folder(digest_project):
+    _write(digest_project.root, {"data.json": "{}"})
+    record = _collecting(digest_project, "test_top.py")
+
+    inputs = digest_inputs_from(record, reach={})
+
+    assert inputs.data_files == frozenset()
+
+
+@pytest.mark.unit
+def test_outside_git_python_sidecars_bytecode_tool_state_and_dotfiles_are_never_data_files(digest_project):
+    _write(
+        digest_project.root,
+        {
+            _RATES: "{}",
+            "tests/data/helper.py": "x = 1\n",
+            "tests/data/calc.py.manifest.json": "{}",
+            "tests/__pycache__/test_calc.cpython-312.pyc": "x",
+            "tests/.pytest_cache/v/cache/lastfailed": "{}",
+            "tests/.mutate4py/fingerprints.json": "{}",
+            "tests/data/.hidden.json": "{}",
+        },
+    )
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
+
+
+@pytest.mark.unit
+def test_inside_git_only_tracked_data_under_a_collected_folder_is_a_data_file(digest_project, monkeypatch):
+    _write(digest_project.root, {_RATES: "{}", "tests/data/scratch.json": "{}", "apps/a/tests/data/rates.json": "{}"})
+    tracked = frozenset(
+        {
+            _RATES,
+            "tests/data/helper.py",
+            "tests/data/calc.py.manifest.json",
+            "tests/.pytest_cache/v/cache/lastfailed",
+            "apps/a/tests/data/rates.json",
+            "uv.lock",
+            _CALC_FILE,
+            _MORE_FILE,
+        }
+    )
+    monkeypatch.setattr("mutate4py._digest_inputs.tracked_files", lambda _rootdir: tracked)
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
+
+
+@pytest.mark.unit
+def test_a_python_file_in_a_data_folder_is_not_a_support_file(digest_project):
     _write(digest_project.root, {"tests/data/script.py": "x = 1\n"})
 
     inputs = digest_inputs_from(digest_project.record, reach={})
 
     assert "tests/data/script.py" not in inputs.support_files
-
-
-@pytest.mark.unit
-def test_a_file_read_outside_any_test_is_a_support_file_that_every_unit_digests(digest_project):
-    _write(digest_project.root, {"tests/golden.txt": "x"})
-    record = _reading(digest_project.record, {"": (str(digest_project.root / "tests/golden.txt"),)})
-
-    inputs = digest_inputs_from(record, reach={})
-
-    assert "tests/golden.txt" in inputs.support_files
-
-
-@pytest.mark.unit
-def test_a_file_read_through_a_shared_fixture_belongs_to_each_test_file_that_requests_it(digest_project):
-    _write(digest_project.root, {_RATES: "{}"})
-    requested = {_F: ("shared_db",), _G: ("shared_db",)}
-    record = _reading(digest_project.record, {"fixture:shared_db": (str(digest_project.root / _RATES),)}, requested)
-
-    inputs = digest_inputs_from(record, reach={})
-
-    assert inputs.data_files_for == {_CALC_FILE: frozenset({_RATES}), _MORE_FILE: frozenset({_RATES})}
-
-
-@pytest.mark.unit
-def test_a_non_python_file_outside_the_test_roots_is_a_data_file_once_a_test_reads_it(digest_project):
-    _write(digest_project.root, {"src/data.json": "{}", "acceptance/steps/table.json": "{}"})
-    record = _reading(
-        digest_project.record,
-        {_F: (str(digest_project.root / "src/data.json"), str(digest_project.root / "acceptance/steps/table.json"))},
-    )
-
-    inputs = digest_inputs_from(record, reach={})
-
-    assert inputs.data_files_for[_CALC_FILE] == frozenset({"src/data.json", "acceptance/steps/table.json"})
-
-
-@pytest.mark.unit
-def test_python_sources_manifest_sidecars_and_bytecode_are_never_data_files(digest_project):
-    _write(
-        digest_project.root,
-        {
-            "tests/data/helper.py": "x = 1\n",
-            "tests/data/calc.py.manifest.json": "{}",
-            "tests/__pycache__/test_calc.cpython-312.pyc": "x",
-        },
-    )
-    root = digest_project.root
-    record = _reading(
-        digest_project.record,
-        {
-            _F: (
-                str(root / "tests/data/helper.py"),
-                str(root / "tests/data/calc.py.manifest.json"),
-                str(root / "tests/__pycache__/test_calc.cpython-312.pyc"),
-            )
-        },
-    )
-
-    inputs = digest_inputs_from(record, reach={})
-
-    assert not any(inputs.data_files_for.values())
-    assert "tests/data/helper.py" not in inputs.support_files
-
-
-@pytest.mark.unit
-def test_a_file_outside_the_rootdir_is_never_a_data_file(digest_project):
-    record = _reading(digest_project.record, {_F: ("/elsewhere/rates.json",)})
-
-    inputs = digest_inputs_from(record, reach={})
-
-    assert not any(inputs.data_files_for.values())
-
-
-@pytest.mark.unit
-def test_every_file_a_test_reads_in_the_record_is_a_data_file_of_its_test_file(digest_project):
-    _write(digest_project.root, {_RATES: "{}"})
-    record = _reading(digest_project.record, {_F: (str(digest_project.root / _RATES),)})
-
-    inputs = digest_inputs_from(record, reach={})
-
-    assert inputs.data_files_for == {_CALC_FILE: frozenset({_RATES})}
-
-
-@pytest.mark.unit
-def test_a_test_of_one_app_does_not_carry_the_data_another_app_reads(digest_project):
-    _write(digest_project.root, {"apps/a/tests/data/rates.json": "{}", "apps/b/tests/data/other.json": "{}"})
-    root = digest_project.root
-    requested = {
-        "apps/a/tests/unit/test_x.py::test_x": ("tmp_path",),
-        "apps/b/tests/unit/test_y.py::test_y": ("tmp_path",),
-    }
-    record = _reading(
-        digest_project.record,
-        {
-            "apps/a/tests/unit/test_x.py::test_x": (str(root / "apps/a/tests/data/rates.json"),),
-            "apps/b/tests/unit/test_y.py::test_y": (str(root / "apps/b/tests/data/other.json"),),
-        },
-        requested,
-    )
-
-    inputs = digest_inputs_from(record, reach={})
-
-    assert inputs.data_files_for["apps/a/tests/unit/test_x.py"] == frozenset({"apps/a/tests/data/rates.json"})
-    assert inputs.data_files_for["apps/b/tests/unit/test_y.py"] == frozenset({"apps/b/tests/data/other.json"})
 
 
 @pytest.mark.unit
@@ -192,6 +233,46 @@ def test_a_lockfile_is_never_a_support_file(digest_project):
     inputs = digest_inputs_from(digest_project.record, reach={})
 
     assert "uv.lock" not in inputs.support_files
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("lockfile", ["uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock"])
+def test_a_lockfile_under_a_collected_test_folder_is_no_data_file(digest_project, lockfile):
+    _write(digest_project.root, {f"tests/data/{lockfile}": "version = 1\n", _RATES: "{}"})
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
+
+
+@pytest.mark.unit
+def test_outside_git_venv_and_node_modules_under_a_test_root_are_no_data_files(digest_project):
+    _write(
+        digest_project.root,
+        {_RATES: "{}", "tests/venv/lib/pkg.json": "{}", "tests/node_modules/dep/index.json": "{}"},
+    )
+
+    inputs = digest_inputs_from(digest_project.record, reach={})
+
+    assert inputs.data_files == frozenset({_RATES})
+
+
+@pytest.mark.unit
+def test_a_measurement_lists_the_git_paths_once_for_all_its_digest_inputs(digest_project, monkeypatch):
+    listings = []
+
+    def listed(rootdir):
+        listings.append(rootdir)
+        return frozenset()
+
+    monkeypatch.setattr("mutate4py._digest_inputs.tracked_files", listed)
+    src = str(digest_project.root / "src" / "calc.py")
+    measurement = measurement_for(src, {"tests/test_calc.py::test_f": [2]}, record=digest_project.record)
+
+    measurement.digest_inputs()
+    measurement.digest_inputs()
+
+    assert len(listings) == 1
 
 
 @pytest.mark.unit
@@ -208,7 +289,7 @@ def test_measurement_reach_maps_each_covered_line_to_the_test_files_that_reached
     src = str(digest_project.root / "src" / "calc.py")
     measurement = measurement_for(
         src,
-        {_F: [2], _G: [2], "": [1]},
+        {"tests/test_calc.py::test_f": [2], "tests/sub/test_more.py::test_g": [2], "": [1]},
         record=digest_project.record,
     )
 
@@ -227,34 +308,3 @@ def test_acceptance_helpers_and_source_files_never_enter_the_support_set(digest_
 
     assert not any(rel.startswith("acceptance/") for rel in inputs.support_files)
     assert "src/calc.py" not in inputs.support_files
-
-
-@pytest.mark.unit
-def test_a_manifest_sidecar_read_by_a_test_is_never_a_data_file(digest_project):
-    _write(digest_project.root, {"tests/data/calc.py.manifest.json": "{}", _RATES: "{}"})
-    root = digest_project.root
-    record = _reading(
-        digest_project.record,
-        {_F: (str(root / "tests/data/calc.py.manifest.json"), str(root / _RATES))},
-    )
-
-    inputs = digest_inputs_from(record, reach={})
-
-    assert inputs.data_files_for == {_CALC_FILE: frozenset({_RATES})}
-
-
-@pytest.mark.unit
-def test_pytest_cache_and_the_state_folder_are_never_data_files_even_when_read_before_they_exist(digest_project):
-    root = digest_project.root
-    record = _reading(
-        digest_project.record,
-        {
-            _F: (str(root / ".pytest_cache/v/cache/lastfailed"), str(root / ".mutate4py/fingerprints.json")),
-            "": (str(root / ".pytest_cache/v/cache/nodeids"),),
-        },
-    )
-
-    inputs = digest_inputs_from(record, reach={})
-
-    assert not any(inputs.data_files_for.values())
-    assert not any(path.startswith((".pytest_cache", ".mutate4py")) for path in inputs.support_files)

@@ -31,6 +31,14 @@ def _nested_pytest_loads_only_named_plugins(request, monkeypatch):
     _set_nested_env(monkeypatch)
 
 
+@pytest.fixture(autouse=True)
+def _unit_tests_see_no_git_index(request, monkeypatch):
+    """A unit test sees no git listing, so the fingerprint starts no git process; a system test runs real git."""
+    if request.node.get_closest_marker("system") is None:
+        monkeypatch.setattr("mutate4py._tests_fingerprint.tracked_files", lambda _rootdir: None)
+        monkeypatch.setattr("mutate4py._digest_inputs.tracked_files", lambda _rootdir: None)
+
+
 @pytest.fixture(scope="module")
 def nested_pytest_env_for_module():
     with pytest.MonkeyPatch.context() as mp:

@@ -1,12 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.4.2
 
 ### Changed
 
-- The tests digest's data files are the files that a test opened during the Measurement, not every non-Python file under the test folders (amends ADR 0029). A data file re-scores only the units whose reaching tests read it. A file no test reads, and a file git ignores, never re-scores a unit.
-- `uv.lock` is no longer a tests digest input. A lockfile change re-scores nothing: a dependency upgrade can change test results, and the normal test gates catch that.
-- The first run after upgrading re-scores each unit whose stored digest no longer matches. This is a one-time cost.
+- The tests digest's data files are the non-Python files under the outermost `tests` or `test` folder above each collected test file that git tracks or does not ignore, and every unit's digest hashes the same set. Outside git, the visible files are walked, with dot-files and dot-directories left out. A run on `tests/unit` takes `tests/data` beside it, because that folder holds no test file. A subfolder whose test files none of this run collected, such as `tests/browser` beside a run on `tests/unit`, is left out, so an edit there re-scores nothing. A subfolder that a `norecursedirs` pattern matches, or that an `--ignore` or `collect_ignore` path reaches, stays in. A run with an `--ignore-glob` or a collect hook leaves out no subfolder. Sidecars, lockfiles, git-ignored files, and files under `__pycache__`, `venv`, `node_modules`, `.pytest_cache`, `.mutate4py` or `.venv` are not data files. The README's Tests digest section lists the limits.
+- `uv.lock` is not an input to the tests digest or the run fingerprint. A lockfile change forces no Measurement and re-scores nothing: the test gates cover dependency changes.
+- The digest's inputs changed, so every stored digest changes once. The first run after upgrading re-scores each unit once. This is a one-time cost.
+
+### Fixed
+
+- The config file that the tests digest hashes is the one pytest reads, in pytest's search order: `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`, `pyproject.toml`, `tox.ini` and `setup.cfg`. Editing a file that pytest does not pick does not re-score a unit.
+- A data file anywhere under the working directory that git tracks or does not ignore is in the run fingerprint, so editing it forces a Measurement. A new file that git does not yet track counts, and a git-ignored file does not.
 
 ## 0.4.1
 

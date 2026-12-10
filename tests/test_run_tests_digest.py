@@ -285,7 +285,7 @@ def test_a_file_outside_the_test_roots_re_scores_nothing_once_a_digest_is_stored
 
 
 @pytest.mark.system
-def test_an_edit_to_a_non_python_file_under_the_tests_that_no_test_reads_re_scores_nothing(tmp_path, caplog):
+def test_an_edit_to_a_non_python_file_under_a_collected_test_folder_re_scores_every_unit(tmp_path, caplog):
     caplog.set_level(logging.INFO)
     src_path = _write_two_function_project(tmp_path)
     _write_files(tmp_path, {"tests/data/rates.json": '{"rate": 1}\n'})
@@ -297,8 +297,9 @@ def test_an_edit_to_a_non_python_file_under_the_tests_that_no_test_reads_re_scor
     rc = _run(src_path, FakeExecutor("killed"), manifest_file=False)
 
     assert rc == 0
-    assert _rescored_ids(caplog) == set()
-    assert _digests(src_path) == first
+    assert _rescored_ids(caplog) == {"func/f", "func/g"}
+    assert _digests(src_path)["func/f"] != first["func/f"]
+    assert _digests(src_path)["func/g"] != first["func/g"]
 
 
 @pytest.mark.system

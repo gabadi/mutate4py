@@ -211,10 +211,33 @@ entry with Survivors is retried once.
 
 The Tests digest is a SHA-256 over the test inputs that can reach the function's covered
 Site lines: the test files the Measurement shows reaching them, their conftests, the
-run's support files, the data files those tests read, the pytest table of `pyproject.toml`
-and the pytest ini file. `uv.lock` is not an input: a dependency upgrade is caught by the
-test gates, so a lockfile change re-scores nothing. So an edit to a test that reaches a
-function re-scores that function even though the function itself did not change.
+run's support files, the data files of the test roots (below), the pytest table of `pyproject.toml`
+and the pytest inifile that pytest reads (the first of `pytest.toml`, `.pytest.toml`,
+`pytest.ini`, `.pytest.ini`, `pyproject.toml` with a `[tool.pytest]` table, `tox.ini` with
+`[pytest]`, and `setup.cfg` with `[tool:pytest]` that pytest accepts). `uv.lock` is not an input
+to the Tests digest or the run fingerprint: the test gates cover dependency changes. So an edit to
+a test that reaches a function re-scores that function even though the function itself did not
+change.
+
+A **data file** is a non-Python file under the outermost `tests` or `test` folder above a collected
+test file. A test file with no such folder above it counts its own folder, and a test file directly
+in rootdir adds no folder. A run on `tests/unit` therefore takes every file under `tests`, so
+`tests/data` beside `tests/unit` is hashed. A subfolder whose test files none of this run collected
+is left out: a run on `tests/unit` does not hash `tests/browser/**` when `tests/browser` holds test
+files that were not collected, so an edit there re-scores nothing. That exclusion does not apply to
+a subfolder that a `norecursedirs` pattern matches, or that an `--ignore` or `collect_ignore` path
+reaches, and a run with an `--ignore-glob` or a collect hook leaves out no subfolder. Every unit's
+Tests digest hashes the same data files, whether or not a test reads them. In a git repository only
+files that git tracks or does not ignore count, so a git-ignored file never re-scores a function and
+a new fixture counts before it is committed. Outside git, the visible files under those folders
+count, with dot-files and dot-directories left out. Sidecars (`*.manifest.json`), lockfiles, and
+files under `__pycache__`, `venv`, `node_modules`, `.pytest_cache`, `.mutate4py` or `.venv` are never
+data files.
+
+In a git repository the run fingerprint hashes every data file under the working directory that
+git tracks or does not ignore, even outside the collection roots, so a change to one forces a
+Measurement. Outside a git repository the run fingerprint hashes only `*.py` under the
+roots, so a change to a data file alone does not stop a whole-run skip.
 
 A function whose Unit hash and digest are both unchanged is **skipped**, even when it
 records Survivors. Its recorded Survivors print under `Recorded survivors (function unchanged, not re-run):`,
