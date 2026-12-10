@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "module_hash": "224f2bb07f7fe7278aaa3ce8671275e8bfc8fc58a4d8417ab2362c9b74e6d1fe",
+  "source_sha256": "c824d485afbf6e7abd1ca7afc6a82d243c681ab83234d67189da504c951caf84",
+  "functions": [
+    {
+      "id": "func/tracked_files",
+      "name": "tracked_files",
+      "line": 9,
+      "end_line": 17,
+      "hash": "26a4183f8cabfba2f0002d5b2faedb9a92faa342c9bc9f1fa46410048285b1ad",
+      "score": {
+        "killed": 4,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "73285cf3d869ee10d77b583430a6c88ea6bf1bf7c3ea5d5a94ea8d29345dcb8b"
+    }
+  ]
+}

@@ -59,10 +59,10 @@ alone; behaviour-affecting edits change it.
 **Tests digest**:
 A Function unit's SHA-256 over the test inputs that can reach its covered Sites: the
 test files the Measurement shows reaching its lines (the Importing tests for a static line),
-their conftests, the run's support files (imported helper modules, and every non-Python file
-under the test folders), the pytest table of `pyproject.toml`, the pytest ini file and `uv.lock`. Stored
+their conftests, the run's support files (imported helper modules), the git-tracked non-Python files those tests read
+(their data files), the pytest table of `pyproject.toml` and the pytest ini file. Stored
 beside the Function unit's score. A stored digest that no longer matches the fresh one
-re-scores that unit (ADR 0029).
+re-scores that unit (ADR 0029). `uv.lock` is not an input.
 
 **Differential rerun**:
 Re-testing only the Sites whose Function unit changed since the last Manifest. The

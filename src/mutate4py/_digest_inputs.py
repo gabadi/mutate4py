@@ -5,14 +5,15 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from mutate4py._importing_tests import AllTests
-from mutate4py._measure_record import MeasureRecord
+from mutate4py._measure_record import MeasureRecord, file_of_test, shared_fixture_context
 from mutate4py._sidecar_io import SIDECAR_SUFFIX
 from mutate4py._tests_digest import DigestInputs
 
 __all__ = ["digest_inputs_from"]
 
-_LOCKFILE = "uv.lock"
-_TEST_FOLDER_NAMES = frozenset({"tests", "test"})
+_GLOBAL_CONTEXT = ""
+_NOT_DATA_SUFFIXES = (".py", ".pyc", SIDECAR_SUFFIX)
+_TOOL_STATE_DIRS = frozenset({".pytest_cache", ".mutate4py"})
 
 
 def digest_inputs_from(
@@ -29,6 +30,7 @@ def digest_inputs_from(
         conftests_for=conftests_for,
         support_files=frozenset(_support_files(record, rootdir)),
         importing=dict(importing or {}),
+        data_files_for=_data_files_for(record, rootdir),
     )
 
 
@@ -45,49 +47,37 @@ def _support_files(record: MeasureRecord, rootdir: str) -> set[str]:
     support = {_relative(path, rootdir) for path in record.support_modules}
     if record.inipath is not None:
         support.add(_relative(record.inipath, rootdir))
-    if os.path.isfile(os.path.join(rootdir, _LOCKFILE)):
-        support.add(_LOCKFILE)
-    return support | _data_files(record, rootdir)
+    return support | _data_paths(record.reads.get(_GLOBAL_CONTEXT, ()), rootdir)
 
 
-def _data_files(record: MeasureRecord, rootdir: str) -> set[str]:
-    return {_relative(path, rootdir) for root in _test_folders(record, rootdir) for path in _data_paths(root)}
+def _data_files_for(record: MeasureRecord, rootdir: str) -> dict[str, frozenset[str]]:
+    data = {}
+    for test_file, paths in _test_reads(record).items():
+        found = _data_paths(paths, rootdir)
+        if found:
+            data[test_file] = frozenset(found)
+    return data
 
 
-def _test_folders(record: MeasureRecord, rootdir: str) -> set[str]:
-    return {folder for test_file in record.test_files if (folder := _test_folder(test_file, rootdir)) is not None}
+def _test_reads(record: MeasureRecord) -> dict[str, set[str]]:
+    """Per test file, the paths its tests read: their own reads, and those of the shared fixtures they request."""
+    by_file: dict[str, set[str]] = {}
+    for nodeid, names in record.requested.items():
+        paths = set(record.reads.get(nodeid, ()))
+        for name in names:
+            paths.update(record.reads.get(shared_fixture_context(name), ()))
+        by_file.setdefault(file_of_test(nodeid), set()).update(paths)
+    return by_file
 
 
-def _test_folder(test_file: str, rootdir: str) -> str | None:
-    directory = os.path.dirname(test_file)
-    named = None
-    candidate = directory
-    while candidate.startswith(rootdir + os.sep):
-        if os.path.basename(candidate) in _TEST_FOLDER_NAMES:
-            named = candidate
-        candidate = os.path.dirname(candidate)
-    if named is not None:
-        return named
-    return directory if directory.startswith(rootdir + os.sep) else None
+def _data_paths(paths: Iterable[str], rootdir: str) -> set[str]:
+    """The rootdir-relative paths that are data: under rootdir, and not Python, a sidecar or tool state."""
+    relatives = {_relative(path, rootdir) for path in paths if path.startswith(rootdir + os.sep)}
+    return {rel for rel in relatives if _is_data(rel)}
 
 
-def _data_paths(root: str) -> list[str]:
-    return [
-        os.path.join(directory, name)
-        for directory, names in _walk_visible(root)
-        for name in names
-        if _is_data_name(name)
-    ]
-
-
-def _is_data_name(name: str) -> bool:
-    return not (name.endswith(".py") or name.endswith(SIDECAR_SUFFIX) or name.startswith("."))
-
-
-def _walk_visible(root: str) -> Iterable[tuple[str, list[str]]]:
-    for directory, subdirectories, names in os.walk(root):
-        subdirectories[:] = [name for name in subdirectories if name != "__pycache__" and not name.startswith(".")]
-        yield directory, names
+def _is_data(rel: str) -> bool:
+    return not rel.endswith(_NOT_DATA_SUFFIXES) and _TOOL_STATE_DIRS.isdisjoint(rel.split(os.sep))
 
 
 def _relative(path: str, rootdir: str) -> str:

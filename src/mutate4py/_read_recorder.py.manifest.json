@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "module_hash": "bacffc9239d0143d1c3748fd8b11163d6303df69268ef5ed2034b93c7924c345",
+  "source_sha256": "ed3e4cb448ef8de45a0ed25f358b3dc98576514f8a13f87e710a460834febc16",
+  "functions": [
+    {
+      "id": "class/ReadRecorder",
+      "name": "ReadRecorder",
+      "line": 13,
+      "end_line": 39,
+      "hash": "0ab3bf2b27a1289875219235fb766a9d0cda0a38b841abf2d8a0a4d5dec28cc4",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "d6c185ae238558b0621918e81bc69ae1a7878cf34a1267032cc3972188197a31"
+    },
+    {
+      "id": "func/ReadRecorder.__init__",
+      "name": "__init__",
+      "line": 14,
+      "end_line": 16,
+      "hash": "b315c56fa9e4abbe84942b8918c273e562bffacc3b124e141c79471159a21f83",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "d6c185ae238558b0621918e81bc69ae1a7878cf34a1267032cc3972188197a31"
+    },
+    {
+      "id": "func/ReadRecorder.current",
+      "name": "current",
+      "line": 19,
+      "end_line": 20,
+      "hash": "4e6c8b49e165f047038bf1b2cfff95ddc9aa17e05ac9275c5dcd1e003e932d6c",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "d6c185ae238558b0621918e81bc69ae1a7878cf34a1267032cc3972188197a31"
+    },
+    {
+      "id": "func/ReadRecorder.reads",
+      "name": "reads",
+      "line": 23,
+      "end_line": 24,
+      "hash": "ef295985b63f711f54332301c49d137766d8c92824abfadffe5f4bfc33755387",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "d6c185ae238558b0621918e81bc69ae1a7878cf34a1267032cc3972188197a31"
+    },
+    {
+      "id": "func/ReadRecorder.switch",
+      "name": "switch",
+      "line": 26,
+      "end_line": 28,
+      "hash": "2a3cfd49528e721dc4e7b8c47999f738b3c9a5b595cb2f7ac556255a9f9867b5",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "d6c185ae238558b0621918e81bc69ae1a7878cf34a1267032cc3972188197a31"
+    },
+    {
+      "id": "func/ReadRecorder.install",
+      "name": "install",
+      "line": 30,
+      "end_line": 31,
+      "hash": "e0bbf80250d89103bdb558bb053d57820712bb7e14b49336029a8cfe347357e6",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "d6c185ae238558b0621918e81bc69ae1a7878cf34a1267032cc3972188197a31"
+    },
+    {
+      "id": "func/ReadRecorder.observe",
+      "name": "observe",
+      "line": 33,
+      "end_line": 39,
+      "hash": "c08d8d982deff79e56ec7959bbc18b4bb770689926b3af4f0fac01d3050365d5",
+      "score": {
+        "killed": 7,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "dd3ba0c4dfe985901c6bd94e677411cfefc41d426ff95d13389394be0150fdbc"
+    },
+    {
+      "id": "func/_path_of",
+      "name": "_path_of",
+      "line": 42,
+      "end_line": 46,
+      "hash": "4c5365116bb5134d7ed577296f7f3a5d1336ce34e47fce03fd71d28aaacebf61",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "d6c185ae238558b0621918e81bc69ae1a7878cf34a1267032cc3972188197a31"
+    },
+    {
+      "id": "func/_is_write",
+      "name": "_is_write",
+      "line": 49,
+      "end_line": 55,
+      "hash": "12469d3b5ee5fb73f7ae26206f0dbc0f215897eb4df3c1b9cda291dc62b74012",
+      "score": {
+        "killed": 6,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "dd3ba0c4dfe985901c6bd94e677411cfefc41d426ff95d13389394be0150fdbc"
+    }
+  ]
+}

@@ -5,22 +5,26 @@ import time
 
 import pytest
 
+from mutate4py._git_tracked import tracked_files
 from mutate4py._measure_record import (
+    SHARED_SCOPES,
     SessionFacts,
     SessionLog,
     core_from_sys_info,
     dump_record,
     module_paths_of,
+    shared_fixture_context,
 )
 
 __all__ = ["MeasurePlugin"]
 
 
 class MeasurePlugin:
-    def __init__(self, cov, record_path: str, imports) -> None:
+    def __init__(self, cov, record_path: str, imports, reads) -> None:
         self._cov = cov
         self._record_path = record_path
         self._imports = imports
+        self._reads = reads
         self._log = SessionLog()
         self._items: list = []
         self._deselected: set[str] = set()
@@ -29,17 +33,22 @@ class MeasurePlugin:
     def pytest_runtest_protocol(self, item, nextitem):
         self._log.test_started(item.nodeid, item.fixturenames)
         self._cov.switch_context(item.nodeid)
+        self._reads.switch(item.nodeid)
         try:
             return (yield)
         finally:
             self._cov.switch_context("")
+            self._reads.switch("")
 
     @pytest.hookimpl(wrapper=True)
     def pytest_fixture_setup(self, fixturedef, request):
         start = time.perf_counter()
+        outer = self._reads.current
+        self._reads.switch(_read_context(fixturedef, outer))
         try:
             return (yield)
         finally:
+            self._reads.switch(outer)
             self._log.fixture_set_up(fixturedef.argname, fixturedef.scope, time.perf_counter() - start)
 
     def pytest_runtest_logreport(self, report) -> None:
@@ -69,9 +78,15 @@ class MeasurePlugin:
             deselected_files=tuple(sorted(self._deselected)),
             imports=self._imports.edges,
             module_paths=module_paths_of(sys.modules),
+            reads=self._reads.reads,
         )
         with open(self._record_path, "w") as f:
-            f.write(dump_record(self._log.finish(facts)))
+            f.write(dump_record(self._log.finish(facts, tracked_files(facts.rootdir))))
+
+
+def _read_context(fixturedef, outer: str) -> str:
+    """A shared-scope fixture's setup is credited to its fixture context; any other setup keeps the test's context."""
+    return shared_fixture_context(fixturedef.argname) if fixturedef.scope in SHARED_SCOPES else outer
 
 
 def _files(modules) -> tuple[str, ...]:

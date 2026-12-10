@@ -295,14 +295,24 @@ layer = "primitives"
 depends_on = []
 
 [[modules]]
+path = "mutate4py._git_tracked"
+layer = "primitives"
+depends_on = []
+
+[[modules]]
 path = "mutate4py._measure_plugin"
 layer = "primitives"
-depends_on = ["mutate4py._measure_record"]
+depends_on = ["mutate4py._measure_record", "mutate4py._git_tracked"]
 
 [[modules]]
 path = "mutate4py._import_recorder"
 layer = "primitives"
 depends_on = ["mutate4py._measure_record"]
+
+[[modules]]
+path = "mutate4py._read_recorder"
+layer = "primitives"
+depends_on = []
 
 [[modules]]
 path = "mutate4py._executor"

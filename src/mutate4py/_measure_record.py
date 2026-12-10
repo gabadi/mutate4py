@@ -18,11 +18,15 @@ __all__ = [
     "load_record",
     "file_of_test",
     "module_paths_of",
+    "shared_fixture_context",
     "test_roots",
+    "SHARED_SCOPES",
 ]
 
 _TRACER_CORES = {"CTracer": "ctrace", "PyTracer": "pytrace", "SysMonitor": "sysmon"}
 _CONFTEST = "conftest.py"
+SHARED_SCOPES = frozenset({"session", "package"})
+_FIXTURE_CONTEXT = "fixture:"
 
 
 def core_from_sys_info(sys_info: Iterable[tuple[str, object]]) -> str:
@@ -34,6 +38,11 @@ def core_from_sys_info(sys_info: Iterable[tuple[str, object]]) -> str:
 def file_of_test(nodeid: str) -> str:
     """The test file part of a node id, relative to rootdir like the id itself."""
     return nodeid.split("::", 1)[0]
+
+
+def shared_fixture_context(fixture: str) -> str:
+    """The read context of a shared-scope fixture's setup; its reads reach every test that requests it."""
+    return _FIXTURE_CONTEXT + fixture
 
 
 def module_paths_of(modules: Mapping[str, object]) -> dict[str, str]:
@@ -88,6 +97,7 @@ class SessionFacts:
     deselected_files: tuple[str, ...] = ()
     imports: tuple[ImportEdge, ...] = ()
     module_paths: dict[str, str] = field(default_factory=dict)
+    reads: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -107,6 +117,7 @@ class MeasureRecord:
     imports: tuple[ImportEdge, ...] = ()
     module_paths: dict[str, str] = field(default_factory=dict)
     session_roots: tuple[str, ...] = ()
+    reads: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 def test_roots(test_files: Iterable[str], rootdir: str) -> set[str]:
@@ -160,14 +171,15 @@ class SessionLog:
         if nodeid not in self._failed:
             self._failed.append(nodeid)
 
-    def finish(self, facts: SessionFacts) -> MeasureRecord:
+    def finish(self, facts: SessionFacts, tracked: frozenset[str] | None = None) -> MeasureRecord:
+        """The record of the session; `tracked` is the git index under rootdir, or None to keep every read under it."""
         tests = {
             nodeid: Timing(duration=sum(phases.values()), setup=phases.get("setup", 0.0))
             for nodeid, phases in self._phases.items()
         }
         conftests = _resolve_all(path for path in facts.plugin_files if os.path.basename(path) == _CONFTEST)
         session_roots = _resolve_all(path for path in facts.plugin_files if os.path.basename(path) != _CONFTEST)
-        resolved = _resolved(facts)
+        resolved = _resolved(facts, tracked)
         return MeasureRecord(
             core=resolved.core,
             collected=resolved.collected,
@@ -184,6 +196,7 @@ class SessionLog:
             imports=resolved.imports,
             module_paths=resolved.module_paths,
             session_roots=session_roots,
+            reads=resolved.reads,
         )
 
 
@@ -195,10 +208,11 @@ def _resolve_all(paths: Iterable[str]) -> tuple[str, ...]:
     return tuple(_resolve(path) for path in paths)
 
 
-def _resolved(facts: SessionFacts) -> SessionFacts:
+def _resolved(facts: SessionFacts, tracked: frozenset[str] | None) -> SessionFacts:
+    rootdir = _resolve(facts.rootdir)
     return replace(
         facts,
-        rootdir=_resolve(facts.rootdir),
+        rootdir=rootdir,
         inipath=_resolve(facts.inipath) if facts.inipath is not None else None,
         module_files=_resolve_all(facts.module_files),
         test_files=tuple(sorted(set(_resolve_all(facts.test_files)))),
@@ -208,7 +222,25 @@ def _resolved(facts: SessionFacts) -> SessionFacts:
             for edge in facts.imports
         ),
         module_paths={name: _resolve(path) for name, path in facts.module_paths.items()},
+        reads=_reads_under(facts.reads, rootdir, tracked),
     )
+
+
+def _is_kept(path: str, rootdir: str, tracked: frozenset[str] | None) -> bool:
+    """Whether a resolved read lies under rootdir and, when the tracked set is known, is git-tracked."""
+    return path.startswith(rootdir + os.sep) and (tracked is None or os.path.relpath(path, rootdir) in tracked)
+
+
+def _reads_under(
+    reads: Mapping[str, Iterable[str]], rootdir: str, tracked: frozenset[str] | None
+) -> dict[str, tuple[str, ...]]:
+    """Each context's reads resolved through symlinks, kept under rootdir and, when known, git-tracked; deduplicated."""
+    kept = {}
+    for context, paths in reads.items():
+        resolved = dict.fromkeys(path for path in map(_resolve, paths) if _is_kept(path, rootdir, tracked))
+        if resolved:
+            kept[context] = tuple(resolved)
+    return kept
 
 
 def dump_record(record: MeasureRecord) -> str:
@@ -233,6 +265,7 @@ def load_record(text: str) -> MeasureRecord:
         imports=tuple(_import_edge(edge) for edge in raw["imports"]),
         module_paths=dict(raw["module_paths"]),
         session_roots=tuple(raw["session_roots"]),
+        reads={context: tuple(paths) for context, paths in raw["reads"].items()},
     )
 
 
