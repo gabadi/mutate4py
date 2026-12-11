@@ -2,6 +2,7 @@
 
 from mutate4py._discovery import Site
 from mutate4py._executor import ExecutorDescription, MutantTiming
+from mutate4py._measurement import CoverageCoreRefused, MeasurementFailed
 from mutate4py._report import (
     OverheadInfo,
     _accepted_block_lines,
@@ -17,6 +18,7 @@ from mutate4py._report import (
     _uncovered_block_lines,
     _workers_header_lines,
     executor_block_lines,
+    measurement_failure,
     overhead_info,
 )
 import pytest
@@ -446,3 +448,21 @@ def test_executor_block_lines_counts_a_confirmation_timeout_as_a_kill():
     timing.record_confirmation("timeout", 2.0)
     lines = executor_block_lines(ExecutorDescription(mode="subprocess", reason="--no-fork"), timing)
     assert lines[1] == "Time: mutants 0.00s (0), timeouts 0.00s (0), confirmation 2.00s (1 run, 1 kills)"
+
+
+@pytest.mark.unit
+def test_a_refused_core_exits_2_with_its_message():
+    refused = CoverageCoreRefused("sysmon", "ctrace")
+
+    assert measurement_failure(refused) == (2, f"error: {refused}")
+
+
+@pytest.mark.unit
+def test_a_failed_baseline_exits_1_and_a_suite_with_no_tests_adds_the_hint():
+    failed = MeasurementFailed(failing_node_ids=("tests/test_x.py::test_y",))
+    empty = MeasurementFailed(no_tests=True)
+
+    assert measurement_failure(failed) == (1, f"error: {failed}")
+    code, message = measurement_failure(empty)
+    assert code == 1
+    assert message.startswith(f"error: {empty}: ")

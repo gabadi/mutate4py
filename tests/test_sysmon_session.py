@@ -7,9 +7,7 @@ import sys
 import pytest
 from coverage import CoverageData
 
-from mutate4py import _sysmon_session
-from mutate4py._measure_record import EMPTY_CONTEXT
-from mutate4py._sysmon_session import SysmonSession, measurement_core, session_for
+from mutate4py._sysmon_session import NoFreeToolId, SysmonSession, measurement_core, session_for
 
 from ._sysmon_fakes import FakeMonitoring, RecordingData, code_named
 
@@ -40,11 +38,6 @@ def test_the_measurement_core_is_sysmon_from_python_3_14_and_ctrace_before(versi
 
 
 @pytest.mark.unit
-def test_the_session_and_the_record_agree_on_the_empty_context():
-    assert _sysmon_session.EMPTY_CONTEXT == EMPTY_CONTEXT
-
-
-@pytest.mark.unit
 def test_the_sysmon_core_gets_a_session_and_any_other_core_gets_none():
     monitoring = FakeMonitoring()
 
@@ -68,25 +61,26 @@ def test_a_session_takes_tool_id_3_and_watches_function_starts():
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize(
-    ("taken", "expected"),
-    [((3,), 4), ((3, 4), 5), ((3, 4, 5), 2), ((3, 4, 5, 2), 0)],
-)
-def test_a_session_takes_the_next_free_tool_id_and_leaves_the_coverage_one_alone(taken, expected):
+@pytest.mark.parametrize(("taken", "expected"), [((), 3), ((3,), 4), ((3, 4), 5), ((4,), 3), ((3, 5), 4)])
+def test_a_session_takes_the_first_free_of_the_tool_ids_3_4_and_5(taken, expected):
     monitoring = FakeMonitoring(taken=(1, *taken))
 
     SysmonSession(monitoring, (TARGET,))
 
-    assert expected in monitoring.tools
+    assert set(monitoring.tools) == {1, *taken, expected}
     assert monitoring.tools[1] == "someone else"
+    assert monitoring.tools[expected] == "mutate4py"
 
 
 @pytest.mark.unit
-def test_a_session_with_no_free_tool_id_fails_loudly():
-    monitoring = FakeMonitoring(taken=(0, 1, 2, 3, 4, 5))
+def test_a_session_never_takes_the_debugger_or_the_profiler_tool_id():
+    monitoring = FakeMonitoring(taken=(1, 3, 4, 5))
 
-    with pytest.raises(RuntimeError, match="no sys.monitoring tool id is free"):
+    with pytest.raises(NoFreeToolId, match="no sys.monitoring tool id is free"):
         SysmonSession(monitoring, (TARGET,))
+
+    assert set(monitoring.tools) == {1, 3, 4, 5}
+    assert monitoring.callbacks == {}
 
 
 @pytest.mark.unit

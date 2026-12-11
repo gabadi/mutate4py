@@ -4,11 +4,11 @@
 
 ### Changed
 
-- On Python 3.14 and later the Measurement runs under coverage.py's `sysmon` core, not `ctrace`. Its Test map is the same: it equals the `ctrace` one line for line, with the same contexts. The Measurement is faster and takes less CPU. Before Python 3.14 it still runs under `ctrace`. The session re-arms the line events at each test, and it records the annotation-only lines that Python 3.14 runs in `__annotate__` functions, which coverage.py's `sysmon` core skips. `scripts/compare_cores.py` measures a project under both cores and prints how their Test maps differ.
-
-### Removed
-
-- The exit 2 for a Measurement that ran under the `sysmon` core. The Measurement now chooses its core and sets `COVERAGE_CORE` itself, whatever the caller's environment asks for.
+- On Python 3.14 and later the Measurement runs under coverage.py's `sysmon` core, not `ctrace`. It is faster and takes less CPU: on meli-manager's 3,460 unit tests, user CPU was 29.5% lower. Before Python 3.14 it still runs under `ctrace`. The session re-arms the line events at each test, and it records the annotation-only lines that Python 3.14 runs in `__annotate__` functions, which coverage.py's `sysmon` core skips.
+- The Test map under `sysmon` holds every (line, context) pair that the `ctrace` map holds. On meli-manager the two maps are equal: 84,436 pairs, no difference. On mutate4py's own suite the `sysmon` map is a superset: it has extra pairs, only on the lines of the measuring session itself (`_sysmon_session.py` and the lines of `_measure_plugin.py` that call it). No pair is lost, so no kill signal is lost.
+- The session takes the first free `sys.monitoring` tool id of 3, 4 and 5. It never takes id 0 (the debugger) or id 2 (the profiler). If none of the three is free, the Measurement runs again under `ctrace` and prints a one-line note.
+- A Measurement whose session ran under another coverage.py core than the one mutate4py asked for exits 2 and names both cores. Before, only a `sysmon` session exited 2. A `ctrace` request that coverage.py runs under `pytrace`, because its C tracer is unavailable, is still accepted with its note.
+- The Measurement chooses its core and sets `COVERAGE_CORE` itself, whatever the caller's environment asks for.
 
 ## 0.4.2
 

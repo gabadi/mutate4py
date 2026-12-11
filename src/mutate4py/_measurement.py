@@ -2,12 +2,13 @@
 
 import contextlib
 import json
+import logging
 import os
 import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
 from coverage import CoverageData
@@ -25,17 +26,19 @@ from mutate4py._measure_record import (
 )
 from mutate4py._plugin_neutralisation import neutralising_args
 from mutate4py._selection_outcome import Narrowed, Static, Uncovered
-from mutate4py._sysmon_session import measurement_core
+from mutate4py._sysmon_session import NO_FREE_TOOL_ID_EXIT, measurement_core
 from mutate4py._tests_digest import DigestInputs
 
 __all__ = [
     "ALL",
+    "CoverageCoreRefused",
     "MeasureRequest",
     "Measurement",
     "MeasurementFailed",
     "Narrowed",
     "Static",
     "Uncovered",
+    "check_core",
     "measure",
     "measure_in_scratch",
     "measurement_from",
@@ -54,8 +57,11 @@ except Exception:
     pass
 cov.start()
 try:
-    from mutate4py._sysmon_session import session_for
-    sysmon = session_for(config["core"], config["include"])
+    from mutate4py._sysmon_session import NO_FREE_TOOL_ID_EXIT, NoFreeToolId, session_for
+    try:
+        sysmon = session_for(config["core"], config["include"])
+    except NoFreeToolId:
+        sys.exit(NO_FREE_TOOL_ID_EXIT)
     from mutate4py._import_recorder import ImportRecorder
     imports = ImportRecorder()
     imports.install()
@@ -74,6 +80,17 @@ _DROPPED_ENV_PREFIX = "COV_CORE_"
 _PYTRACE_NOTE = (
     "coverage.py's C tracer is unavailable, so the Measurement ran under the pytrace core: correct, but slower."
 )
+_NO_TOOL_ID_NOTE = (
+    "note: no sys.monitoring tool id is free in the Project environment; "
+    "the Measurement runs under the ctrace core instead of the sysmon core."
+)
+_CORE_HINT = (
+    "mutate4py sets COVERAGE_CORE itself and ignores coverage's config file; "
+    "check that nothing in the Project environment overrides COVERAGE_CORE or restarts coverage, "
+    "and that coverage>=7.10 with its C extension is installed there."
+)
+
+_logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -103,6 +120,24 @@ class MeasurementFailed(Exception):
         self.failing_node_ids = failing_node_ids
         self.no_tests = no_tests
         self.reason = reason
+
+
+class CoverageCoreRefused(Exception):
+    """The session ran under another coverage.py core than the Measurement asked for."""
+
+    def __init__(self, asked: str, ran: str) -> None:
+        super().__init__(
+            f"the Measurement asked for coverage.py's {asked} core and it ran under its {ran} core, "
+            f"so its per-test contexts cannot be trusted. {_CORE_HINT}"
+        )
+        self.asked = asked
+        self.ran = ran
+
+
+def check_core(asked: str, ran: str) -> None:
+    """Refuse a session whose core is not the one asked for; pytrace stands in for a ctrace that has no C tracer."""
+    if ran != asked and (asked, ran) != ("ctrace", "pytrace"):
+        raise CoverageCoreRefused(asked, ran)
 
 
 def _canonical(path: str) -> str:
@@ -294,16 +329,37 @@ def _run_session(request: MeasureRequest, files: dict[str, str]) -> tuple[subpro
     return result, time.monotonic() - start
 
 
+def _remove(files: dict[str, str]) -> None:
+    for path in files.values():
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(path)
+
+
+def _run_with_fallback(
+    request: MeasureRequest, files: dict[str, str]
+) -> tuple[MeasureRequest, subprocess.CompletedProcess, float]:
+    """Run the session; if it found no free tool id, say so and run it again under ctrace from clean files."""
+    result, wall = _run_session(request, files)
+    if result.returncode != NO_FREE_TOOL_ID_EXIT:
+        return request, result, wall
+    _logger.info(_NO_TOOL_ID_NOTE)
+    _remove(files)
+    request = replace(request, core="ctrace")
+    result, wall = _run_session(request, files)
+    return request, result, wall
+
+
 def measure(request: MeasureRequest) -> Measurement:
-    """Run the Measurement session once and index what it recorded, removing its scratch files before returning."""
+    """Run the Measurement session and index what it recorded, removing its scratch files before returning."""
     files = {
         name: os.path.join(request.scratch_dir, f"measurement.{name}")
         for name in ("config_file", "data_file", "record_file")
     }
     try:
-        result, wall = _run_session(request, files)
+        request, result, wall = _run_with_fallback(request, files)
         record = _read_record(files["record_file"])
         raise_for_session(result.returncode, result.stdout + result.stderr, record)
+        check_core(request.core, record.core)
         data = CoverageData(basename=files["data_file"])
         data.read()
         try:
@@ -311,9 +367,7 @@ def measure(request: MeasureRequest) -> Measurement:
         finally:
             data.close(force=True)
     finally:
-        for path in files.values():
-            with contextlib.suppress(FileNotFoundError):
-                os.remove(path)
+        _remove(files)
 
 
 def measure_in_scratch(

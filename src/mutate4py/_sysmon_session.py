@@ -5,12 +5,17 @@ import os
 import sys
 from collections.abc import Iterable, Sequence
 
-__all__ = ["EMPTY_CONTEXT", "SysmonSession", "measurement_core", "session_for"]
+__all__ = ["EMPTY_CONTEXT", "NO_FREE_TOOL_ID_EXIT", "NoFreeToolId", "SysmonSession", "measurement_core", "session_for"]
 
 EMPTY_CONTEXT = ""
+NO_FREE_TOOL_ID_EXIT = 69
 _SYSMON_FROM = (3, 14)
-_TOOL_IDS = (3, 4, 5, 2, 0)
+_TOOL_ID_PREFERENCE = (3, 4, 5)
 _ANNOTATE = "__annotate__"
+
+
+class NoFreeToolId(RuntimeError):
+    """None of the sys.monitoring tool ids the session may take is free."""
 
 
 def measurement_core(version_info: Sequence[object]) -> str:
@@ -24,11 +29,11 @@ def session_for(core: str, include: Iterable[str], monitoring=None):
 
 
 def _claim_tool(monitoring) -> int:
-    for tool in _TOOL_IDS:
+    for tool in _TOOL_ID_PREFERENCE:
         if monitoring.get_tool(tool) is None:
             monitoring.use_tool_id(tool, "mutate4py")
             return tool
-    raise RuntimeError("no sys.monitoring tool id is free")
+    raise NoFreeToolId("no sys.monitoring tool id is free")
 
 
 @functools.cache
@@ -37,7 +42,7 @@ def _real_path(filename: str) -> str:
 
 
 class SysmonSession:
-    """Keeps the sysmon core's per-test line map equal to the ctrace one: re-armed events and annotate lines."""
+    """Gives the sysmon core's per-test line map every pair the ctrace one has: re-armed events and annotate lines."""
 
     def __init__(self, monitoring, include: Iterable[str]) -> None:
         self._monitoring = monitoring

@@ -65,3 +65,19 @@ def test_prepare_directory_measurement_failed_suite_exits_1(monkeypatch, caplog)
         _prepare_directory_measurement(make_args(), ["a.py"], "/cwd")
     assert exc.value.code == 1
     assert "tests/test_x.py::test_y" in caplog.text
+
+
+@pytest.mark.unit
+def test_prepare_directory_measurement_refused_core_exits_2(monkeypatch, caplog):
+    from mutate4py._dispatch import _prepare_directory_measurement
+    from mutate4py._measurement import CoverageCoreRefused
+
+    def refused(**kwargs):
+        raise CoverageCoreRefused("sysmon", "ctrace")
+
+    monkeypatch.setattr("mutate4py._dispatch.measure_in_scratch", refused)
+
+    with pytest.raises(SystemExit) as exc:
+        _prepare_directory_measurement(make_args(), ["a.py"], "/cwd")
+    assert exc.value.code == 2
+    assert "sysmon" in caplog.text

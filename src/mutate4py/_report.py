@@ -6,9 +6,9 @@ from collections.abc import Iterable
 
 from mutate4py._discovery import Site, discover_sites
 from mutate4py._executor import ExecutorDescription, MutantTiming
-from mutate4py._exit_codes import EXIT_FAILURE
+from mutate4py._exit_codes import EXIT_FAILURE, EXIT_USAGE
 from mutate4py._manifest_storage import ManifestLocation
-from mutate4py._measurement import Measurement, MeasurementFailed
+from mutate4py._measurement import CoverageCoreRefused, Measurement, MeasurementFailed
 from mutate4py._source_loading import _compute_manifest_diff
 from mutate4py._test_dispatch import NO_TESTS_HINT, MutantPlan
 
@@ -136,8 +136,10 @@ def batch_summary_lines(measurement: Measurement, timing: MutantTiming, wall: fl
     ]
 
 
-def measurement_failure(exc: MeasurementFailed) -> tuple[int, str]:
+def measurement_failure(exc: MeasurementFailed | CoverageCoreRefused) -> tuple[int, str]:
     """The exit code and error line for a run whose Measurement gave it no Baseline."""
+    if isinstance(exc, CoverageCoreRefused):
+        return EXIT_USAGE, f"error: {exc}"
     if exc.no_tests:
         return EXIT_FAILURE, f"error: {exc}: {NO_TESTS_HINT}"
     return EXIT_FAILURE, f"error: {exc}"

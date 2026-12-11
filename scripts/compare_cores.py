@@ -7,10 +7,10 @@ import sys
 import tempfile
 from collections.abc import Iterable, Sequence
 
+from mutate4py._measure_record import EMPTY_CONTEXT
 from mutate4py._measurement import MeasureRequest, Measurement, Narrowed, measure
 
 CORES = ("ctrace", "sysmon")
-EMPTY = ""
 
 Pair = tuple[str, int, str]
 
@@ -25,7 +25,7 @@ def pairs_of(measurement: Measurement, paths: Iterable[str]) -> set[Pair]:
             named = outcome.node_ids if isinstance(outcome, Narrowed) else frozenset()
             found.update((path, line, context) for context in named)
             if line in empty:
-                found.add((path, line, EMPTY))
+                found.add((path, line, EMPTY_CONTEXT))
     return found
 
 

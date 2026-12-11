@@ -5,7 +5,7 @@
 
 Feature: Measurement as coverage, the core choice, removed flags
 
-  # TRACKING: F3 (coverage-gate) — docs/adr/0027-single-session-ctrace-measurement-unit-only-scoring.md;
+  # TRACKING: F3 (coverage-gate) — docs/adr/0027-single-session-measurement-unit-only-scoring.md;
   #           docs/adr/0007-coverage-default-path-and-line-only-gate.md (the line-only gate)
   #
   # CONTRACT:
@@ -25,7 +25,11 @@ Feature: Measurement as coverage, the core choice, removed flags
   #   the core: the session runs with COVERAGE_CORE=sysmon on Python 3.14 and later, and
   #     with COVERAGE_CORE=ctrace before, whatever the caller's environment asks for.
   #     Under sysmon the Measurement re-arms the line events at each test and adds the
-  #     annotation-only lines of Python 3.14, so its Test map equals the ctrace one.
+  #     annotation-only lines of Python 3.14, so its Test map holds every (line, context)
+  #     pair the ctrace one holds. A session that ran under another core than it asked for
+  #     exits 2 (covered by the unit tests, which can stub the core; no feature can force it).
+  #     A session that finds none of the sys.monitoring tool ids 3, 4 and 5 free runs again
+  #     under ctrace, with a note.
   #   removed flags: --cov-cmd, --lcov, --reuse-coverage, --test-contexts and
   #     --build-test-contexts were removed in 0.3.0. Each
   #     exits 2 with "<flag> removed in 0.3.0: the run measures coverage itself", prints
@@ -44,6 +48,8 @@ Feature: Measurement as coverage, the core choice, removed flags
   #   - Does NOT: classify killed/survived/timeout (run-loop.feature).
   #   - Does NOT: cover test selection by the Test map (test-selection.feature).
   #   - Does NOT: compare the sysmon Test map with the ctrace one (tests/test_measurement_parity.py).
+  #   - Does NOT: reach the core refusal end to end: the core is forced, so no project
+  #     can make a run read back another core; the refusal is a unit-tested guard.
   #
   # UX INTENT: none
   # Design artifacts: none

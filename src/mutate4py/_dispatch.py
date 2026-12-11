@@ -11,7 +11,7 @@ import time
 from mutate4py._cli_validation import check_run_env
 from mutate4py._executor import MutantTiming
 from mutate4py._exit_codes import EXIT_USAGE, worse_exit_code
-from mutate4py._measurement import Measurement, MeasurementFailed, measure_in_scratch
+from mutate4py._measurement import CoverageCoreRefused, Measurement, MeasurementFailed, measure_in_scratch
 from mutate4py._report import batch_summary_lines, measurement_failure
 from mutate4py._runner import (
     RunMutationsRequest,
@@ -151,7 +151,7 @@ def _prepare_directory_measurement(args: argparse.Namespace, files: list[str], c
             pytest_args=args.pytest_args,
             target_files=tuple(os.path.abspath(path) for path in files),
         )
-    except MeasurementFailed as exc:
+    except (MeasurementFailed, CoverageCoreRefused) as exc:
         code, message = measurement_failure(exc)
         _logger.error(message)
         sys.exit(code)

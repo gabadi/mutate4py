@@ -6,7 +6,7 @@
 Feature: The CLI surface parses, validates, and dispatches the flag matrix
 
   # TRACKING: F5 (cli-surface) — docs/adr/0015-parallel-workers-via-uv-clone-per-worker.md;
-  #           docs/adr/0027-single-session-ctrace-measurement-unit-only-scoring.md (the coverage flags are removed)
+  #           docs/adr/0027-single-session-measurement-unit-only-scoring.md (the coverage flags are removed)
   #           Upstream ground truth: unclebob/mutate4go internal/cli/cli.go
   #           (ValidateArgs, consumeValueOption, parsePositiveInt, parseLines).
   #

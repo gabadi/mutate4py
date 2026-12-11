@@ -1,0 +1,10 @@
+# One single-session Measurement per run; code mutation scores with unit tests only
+
+A scored run gets its Coverage gate, its Baseline and its Test map from one pytest session under coverage.py, with one context per test.
+
+## Considered Options
+
+- **The `sysmon` core as coverage.py ships it.** On the 2,087 function-body lines of this repo, its line map agrees with a per-test reference on 122 lines, against 1,982 for `ctrace`, because it drops each context after the first that reaches a line.
+- **Shard the Measurement.** It is not necessary when only unit tests score, and it adds empty-shard and collection-mismatch failures.
+- **Deprecated aliases for the removed coverage, selection and test-context flags.** A removed flag is refused with exit 2 and a message that names it.
+- **`python -m pytest` with the project's coverage config.** Coverage would start after pytest, the conftests, the plugins and the `mutate4py` package are imported, so their import-time lines are not measured.
