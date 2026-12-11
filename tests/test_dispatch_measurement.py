@@ -68,12 +68,12 @@ def test_prepare_directory_measurement_failed_suite_exits_1(monkeypatch, caplog)
 
 
 @pytest.mark.unit
-def test_prepare_directory_measurement_sysmon_refused_exits_2(monkeypatch, caplog):
+def test_prepare_directory_measurement_refused_core_exits_2(monkeypatch, caplog):
     from mutate4py._dispatch import _prepare_directory_measurement
     from mutate4py._measurement import CoverageCoreRefused
 
     def refused(**kwargs):
-        raise CoverageCoreRefused("sysmon", "set COVERAGE_CORE=ctrace")
+        raise CoverageCoreRefused("sysmon", "ctrace")
 
     monkeypatch.setattr("mutate4py._dispatch.measure_in_scratch", refused)
 

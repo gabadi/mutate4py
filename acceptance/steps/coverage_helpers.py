@@ -45,6 +45,11 @@ def removed_flag_refusal(description: str) -> str:
     return f"{removed_flag_tokens(description)[0]} {REMOVED_FLAG_MESSAGE}"
 
 
+def core_for_python(version_info) -> str:
+    """The coverage core the Measurement runs under on this Python: sysmon from 3.14, else ctrace."""
+    return "sysmon" if tuple(version_info) >= (3, 14) else "ctrace"
+
+
 def core_recording_test(record_path: str) -> str:
     """A test that appends the COVERAGE_CORE it ran under to `record_path`."""
     return (

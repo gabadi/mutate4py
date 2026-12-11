@@ -19,6 +19,7 @@ from acceptance.steps.coverage_helpers import (
     assert_output_contains,
     assert_stdout_contains,
     called_names,
+    core_for_python,
     core_recording_test,
     first_recorded_core,
     removed_flag_refusal,
@@ -160,11 +161,10 @@ def then_no_partition_counts(m, params):
     assert_no_partition_counts(ctx.cli_result)
 
 
-@step(r'the first run of the tests saw the "([^"]*)" core')
+@step(r"the first run of the tests saw the core that suits this Python")
 def then_first_core(m, params):
-    expected = step_param(m, params, "core")
     assert ctx.core_record is not None, "no core-recording test was written"
-    assert first_recorded_core(ctx.core_record) == expected
+    assert first_recorded_core(ctx.core_record) == core_for_python(sys.version_info)
 
 
 @step(r"the source file is byte-for-byte unchanged")

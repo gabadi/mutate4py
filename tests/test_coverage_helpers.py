@@ -18,6 +18,7 @@ from acceptance.steps.coverage_helpers import (
     assert_stdout_contains,
     assert_stdout_not_contains,
     called_names,
+    core_for_python,
     core_recording_test,
     first_recorded_core,
     removed_flag_refusal,
@@ -98,6 +99,15 @@ def test_core_recording_test_appends_the_core_it_ran_under(tmp_path, monkeypatch
     monkeypatch.delenv("COVERAGE_CORE")
     namespace["test_core"]()
     assert record.read_text() == "ctrace\n(unset)\n"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("version", "core"),
+    [((3, 11), "ctrace"), ((3, 13, 9), "ctrace"), ((3, 14), "sysmon"), ((3, 14, 0), "sysmon"), ((3, 15, 1), "sysmon")],
+)
+def test_the_core_that_suits_a_python_is_sysmon_from_3_14(version, core):
+    assert core_for_python(version) == core
 
 
 @pytest.mark.unit

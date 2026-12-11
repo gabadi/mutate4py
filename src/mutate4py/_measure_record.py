@@ -6,6 +6,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from typing import Literal
 
+from mutate4py._sysmon_session import EMPTY_CONTEXT
+
 __all__ = [
     "FixtureSetup",
     "ImportEdge",
@@ -25,7 +27,6 @@ __all__ = [
 
 _TRACER_CORES = {"CTracer": "ctrace", "PyTracer": "pytrace", "SysMonitor": "sysmon"}
 _CONFTEST = "conftest.py"
-EMPTY_CONTEXT = ""
 SHARED_SCOPES = frozenset({"session", "package"})
 PYTEST_NORECURSEDIRS = ("*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}")
 PYTEST_PYTHON_FILES = ("test_*.py", "*_test.py")
