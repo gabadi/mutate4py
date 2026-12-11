@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "23427b7708b92916d8164bb8694df21600404dd92266c6f7a3a38fdfa8e205ca"
+      "tests_digest": "4168e44f4114119c263dcf9e42072e4745be5d5c65a6c49e475c088114b539e7"
     },
     {
       "id": "func/ScoredRun.unaccepted",

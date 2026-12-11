@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "a4a58775bbe85f16794db98097affed0cc2567848bf23c0a71b25d1aace03dd8"
+      "tests_digest": "d9eac1ed8f25158521d40f7d2e9860b34ad92c7864d86f17237dbb158dd25a19"
     },
     {
       "id": "func/parse_json_text",
@@ -31,7 +31,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "dd2de1f9cff48327e9536e6f38268c766f25ce8745d2e892da510cbbf4c25d72"
+      "tests_digest": "e00059b1be8292b30f8736ea4f02d90d6fffa6dcf9866772863b1682518bf9ea"
     },
     {
       "id": "func/read_json_sidecar",
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "705ff7fddbea09bd251cbe43dd24e12d2a232dcd26bb5cf6fb02857b53a568b7"
+      "tests_digest": "456141cd39c3f251683a5e82e5dbb3e070819cdd19901731f0c1050340077405"
     },
     {
       "id": "func/write_json_sidecar",

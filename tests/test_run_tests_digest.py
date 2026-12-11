@@ -546,7 +546,7 @@ def _box_test(import_line: str, name: str, check: str) -> str:
     return f"{import_line}\n\ndef test_size():\n    assert {name}.SIZE{check}\n"
 
 
-def _write_package_project(tmp_path, box_test: str) -> str:
+def _write_package_project(tmp_path, box_test: str, extra: dict[str, str] | None = None) -> str:
     _git_init(tmp_path)
     _write_files(
         tmp_path,
@@ -555,6 +555,7 @@ def _write_package_project(tmp_path, box_test: str) -> str:
             "pkg/calc.py": PKG_CALC,
             "tests/test_calc.py": TEST_PKG_ADD,
             "tests/test_box.py": box_test,
+            **(extra or {}),
         },
     )
     return str(tmp_path / "pkg" / "calc.py")
@@ -633,6 +634,58 @@ def test_a_test_that_reads_a_class_constant_through_a_relative_import_re_scores_
     assert rc == 0
     assert _rescored_ids(caplog) == {"class/Box"}
     assert _digests(src_path)["func/add"] == first["func/add"]
+
+
+REACHED_BY_IMPORTS = {
+    "re-export-of-a-name": ({"pkg/__init__.py": "from .calc import Box\n"}, "from pkg import Box\n", "Box"),
+    "re-export-of-a-submodule": ({"pkg/__init__.py": "from . import calc\n"}, "import pkg\n", "pkg.calc.Box"),
+    "helper-module": ({"tests/helpers.py": "from pkg.calc import Box\n"}, "from helpers import Box\n", "Box"),
+    "chain-of-modules": (
+        {"pkg/__init__.py": "from .api import Box\n", "pkg/api.py": "from .calc import Box\n"},
+        "from pkg import Box\n",
+        "Box",
+    ),
+    "import-inside-a-function": (
+        {"tests/helpers.py": "def box():\n    from pkg.calc import Box\n\n    return Box\n"},
+        "from helpers import box\n",
+        "box()",
+    ),
+}
+
+
+@pytest.mark.system
+@pytest.mark.parametrize(("extra", "import_line", "name"), REACHED_BY_IMPORTS.values(), ids=REACHED_BY_IMPORTS)
+def test_a_test_that_reaches_a_module_through_the_imports_of_the_project_re_scores_its_class_body(
+    tmp_path, caplog, extra, import_line, name
+):
+    caplog.set_level(logging.INFO)
+    src_path = _write_package_project(tmp_path, _box_test(import_line, name, " == 3"), extra)
+    _run_from(tmp_path, src_path)
+    first = _digests(src_path)
+    _write_files(tmp_path, {"tests/test_box.py": _box_test(import_line, name, "")})
+    caplog.clear()
+
+    rc = _run_from(tmp_path, src_path)
+
+    assert rc == 0
+    assert _rescored_ids(caplog) == {"class/Box"}
+    assert _digests(src_path)["func/add"] == first["func/add"]
+
+
+@pytest.mark.system
+def test_a_test_that_imports_a_package_with_no_import_of_the_module_leaves_its_class_body_alone(tmp_path, caplog):
+    caplog.set_level(logging.INFO)
+    src_path = _write_package_project(tmp_path, "import pkg\n\n\ndef test_package():\n    assert pkg\n")
+    _run_from(tmp_path, src_path)
+    first = _digests(src_path)
+    _write_files(tmp_path, {"tests/test_box.py": "import pkg\n\n\ndef test_package():\n    assert pkg is not None\n"})
+    caplog.clear()
+
+    rc = _run_from(tmp_path, src_path)
+
+    assert rc == 0
+    assert _rescored_ids(caplog) == set()
+    assert _digests(src_path) == first
 
 
 BOX_SRC = "class Box:\n    SIZE = 3\n\n    def area(self):\n        return self.SIZE * self.SIZE\n"

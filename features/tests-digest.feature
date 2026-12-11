@@ -31,9 +31,12 @@ Feature: A scored function stays proven while the tests that reach it do not cha
   #   - The Unit hash ignores docstrings: a docstring-only edit does not re-score the unit.
   #   - A unit with a static Site (a Site whose line runs only at import time) reads the
   #     files that reached any line of its module, and the Naming tests of its module: the
-  #     collected test files whose import statements name it. Only when both are empty does
+  #     collected test files that import it, directly or through the project modules they
+  #     import (a re-export in a package __init__ counts). Only when both are empty does
   #     it read the Importing tests of its module, and every collected test file when the
   #     walk cannot name them.
+  #   - A code file of a test outside the collection roots is a digest input, and the
+  #     Fingerprint record keeps its content hash: an edit to it forces a Measurement.
   #   - An entry without a stored digest and without Survivors adopts the fresh digest
   #     with no re-score.
 
@@ -115,11 +118,23 @@ Feature: A scored function stays proven while the tests that reach it do not cha
     And mutate4py is run again
     Then no function is re-scored
 
+  Scenario: an edit to a test that reaches a module through a re-export in a package re-scores its class body
+    Given a package whose class body is re-exported by its __init__ and read through the package, scored once
+    When the file "tests/test_reexport.py" is edited without changing what it does
+    And mutate4py is run again
+    Then the functions re-scored are class/Box
+
   # ── a test whose code lives in another file ─────────────────────────────────────
 
   Scenario: an edit to the module that holds a test's inherited body re-scores the function the test reaches
     Given a module whose tests inherit their bodies from a helper module, scored once
     When the file "tests/checks.py" is edited without changing what it does
+    And mutate4py is run again
+    Then the functions re-scored are func/grow
+
+  Scenario: an edit to a helper module outside the test folder that holds a test's inherited body re-scores the function
+    Given a module whose tests inherit their bodies from a helper module outside the test folder, scored once
+    When the file "support/box_checks.py" is edited without changing what it does
     And mutate4py is run again
     Then the functions re-scored are func/grow
 

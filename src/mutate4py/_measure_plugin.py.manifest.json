@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "77b66b7e9cb3c4d80354d77396508900143f3ce4bb600a7390aeaba7eccbccbc"
+      "tests_digest": "f694560fd031051427d96e9c2dd0831530c0a1e7d084c08782ea28896953b95e"
     },
     {
       "id": "func/MeasurePlugin._switch_context",
@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "77b66b7e9cb3c4d80354d77396508900143f3ce4bb600a7390aeaba7eccbccbc"
+      "tests_digest": "f694560fd031051427d96e9c2dd0831530c0a1e7d084c08782ea28896953b95e"
     },
     {
       "id": "func/MeasurePlugin._finish_sysmon",
@@ -91,7 +91,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "77b66b7e9cb3c4d80354d77396508900143f3ce4bb600a7390aeaba7eccbccbc"
+      "tests_digest": "f694560fd031051427d96e9c2dd0831530c0a1e7d084c08782ea28896953b95e"
     },
     {
       "id": "func/MeasurePlugin.pytest_runtest_logreport",

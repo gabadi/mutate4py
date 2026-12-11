@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "30dfd52f7c2e854084cec879a2abca0b12415ba024bfafdfbcdf16602b460858"
+      "tests_digest": "fb0fdc4139ef7f0150e1be0e7cd40749540407e632a7b7a55329ee5716c5f3d0"
     },
     {
       "id": "func/flag_tokens",
@@ -31,7 +31,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f59422dd5c877596e0a5b2b8bc84ac0ade988f32a3b47e6c0a6cf5ddff367295"
+      "tests_digest": "657d874b80f9c594d038dc2bf1448aba369959a579fd40f82a776cb52c25153f"
     },
     {
       "id": "func/positional_tokens",
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "aa9cce295f6dc919e8fd8386e5d4c5ac32ee9540a752207f01c94c29eec95708"
+      "tests_digest": "617f6fbb35ee380e7bddab68dceb56873a05c00077e8e11fe5006a2ed3930979"
     }
   ]
 }

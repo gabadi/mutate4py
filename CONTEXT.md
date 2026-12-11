@@ -191,8 +191,10 @@ The test files whose recorded import chain reaches a static Site's module; ALL w
 _Avoid_: importers, dependents
 
 **Naming tests**:
-The collected test files whose import statements name a module, read from their syntax trees. They
-are an input to the Tests digest of a unit with a static Site. They do not set which tests a Mutant runs.
+The collected test files that import a module, directly or through other project modules: the transitive
+closure of one import graph that the Measurement builds from the syntax trees of the project modules, where a
+package `__init__` counts as imported and a re-export links its package to the module it takes the name from.
+They are an input to the Tests digest of a unit with a static Site. They do not set which tests a Mutant runs.
 _Avoid_: importers, dependents
 
 **Full set**:

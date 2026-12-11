@@ -4,6 +4,7 @@ import dataclasses
 import logging
 import os
 import shlex
+from collections.abc import Sequence
 from typing import NamedTuple
 
 from mutate4py._digest_changes import functions_with_changed_digest
@@ -97,6 +98,7 @@ def _finalize_source(  # noqa: PLR0913
     scored_run: ScoredRun | None = None,
     fresh_digests: dict[str, str] | None = None,
     fingerprint: str | None = None,
+    code_files: Sequence[str] = (),
     write_manifest: bool = True,
     original_source: str | None = None,
 ) -> dict | None:
@@ -111,7 +113,7 @@ def _finalize_source(  # noqa: PLR0913
         clean_source, manifest_to_embed, loc, write_manifest=write_manifest, original_source=original_source
     )
     if scored_run is not None and fingerprint is not None:
-        record_fingerprints(cwd, fingerprint, [(loc.path, manifest_to_embed)])
+        record_fingerprints(cwd, fingerprint, [(loc.path, manifest_to_embed)], code_files)
     if os.path.isfile(bak_path):
         os.remove(bak_path)
     return manifest_to_embed

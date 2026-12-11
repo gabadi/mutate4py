@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "7594d787b5c967fb83119ba7b7cbd75d96b0c46e9035c25d797e7a280bc9a50e"
+      "tests_digest": "25caac886c5a6e2472037792f9e2cea6528da29c055d6b0c280d14486340d849"
     },
     {
       "id": "func/check_manifest",
@@ -31,7 +31,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "7594d787b5c967fb83119ba7b7cbd75d96b0c46e9035c25d797e7a280bc9a50e"
+      "tests_digest": "25caac886c5a6e2472037792f9e2cea6528da29c055d6b0c280d14486340d849"
     },
     {
       "id": "func/_fast_path_current",

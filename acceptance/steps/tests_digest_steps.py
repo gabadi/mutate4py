@@ -20,10 +20,12 @@ from acceptance.steps.tests_digest_helpers import (
     GROW_BEFORE,
     INHERITED_PROJECT_FILES,
     MIXED_PROJECT_FILES,
+    MIXIN_PROJECT_FILES,
     OTHER_AFTER,
     OTHER_BEFORE,
     PYTEST_OPTIONS_EDIT,
     RECORDED_HEADER,
+    REEXPORT_PROJECT_FILES,
     STATIC_PROJECT_FILES,
     SURVIVOR_PROJECT_FILES,
     edited,
@@ -138,6 +140,20 @@ def given_mixed_project(m, params):
 @step(r"a module whose tests inherit their bodies from a helper module, scored once")
 def given_inherited_project(m, params):
     _write_project("inherited", INHERITED_PROJECT_FILES, "helped.py")
+    assert rescored_function_ids(ctx.cli_result.stdout) == ["func/grow"], _shown()
+    assert ctx.cli_result.returncode == 0, _shown()
+
+
+@step(r"a package whose class body is re-exported by its __init__ and read through the package, scored once")
+def given_reexport_project(m, params):
+    _write_project("reexport", REEXPORT_PROJECT_FILES, "pkg/calc.py")
+    assert rescored_function_ids(ctx.cli_result.stdout) == ["class/Box"], _shown()
+    assert ctx.cli_result.returncode == 0, _shown()
+
+
+@step(r"a module whose tests inherit their bodies from a helper module outside the test folder, scored once")
+def given_mixin_project(m, params):
+    _write_project("mixin", MIXIN_PROJECT_FILES, "box.py")
     assert rescored_function_ids(ctx.cli_result.stdout) == ["func/grow"], _shown()
     assert ctx.cli_result.returncode == 0, _shown()
 

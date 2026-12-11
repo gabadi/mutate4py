@@ -172,6 +172,11 @@ class Measurement:
         return self._record.rootdir
 
     @property
+    def test_code_files(self) -> tuple[str, ...]:
+        """The project files that hold the code of the tests of this session, resolved and without repeats."""
+        return tuple(sorted({path for paths in self._record.test_code_files.values() for path in paths}))
+
+    @property
     def imports(self) -> tuple[ImportEdge, ...]:
         return self._record.imports
 

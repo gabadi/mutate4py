@@ -226,13 +226,19 @@ weakened fixture or helper is caught when a function that uses it is next edited
 
 A unit with a **static Site** (a Site whose line runs only at import time: a class body, a module
 constant) reads the test files that reach any line of its module, and the **Naming tests** of its
-module: the collected test files whose import statements name it, read from their syntax trees
-(`import pkg.mod`, `from pkg.mod import X`, `from pkg import mod`, and the relative forms). A test
-that only reads a class constant reaches no line of the module, so the Naming tests are what bring it in.
-Only when both sets are empty does the unit read the Importing tests of its module, and every
-collected test file when the walk cannot name them. A name that the test computes
-(`importlib.import_module`) is not found. This sets the digest only: the tests a static Mutant runs
-are still its Importing tests.
+module: the collected test files that import it, directly or through other project modules. The
+Measurement builds one import graph of the project modules from their syntax trees (`import pkg.mod`,
+`from pkg.mod import X`, `from pkg import mod`, `from pkg import X` where `X` is a name that the package
+re-exports, and the relative forms). The `__init__` of every package that an import names counts as imported.
+A test file names a module when that module is in the transitive closure of its project imports, so a test
+that does `from pkg import Box` names `pkg.calc` when `pkg/__init__.py` has `from .calc import Box`. The walk
+stops at a module outside the project. A test that only reads a class constant reaches no line of the
+module, so the Naming tests are what bring it in. Only when both sets are empty does the unit read the
+Importing tests of its module, and every collected test file when the walk cannot name them. A module
+name that the code computes (`importlib.import_module(name)`, `__import__(name)` with a variable) is not
+found; a name given as a string literal is. This sets the digest only: the tests a static Mutant runs are
+still its Importing tests. The closure is wide where every test imports a package that imports everything
+(a Django `urls.py`): the digest then reads more test files, which re-scores more and never less.
 
 The run fingerprint decides whether a run may skip its Measurement, and it is wider than the
 Tests digest. It hashes the `*.py` files under the collection roots, the conftests that pytest
@@ -242,9 +248,10 @@ directory that git tracks or does not ignore. Sidecars (`*.manifest.json`), lock
 is not an input to the run fingerprint either: the test gates cover dependency changes. A change to
 a conftest, a helper, the config or a data file therefore forces one Measurement, and that
 Measurement re-scores a function only when a test file that reaches it changed. A code file of a
-test that lies outside the collection roots is a digest input but not a fingerprint input: an edit to
-it alone forces no Measurement, so the run skips as if nothing changed until another input changes.
-Outside a git
+test that lies outside the collection roots (a mixin in a `support` folder on `pythonpath`) is a digest
+input and is not under any root that the fingerprint hashes, so the Fingerprint record keeps its path and
+content hash with the target. A run skips its Measurement only when each of those files still has the
+recorded content: an edit to one forces a Measurement. Outside a git
 repository the run fingerprint hashes only `*.py` under the roots, so a change to a data file alone
 does not stop a whole-run skip.
 

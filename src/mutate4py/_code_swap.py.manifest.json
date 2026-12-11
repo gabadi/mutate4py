@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "0e60d3db6ea563c0a95e31c0c0bec81783c04bb1a35874aafb9d0b56159cb788"
+      "tests_digest": "af0315268e2577fc52a1477f818ee415bd9da897e79ca7227a2851fae540fb59"
     },
     {
       "id": "class/SwapPlan",
@@ -31,7 +31,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "0e60d3db6ea563c0a95e31c0c0bec81783c04bb1a35874aafb9d0b56159cb788"
+      "tests_digest": "af0315268e2577fc52a1477f818ee415bd9da897e79ca7227a2851fae540fb59"
     },
     {
       "id": "func/SwapPlan.apply",

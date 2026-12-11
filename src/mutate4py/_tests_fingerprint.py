@@ -9,7 +9,7 @@ import shlex
 import sys
 import tomllib
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from mutate4py._git_tracked import tracked_files
 from mutate4py._manifest import strip_manifest
@@ -167,6 +167,17 @@ def _run_config_inputs(cwd: str, roots: list[str], tokens: list[str]) -> list[tu
     for directory in _config_dirs(cwd, roots, tokens):
         found.extend(_config_inputs(directory, cwd))
     return found
+
+
+def _covers(root: str, path: str) -> bool:
+    real = os.path.realpath(root)
+    return path == real or path.startswith(real + os.sep)
+
+
+def outside_roots(cwd: str, pytest_args: str, files: Iterable[str]) -> list[str]:
+    """The resolved files that no walk of the collection roots reaches, so that the fingerprint hashes none of them."""
+    roots = collection_roots(cwd, shlex.split(pytest_args))
+    return [path for path in files if not any(_covers(root, path) for root in roots)]
 
 
 def _mutate4py_version() -> str:

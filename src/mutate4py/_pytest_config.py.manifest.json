@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "c6d410f8c91743270da8afd2457d1531da164e655469419d33e7fc414044c7c7"
+      "tests_digest": "f16128e8b67554169c9f79c229807958208572b1930d415e301159dbb58cca79"
     },
     {
       "id": "func/_testpath_patterns",
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "32b1d4b6594ffba49595f27670724bbc6a20bc7232ee67596949f2fac98e4433"
+      "tests_digest": "5317fcfda3dae7352d27994e2c344f365176c2a74bf72b91142867426324b21c"
     },
     {
       "id": "func/_declared_testpaths",
@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "32b1d4b6594ffba49595f27670724bbc6a20bc7232ee67596949f2fac98e4433"
+      "tests_digest": "5317fcfda3dae7352d27994e2c344f365176c2a74bf72b91142867426324b21c"
     },
     {
       "id": "func/configured_testpaths",

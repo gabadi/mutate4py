@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "module_hash": "ff31d9acbcff6642b591a67b6c452fc7ac863665d546cfacd5dc67152e29cbb4",
-  "source_sha256": "900150b5013ccfc6a94519e21c7851e3c9bee591f88c05b383128e523e251a09",
+  "module_hash": "1b6c815d9d7a520e5f2557e0edb5bdeb2c79922636e02d633b213d79dec44b7c",
+  "source_sha256": "38e7e5cc3e4c71eed9139d46242d1c297ff9bcf602ceb5b59fddd14c4db3fdd5",
   "functions": [
     {
       "id": "func/_restore_from_backup",
       "name": "_restore_from_backup",
-      "line": 33,
-      "end_line": 43,
+      "line": 34,
+      "end_line": 44,
       "hash": "8e5a719308a3e609e5cd2f45fc076b966d9188ab693f1b42a5a3dac7d803ebe1",
       "score": {
         "killed": 1,
@@ -21,8 +21,8 @@
     {
       "id": "class/ManifestDiff",
       "name": "ManifestDiff",
-      "line": 46,
-      "end_line": 52,
+      "line": 47,
+      "end_line": 53,
       "hash": "fbb2e3f00733bfd2630a16a6a9f499a856a4c6c43dd4b08d26177f9c5b3620df",
       "score": {
         "killed": 0,
@@ -36,8 +36,8 @@
     {
       "id": "func/_compute_manifest_diff",
       "name": "_compute_manifest_diff",
-      "line": 55,
-      "end_line": 66,
+      "line": 56,
+      "end_line": 67,
       "hash": "ca91b839e1a6415039f9989f59023d2504818263a92dc355dae013fbf217556b",
       "score": {
         "killed": 0,
@@ -51,8 +51,8 @@
     {
       "id": "func/_write_final_source",
       "name": "_write_final_source",
-      "line": 69,
-      "end_line": 81,
+      "line": 70,
+      "end_line": 82,
       "hash": "1541367cfa8d1e506ff2afca11e04665f10b80de727316e84be36f9d3dbe0135",
       "score": {
         "killed": 2,
@@ -66,8 +66,8 @@
     {
       "id": "func/_function_scores",
       "name": "_function_scores",
-      "line": 84,
-      "end_line": 87,
+      "line": 85,
+      "end_line": 88,
       "hash": "fdb62ec04df3dbb291f40eed9e8d9e68b58e2fe30ae1e0d7239b2973c0d7c7b0",
       "score": {
         "killed": 1,
@@ -81,9 +81,9 @@
     {
       "id": "func/_finalize_source",
       "name": "_finalize_source",
-      "line": 90,
-      "end_line": 117,
-      "hash": "2fb95560f6a18d69df39c9fa13d1de7843d74cf2650ee4fd841b94521ae00cb7",
+      "line": 91,
+      "end_line": 119,
+      "hash": "76f8c3032e0fd65864e6deb8d571cde24840ee7ecf7d78b743dc500c4cb241a6",
       "score": {
         "killed": 4,
         "survived": 0,
@@ -91,13 +91,13 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "6d1116e7d3cfb0729fae8ed5f75495c22093e6cb140861798b107d046044e86b"
+      "tests_digest": "3e688d84c44d88bc5a242da0cbccadd14816bcbbe1f6753fcd409c94a89c6148"
     },
     {
       "id": "class/LoadedSource",
       "name": "LoadedSource",
-      "line": 121,
-      "end_line": 130,
+      "line": 123,
+      "end_line": 132,
       "hash": "4200020ef3703651f8eb3f119c307f46bcbb4105e61e856ec7c543eb7e238c84",
       "score": {
         "killed": 0,
@@ -111,8 +111,8 @@
     {
       "id": "func/_load_clean_source",
       "name": "_load_clean_source",
-      "line": 133,
-      "end_line": 148,
+      "line": 135,
+      "end_line": 150,
       "hash": "f7821c68fc1379f726dc2d1c0ce3c692deabc7b7e6256e150e3f836c24805684",
       "score": {
         "killed": 1,
@@ -126,8 +126,8 @@
     {
       "id": "func/_changed_site_count",
       "name": "_changed_site_count",
-      "line": 151,
-      "end_line": 153,
+      "line": 153,
+      "end_line": 155,
       "hash": "dc150671c28b2ad3e9139f349dfa1be68a6bcfd63a30651965331d3d3c62b8ae",
       "score": {
         "killed": 1,
@@ -141,8 +141,8 @@
     {
       "id": "func/apply_digest_changes",
       "name": "apply_digest_changes",
-      "line": 156,
-      "end_line": 162,
+      "line": 158,
+      "end_line": 164,
       "hash": "e1400e742e713d6807d32eda73dba357833488c3aa9a35d0103fd8555d777a28",
       "score": {
         "killed": 1,
@@ -156,8 +156,8 @@
     {
       "id": "class/RunSetup",
       "name": "RunSetup",
-      "line": 166,
-      "end_line": 172,
+      "line": 168,
+      "end_line": 174,
       "hash": "739b86c57189d9dce41935a2f9f835acf72496bfbda5fe1cf94c68a22f931ed1",
       "score": {
         "killed": 0,
@@ -171,8 +171,8 @@
     {
       "id": "func/_prepare_run_setup",
       "name": "_prepare_run_setup",
-      "line": 175,
-      "end_line": 181,
+      "line": 177,
+      "end_line": 183,
       "hash": "63a1e8e943b7d0589a58cf94232f93551d2a622d0aa0636ac7747d606e1fbf5f",
       "score": {
         "killed": 1,

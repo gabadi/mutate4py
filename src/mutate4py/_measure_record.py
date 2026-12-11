@@ -20,6 +20,7 @@ __all__ = [
     "dump_record",
     "load_record",
     "file_of_test",
+    "in_project",
     "module_paths_of",
     "EMPTY_CONTEXT",
     "SHARED_SCOPES",
@@ -177,14 +178,14 @@ def _resolve_all(paths: Iterable[str]) -> tuple[str, ...]:
     return tuple(_resolve(path) for path in paths)
 
 
-def _in_project(path: str, rootdir: str) -> bool:
+def in_project(path: str, rootdir: str) -> bool:
     """Whether a resolved path is inside rootdir and under no dot, venv, node_modules or site-packages folder."""
     folders = os.path.relpath(path, rootdir).split(os.sep)[:-1]
     return len(walkable_dirs(folders)) == len(folders) and _SITE_PACKAGES not in folders
 
 
 def _project_paths(files: tuple[str, ...], real: Mapping[str, str], rootdir: str) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(real[path] for path in files if _in_project(real[path], rootdir)))
+    return tuple(dict.fromkeys(real[path] for path in files if in_project(real[path], rootdir)))
 
 
 def _project_files(files_by_test: Mapping[str, tuple[str, ...]], rootdir: str) -> dict[str, tuple[str, ...]]:

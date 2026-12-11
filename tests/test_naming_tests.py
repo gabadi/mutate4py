@@ -2,7 +2,7 @@
 
 import pytest
 
-from mutate4py._naming_tests import _absolute, naming_tests
+from mutate4py._naming_tests import _absolute, _package_of, naming_tests
 
 from ._measurement_helpers import record_for
 
@@ -10,9 +10,9 @@ _CALC = "src/pkg/calc.py"
 _TEST = "tests/test_box.py"
 
 
-def _project(tmp_path, tests: dict[str, str], module_paths: dict[str, str]):
-    """Write each test file under tmp_path and return the record that collected them, named by `module_paths`."""
-    for rel, text in tests.items():
+def _project(tmp_path, tests: dict[str, str], module_paths: dict[str, str], modules: dict[str, str] | None = None):
+    """Write each test file and each other module under tmp_path; return the record that collected the test files."""
+    for rel, text in {**tests, **(modules or {})}.items():
         path = tmp_path / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
@@ -37,8 +37,21 @@ def _naming(tmp_path, text: str, source_name: str = "pkg.calc", test_name: str =
         "from pkg.calc import *\n",
         "from pkg import calc\n",
         "from pkg import other, calc as c\n",
+        "from pkg.calc.inner import Box\n",
+        "import pkg.calc.inner\n",
         "def test_size():\n    from pkg.calc import Box\n",
         "class TestBox:\n    def test_size(self):\n        import pkg.calc\n",
+        "try:\n    import pkg.calc\nexcept ImportError:\n    pass\n",
+        "try:\n    pass\nexcept ImportError:\n    import pkg.calc\n",
+        "try:\n    pass\nexcept ImportError:\n    pass\nelse:\n    import pkg.calc\n",
+        "try:\n    pass\nfinally:\n    import pkg.calc\n",
+        "if True:\n    pass\nelse:\n    import pkg.calc\n",
+        "with open('x'):\n    import pkg.calc\n",
+        "for _ in []:\n    import pkg.calc\n",
+        "while False:\n    import pkg.calc\n",
+        "match 1:\n    case 1:\n        import pkg.calc\n",
+        "async def run():\n    async with a:\n        async for _ in b:\n            import pkg.calc\n",
+        "try:\n    pass\nexcept* ImportError:\n    import pkg.calc\n",
     ],
 )
 def test_a_test_file_that_imports_the_module_by_its_name_names_it(tmp_path, text):
@@ -56,7 +69,6 @@ def test_a_test_file_that_imports_the_module_by_its_name_names_it(tmp_path, text
         "from pkg import other\n",
         "from pkg.other import calc\n",
         "from pkg.calculator import Box\n",
-        "from pkg.calc.inner import Box\n",
         "from pkgx import calc\n",
         "import os\n\n\ndef test_size():\n    assert True\n",
         "",
@@ -210,3 +222,186 @@ def test_a_collected_test_file_that_is_gone_names_nothing(tmp_path):
 )
 def test_a_from_import_is_made_absolute_from_the_package_of_its_test_module(module, level, package, expected):
     assert _absolute(module, level, package) == expected
+
+
+_INIT = "src/pkg/__init__.py"
+_PKG_NAMES = {"pkg": _INIT, "pkg.calc": _CALC, "tests.test_box": _TEST}
+
+
+def _reached(tmp_path, files: dict[str, str], names: dict[str, str], source: str = _CALC) -> frozenset[str]:
+    """The Naming tests of `source` in a project of `files`; a `tests/test_*.py` file is a collected test file."""
+    tests = {rel: text for rel, text in files.items() if rel.startswith("tests/test_")}
+    record = _project(tmp_path, tests, names, {rel: text for rel, text in files.items() if rel not in tests})
+    return naming_tests(record, [str(tmp_path / source)])[str(tmp_path / source)]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("init", "text"),
+    [
+        ("from .calc import Box\n", "from pkg import Box\n"),
+        ("from . import calc\n", "import pkg\n"),
+        ("from .calc import *\n", "from pkg import *\n"),
+        ("import pkg.calc\n", "import pkg\n"),
+        ("from pkg import calc\n", "import pkg\n"),
+        ("from pkg.calc import Box\n", "from pkg import Box\n"),
+    ],
+)
+def test_a_test_file_that_imports_a_package_reaches_the_modules_that_its_init_imports(tmp_path, init, text):
+    files = {_INIT: init, _CALC: "class Box:\n    SIZE = 3\n", _TEST: text}
+
+    assert _reached(tmp_path, files, _PKG_NAMES) == {_TEST}
+
+
+@pytest.mark.unit
+def test_a_test_file_that_imports_a_package_whose_init_imports_nothing_does_not_reach_its_modules(tmp_path):
+    files = {_INIT: "", _CALC: "SIZE = 3\n", _TEST: "import pkg\n\n\ndef test_pkg():\n    assert pkg\n"}
+
+    assert _reached(tmp_path, files, _PKG_NAMES) == frozenset()
+
+
+@pytest.mark.unit
+def test_a_test_file_reaches_a_module_through_the_init_of_each_package_above_the_module_it_imports(tmp_path):
+    files = {
+        _INIT: "from .calc import Box\n",
+        "src/pkg/sub/__init__.py": "",
+        "src/pkg/sub/leaf.py": "LEAF = 1\n",
+        _CALC: "class Box:\n    SIZE = 3\n",
+        _TEST: "import pkg.sub.leaf\n",
+    }
+    names = {**_PKG_NAMES, "pkg.sub": "src/pkg/sub/__init__.py", "pkg.sub.leaf": "src/pkg/sub/leaf.py"}
+
+    assert _reached(tmp_path, files, names) == {_TEST}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "helpers",
+    [
+        {"tests/helpers.py": "from pkg.calc import Box\n"},
+        {"tests/helpers.py": "def box():\n    from pkg.calc import Box\n\n    return Box\n"},
+        {"tests/helpers.py": "from tests import more\n", "tests/more.py": "import pkg.calc\n"},
+        {"tests/helpers.py": "from . import more\n", "tests/more.py": "from pkg import calc\n"},
+    ],
+    ids=["module", "import-in-a-function", "two-modules", "relative-and-two-modules"],
+)
+def test_a_test_file_reaches_a_module_through_the_modules_it_imports(tmp_path, helpers):
+    names = {
+        **_PKG_NAMES,
+        "tests.helpers": "tests/helpers.py",
+        "tests.more": "tests/more.py",
+        "tests": "tests/__init__.py",
+    }
+    files = {_INIT: "", _CALC: "SIZE = 3\n", "tests/__init__.py": "", _TEST: "import tests.helpers\n", **helpers}
+
+    assert _reached(tmp_path, files, names) == {_TEST}
+
+
+@pytest.mark.unit
+def test_modules_that_import_each_other_in_a_cycle_do_not_loop_and_still_reach_the_module(tmp_path):
+    files = {
+        "src/pkg/a.py": "from pkg import b\n",
+        "src/pkg/b.py": "from pkg import a\nfrom pkg import calc\n",
+        _INIT: "",
+        _CALC: "SIZE = 3\n",
+        _TEST: "import pkg.a\n",
+    }
+    names = {**_PKG_NAMES, "pkg.a": "src/pkg/a.py", "pkg.b": "src/pkg/b.py"}
+
+    assert _reached(tmp_path, files, names) == {_TEST}
+    assert _reached(tmp_path, files, names, source="src/pkg/b.py") == {_TEST}
+
+
+@pytest.mark.unit
+def test_a_module_that_no_test_file_imports_directly_or_not_is_reached_by_none(tmp_path):
+    files = {
+        _INIT: "",
+        _CALC: "SIZE = 3\n",
+        "src/pkg/orphan.py": "from pkg import calc\n",
+        _TEST: "import pkg\n",
+    }
+    names = {**_PKG_NAMES, "pkg.orphan": "src/pkg/orphan.py"}
+
+    assert _reached(tmp_path, files, names) == frozenset()
+
+
+@pytest.mark.unit
+def test_the_walk_stops_at_a_module_outside_the_project(tmp_path):
+    vendor = "lib/site-packages/vendor.py"
+    files = {_INIT: "", _CALC: "SIZE = 3\n", vendor: "import pkg.calc\n", _TEST: "import vendor\n"}
+
+    assert _reached(tmp_path, files, {**_PKG_NAMES, "vendor": vendor}) == frozenset()
+
+
+@pytest.mark.unit
+def test_the_walk_stops_at_a_module_that_is_no_python_source(tmp_path):
+    extension = "tests/ext.so"
+    files = {_INIT: "", _CALC: "SIZE = 3\n", extension: "import pkg.calc\n", _TEST: "import ext\n"}
+
+    assert _reached(tmp_path, files, {**_PKG_NAMES, "ext": extension}) == frozenset()
+
+
+@pytest.mark.unit
+def test_a_module_that_does_not_parse_leads_nowhere(tmp_path):
+    files = {_INIT: "", _CALC: "SIZE = 3\n", "tests/helpers.py": "from pkg.calc import (\n", _TEST: "import helpers\n"}
+
+    assert _reached(tmp_path, files, {**_PKG_NAMES, "helpers": "tests/helpers.py"}) == frozenset()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "text",
+    [
+        'import importlib\n\nimportlib.import_module("pkg.calc")\n',
+        'from importlib import import_module\n\nimport_module("pkg.calc")\n',
+        '__import__("pkg.calc")\n',
+        'def load():\n    return __import__("pkg.calc")\n',
+    ],
+    ids=["attribute", "function", "builtin", "in-a-function"],
+)
+def test_an_import_by_a_string_literal_names_the_module(tmp_path, text):
+    assert _reached(tmp_path, {_INIT: "", _CALC: "SIZE = 3\n", _TEST: text}, _PKG_NAMES) == {_TEST}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "text",
+    [
+        'import importlib\n\nname = "pkg.calc"\nimportlib.import_module(name)\n',
+        'import importlib\n\nimportlib.import_module("pkg." + "calc")\n',
+        "from importlib import import_module\n\nimport_module()\n",
+        "from importlib import import_module\n\nimport_module(1)\n",
+        'from importlib import import_module\n\nimport_module("pkg.other")\n',
+        'print("pkg.calc")\n',
+        'registry.register("pkg.calc")\n',
+        'handlers["pkg.calc"]("pkg.calc")\n',
+    ],
+    ids=[
+        "computed",
+        "concatenated",
+        "no-argument",
+        "not-a-string",
+        "other-module",
+        "other-call",
+        "method",
+        "subscript",
+    ],
+)
+def test_a_call_that_does_not_import_a_literal_module_names_nothing(tmp_path, text):
+    assert _reached(tmp_path, {_INIT: "", _CALC: "SIZE = 3\n", _TEST: text}, _PKG_NAMES) == frozenset()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("name", "path", "expected"),
+    [
+        ("pkg", "src/pkg/__init__.py", "pkg"),
+        ("pkg.sub", "src/pkg/sub/__init__.py", "pkg.sub"),
+        ("pkg.calc", "src/pkg/calc.py", "pkg"),
+        ("pkg.sub.leaf", "src/pkg/sub/leaf.py", "pkg.sub"),
+        ("calc", "src/calc.py", None),
+        ("conftest", "tests/conftest.py", None),
+    ],
+)
+def test_the_package_of_a_module_is_itself_for_an_init_and_its_parent_for_any_other_module(name, path, expected):
+    assert _package_of(name, path) == expected

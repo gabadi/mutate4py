@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "module_hash": "011ebee8a14a2d039b4658e94b282687e3eac42f9a302ad461e2e2cc7d56f72f",
-  "source_sha256": "3c272b62241739a21b3813bf1d7f7fde6e9782c34c9b958c2df8b8369e5cc886",
+  "module_hash": "4c64578d73c4e791ea2330a9c5210847b3517e239f51b880eb9a567f30b81a6a",
+  "source_sha256": "66cb5b7362abe19d031a0fb597bd95cf4862ec18cde55ee9c304a208b1bad69e",
   "functions": [
     {
       "id": "class/TargetFacts",
@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "3b0bc97bf87e4612ed959cb6409ecd340657ba057f4b3226600a21345248aba6"
+      "tests_digest": "d527d5dea434b99e166540bad133f8e18f95b11b7ed0522a64a73a1c95eebd3f"
     },
     {
       "id": "func/_target_skippable",
@@ -259,10 +259,40 @@
       "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
+      "id": "func/_covers",
+      "name": "_covers",
+      "line": 172,
+      "end_line": 174,
+      "hash": "284be24ce19e75b1eb7161ccb92d0478c379d267d7efa84d2071fd9600685eca",
+      "score": {
+        "killed": 3,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "ecba0c82c993eaebded76ed629464ff839d4a6a1ffcae80b28bfbf8aac8a8b34"
+    },
+    {
+      "id": "func/outside_roots",
+      "name": "outside_roots",
+      "line": 177,
+      "end_line": 180,
+      "hash": "a13aaf8c0ae6559acce9d8f548d79588a50aad0934ac4cde0bde25b22dbcd486",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "e54d727f28a71742d06acc91f7fb0faa81fa1bc823c7b9273bf50c0f09b58832"
+    },
+    {
       "id": "func/_mutate4py_version",
       "name": "_mutate4py_version",
-      "line": 172,
-      "end_line": 176,
+      "line": 183,
+      "end_line": 187,
       "hash": "0168d19e257f113e9fdce63f932aa617509a36fa8dc24b2f6534bb7dc3ddc69e",
       "score": {
         "killed": 0,
@@ -276,8 +306,8 @@
     {
       "id": "func/fingerprint_inputs",
       "name": "fingerprint_inputs",
-      "line": 179,
-      "end_line": 194,
+      "line": 190,
+      "end_line": 205,
       "hash": "d69a8826f1c5aafff7d2960a71e473aebee8176703df2a73572ef65fdcbb5e96",
       "score": {
         "killed": 0,
@@ -291,8 +321,8 @@
     {
       "id": "func/_digest",
       "name": "_digest",
-      "line": 197,
-      "end_line": 198,
+      "line": 208,
+      "end_line": 209,
       "hash": "5563ce180ffeb9f233104413337d374bf5970da6342bbf01c8c2570040d63f5c",
       "score": {
         "killed": 0,
@@ -306,8 +336,8 @@
     {
       "id": "func/tests_fingerprint",
       "name": "tests_fingerprint",
-      "line": 201,
-      "end_line": 206,
+      "line": 212,
+      "end_line": 217,
       "hash": "e6d474ed65561cca006b34bbf8f164cbbc28d3a5b78643cc36e638327dc83506",
       "score": {
         "killed": 0,
