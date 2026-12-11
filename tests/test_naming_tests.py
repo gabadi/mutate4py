@@ -1,5 +1,8 @@
 """Unit tests for the Naming tests of a source module (_naming_tests.py), read from real test files."""
 
+import dataclasses
+import os
+
 import pytest
 
 from mutate4py._naming_tests import _absolute, _package_of, naming_tests
@@ -230,7 +233,7 @@ _PKG_NAMES = {"pkg": _INIT, "pkg.calc": _CALC, "tests.test_box": _TEST}
 
 def _reached(tmp_path, files: dict[str, str], names: dict[str, str], source: str = _CALC) -> frozenset[str]:
     """The Naming tests of `source` in a project of `files`; a `tests/test_*.py` file is a collected test file."""
-    tests = {rel: text for rel, text in files.items() if rel.startswith("tests/test_")}
+    tests = {rel: text for rel, text in files.items() if os.path.basename(rel).startswith("test_")}
     record = _project(tmp_path, tests, names, {rel: text for rel, text in files.items() if rel not in tests})
     return naming_tests(record, [str(tmp_path / source)])[str(tmp_path / source)]
 
@@ -405,3 +408,196 @@ def test_a_call_that_does_not_import_a_literal_module_names_nothing(tmp_path, te
 )
 def test_the_package_of_a_module_is_itself_for_an_init_and_its_parent_for_any_other_module(name, path, expected):
     assert _package_of(name, path) == expected
+
+
+_FIXTURE = "import pytest\nfrom pkg.calc import Box\n\n\n@pytest.fixture\ndef box_cls():\n    return Box\n"
+_CONFTEST_NAMES = {**_PKG_NAMES, "tests.sub.test_box": "tests/sub/test_box.py"}
+
+
+def _with_conftest(conftest_path: str, text: str = _FIXTURE, test_path: str = _TEST) -> dict[str, str]:
+    return {
+        _INIT: "",
+        _CALC: "SIZE = 3\n",
+        conftest_path: text,
+        test_path: "def test_size(box_cls):\n    assert box_cls\n",
+    }
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("conftest_path", "test_path"),
+    [
+        ("tests/conftest.py", "tests/test_box.py"),
+        ("conftest.py", "tests/test_box.py"),
+        ("tests/conftest.py", "tests/sub/test_box.py"),
+        ("conftest.py", "tests/sub/test_box.py"),
+        ("tests/sub/conftest.py", "tests/sub/test_box.py"),
+    ],
+    ids=["beside", "at-the-rootdir", "in-a-parent-directory", "at-the-rootdir-above-two-directories", "beside-nested"],
+)
+def test_a_test_file_reaches_a_module_that_a_conftest_of_its_directory_chain_imports(
+    tmp_path, conftest_path, test_path
+):
+    files = _with_conftest(conftest_path, test_path=test_path)
+
+    assert _reached(tmp_path, files, _CONFTEST_NAMES) == {test_path}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("conftest_path", "test_path"),
+    [
+        ("tests/other/conftest.py", "tests/sub/test_box.py"),
+        ("tests/sub/deep/conftest.py", "tests/sub/test_box.py"),
+        ("tests/sub/conftest.py", "tests/test_box.py"),
+        ("elsewhere/conftest.py", "tests/test_box.py"),
+    ],
+    ids=["sibling-directory", "directory-below", "child-of-the-test-directory", "unrelated-directory"],
+)
+def test_a_test_file_does_not_reach_a_module_that_a_conftest_outside_its_directory_chain_imports(
+    tmp_path, conftest_path, test_path
+):
+    files = _with_conftest(conftest_path, test_path=test_path)
+
+    assert _reached(tmp_path, files, _CONFTEST_NAMES) == frozenset()
+
+
+@pytest.mark.unit
+def test_a_conftest_above_the_rootdir_is_not_in_the_directory_chain_of_a_test_file(tmp_path):
+    files = {
+        "proj/src/pkg/__init__.py": "",
+        "proj/src/pkg/calc.py": "SIZE = 3\n",
+        "conftest.py": _FIXTURE,
+        "proj/tests/test_box.py": "def test_size(box_cls):\n    assert box_cls\n",
+    }
+    names = {"pkg": "proj/src/pkg/__init__.py", "pkg.calc": "proj/src/pkg/calc.py"}
+    tests = {"proj/tests/test_box.py": files["proj/tests/test_box.py"]}
+    record = _project(tmp_path, tests, names, {rel: text for rel, text in files.items() if rel not in tests})
+    record = dataclasses.replace(record, rootdir=str(tmp_path / "proj"))
+
+    assert naming_tests(record, [str(tmp_path / "proj/src/pkg/calc.py")]) == {
+        str(tmp_path / "proj/src/pkg/calc.py"): frozenset()
+    }
+
+
+@pytest.mark.unit
+def test_a_conftest_that_imports_no_module_of_the_project_adds_no_reach(tmp_path):
+    files = _with_conftest("tests/conftest.py", "import os\n\nimport pytest\n")
+
+    assert _reached(tmp_path, files, _PKG_NAMES) == frozenset()
+
+
+@pytest.mark.unit
+def test_a_conftest_that_does_not_parse_adds_no_reach(tmp_path):
+    files = _with_conftest("tests/conftest.py", "from pkg.calc import (\n")
+
+    assert _reached(tmp_path, files, _PKG_NAMES) == frozenset()
+
+
+@pytest.mark.unit
+def test_a_conftest_reaches_a_module_through_the_modules_it_imports(tmp_path):
+    files = {
+        **_with_conftest("tests/conftest.py", "from helpers import Box\n"),
+        "tests/helpers.py": "from pkg.calc import Box\n",
+    }
+
+    assert _reached(tmp_path, files, {**_PKG_NAMES, "helpers": "tests/helpers.py"}) == {_TEST}
+
+
+@pytest.mark.unit
+def test_a_conftest_that_was_loaded_as_a_module_of_a_package_reads_its_relative_imports(tmp_path):
+    files = {
+        **_with_conftest("tests/conftest.py", "from .helpers import Box\n"),
+        "tests/__init__.py": "",
+        "tests/helpers.py": "from pkg.calc import Box\n",
+    }
+    names = {**_PKG_NAMES, "tests": "tests/__init__.py", "tests.conftest": "tests/conftest.py"}
+    names |= {"tests.helpers": "tests/helpers.py"}
+
+    assert _reached(tmp_path, files, names) == {_TEST}
+
+
+@pytest.mark.unit
+def test_each_conftest_of_the_chain_reaches_for_the_test_files_beneath_it_only(tmp_path):
+    files = {
+        _INIT: "",
+        _CALC: "SIZE = 3\n",
+        "src/pkg/other.py": "VALUE = 1\n",
+        "tests/conftest.py": "from pkg.calc import Box\n",
+        "tests/sub/conftest.py": "from pkg.other import VALUE\n",
+        "tests/test_top.py": "def test_top():\n    pass\n",
+        "tests/sub/test_low.py": "def test_low():\n    pass\n",
+    }
+    names = {**_PKG_NAMES, "pkg.other": "src/pkg/other.py"}
+
+    assert _reached(tmp_path, files, names) == {"tests/test_top.py", "tests/sub/test_low.py"}
+    assert _reached(tmp_path, files, names, source="src/pkg/other.py") == {"tests/sub/test_low.py"}
+
+
+_PLUGIN_NAMES = {**_PKG_NAMES, "plugins.box": "plugins/box.py"}
+
+
+def _with_plugins(conftest: str = "", test: str = "def test_size(box_cls):\n    assert box_cls\n") -> dict[str, str]:
+    return {_INIT: "", _CALC: "SIZE = 3\n", "plugins/box.py": _FIXTURE, "tests/conftest.py": conftest, _TEST: test}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "plugins",
+    [
+        'pytest_plugins = "plugins.box"\n',
+        'pytest_plugins = ["plugins.box"]\n',
+        'pytest_plugins = ("other", "plugins.box")\n',
+        'pytest_plugins = {"plugins.box"}\n',
+        'pytest_plugins: list[str] = ["plugins.box"]\n',
+        'pytest_plugins = ["other"]\npytest_plugins += ["plugins.box"]\n',
+        'if True:\n    pytest_plugins = ["plugins.box"]\n',
+    ],
+    ids=["string", "list", "tuple", "set", "annotated", "augmented", "nested"],
+)
+@pytest.mark.parametrize("where", ["conftest", "test"])
+def test_a_test_file_reaches_a_module_that_a_pytest_plugin_it_loads_imports(tmp_path, plugins, where):
+    test = "def test_size(box_cls):\n    assert box_cls\n"
+    files = _with_plugins(conftest=plugins) if where == "conftest" else _with_plugins(test=plugins + "\n\n" + test)
+
+    assert _reached(tmp_path, files, _PLUGIN_NAMES) == {_TEST}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "plugins",
+    [
+        'plugin_names = ["plugins.box"]\n',
+        'pytest_plugins = ["pytest_cov", "plugins.missing"]\n',
+        'pytest_plugins = ["plugins." + "box"]\n',
+        "pytest_plugins = [NAME]\n",
+        "pytest_plugins = [1, None]\n",
+        "pytest_plugins: list[str]\n",
+        'registry.pytest_plugins = ["plugins.box"]\n',
+        'pytest_plugins["a"] = "plugins.box"\n',
+    ],
+    ids=["other-name", "outside-the-project", "concatenated", "computed", "no-string", "no-value", "attribute", "item"],
+)
+def test_a_pytest_plugins_assignment_that_names_no_project_module_by_a_literal_adds_no_reach(tmp_path, plugins):
+    assert _reached(tmp_path, _with_plugins(conftest=plugins), _PLUGIN_NAMES) == frozenset()
+
+
+@pytest.mark.unit
+def test_a_plugin_reaches_a_module_through_the_modules_it_imports(tmp_path):
+    files = {**_with_plugins(conftest='pytest_plugins = ["plugins.box"]\n'), "plugins/box.py": "import helpers\n"}
+    files["tests/helpers.py"] = "from pkg.calc import Box\n"
+
+    assert _reached(tmp_path, files, {**_PLUGIN_NAMES, "helpers": "tests/helpers.py"}) == {_TEST}
+
+
+@pytest.mark.unit
+def test_a_plugin_that_lies_in_a_package_counts_the_init_of_each_package_above_it(tmp_path):
+    files = {
+        **_with_plugins(conftest='pytest_plugins = ["plugins.sub.box"]\n'),
+        "plugins/__init__.py": "import pkg.calc\n",
+    }
+    names = {**_PLUGIN_NAMES, "plugins": "plugins/__init__.py", "plugins.sub": "plugins/sub/__init__.py"}
+    names["plugins.sub.box"] = "plugins/sub/box.py"
+    files |= {"plugins/sub/__init__.py": "", "plugins/sub/box.py": ""}
+
+    assert _reached(tmp_path, files, names) == {_TEST}

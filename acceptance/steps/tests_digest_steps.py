@@ -18,6 +18,7 @@ from acceptance.steps.tests_digest_helpers import (
     DOCSTRING_BEFORE,
     GROW_AFTER,
     GROW_BEFORE,
+    FIXTURE_PROJECT_FILES,
     INHERITED_PROJECT_FILES,
     MIXED_PROJECT_FILES,
     MIXIN_PROJECT_FILES,
@@ -147,6 +148,13 @@ def given_inherited_project(m, params):
 @step(r"a package whose class body is re-exported by its __init__ and read through the package, scored once")
 def given_reexport_project(m, params):
     _write_project("reexport", REEXPORT_PROJECT_FILES, "pkg/calc.py")
+    assert rescored_function_ids(ctx.cli_result.stdout) == ["class/Box"], _shown()
+    assert ctx.cli_result.returncode == 0, _shown()
+
+
+@step(r"a package whose class body reaches a test through a fixture of a conftest, scored once")
+def given_fixture_project(m, params):
+    _write_project("fixture", FIXTURE_PROJECT_FILES, "pkg/calc.py")
     assert rescored_function_ids(ctx.cli_result.stdout) == ["class/Box"], _shown()
     assert ctx.cli_result.returncode == 0, _shown()
 

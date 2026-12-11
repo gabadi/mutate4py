@@ -32,9 +32,11 @@ Feature: A scored function stays proven while the tests that reach it do not cha
   #   - A unit with a static Site (a Site whose line runs only at import time) reads the
   #     files that reached any line of its module, and the Naming tests of its module: the
   #     collected test files that import it, directly or through the project modules they
-  #     import (a re-export in a package __init__ counts). Only when both are empty does
-  #     it read the Importing tests of its module, and every collected test file when the
-  #     walk cannot name them.
+  #     import (a re-export in a package __init__ counts), and the conftest.py files of
+  #     their directory chain and the modules named by pytest_plugins count as imported
+  #     by them (the content of a conftest is still not a digest input). Only when both
+  #     are empty does it read the Importing tests of its module, and every collected
+  #     test file when the walk cannot name them.
   #   - A code file of a test outside the collection roots is a digest input, and the
   #     Fingerprint record keeps its content hash: an edit to it forces a Measurement.
   #   - An entry without a stored digest and without Survivors adopts the fresh digest
@@ -123,6 +125,18 @@ Feature: A scored function stays proven while the tests that reach it do not cha
     When the file "tests/test_reexport.py" is edited without changing what it does
     And mutate4py is run again
     Then the functions re-scored are class/Box
+
+  Scenario: an edit to a test that gets a class through a fixture of a conftest re-scores its class body
+    Given a package whose class body reaches a test through a fixture of a conftest, scored once
+    When the file "tests/test_fixture.py" is edited without changing what it does
+    And mutate4py is run again
+    Then the functions re-scored are class/Box
+
+  Scenario: an edit to the conftest that holds the fixture re-scores nothing
+    Given a package whose class body reaches a test through a fixture of a conftest, scored once
+    When the file "tests/conftest.py" is edited without changing what it does
+    And mutate4py is run again
+    Then no function is re-scored
 
   # ── a test whose code lives in another file ─────────────────────────────────────
 

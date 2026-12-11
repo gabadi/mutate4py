@@ -688,6 +688,72 @@ def test_a_test_that_imports_a_package_with_no_import_of_the_module_leaves_its_c
     assert _digests(src_path) == first
 
 
+FIXTURE_MODULE = "import pytest\nfrom pkg.calc import Box\n\n\n@pytest.fixture\ndef box_cls():\n    return Box\n"
+FIXTURE_TEST = "def test_size(box_cls):\n    assert {check}\n"
+REACHED_BY_FIXTURES = {
+    "conftest-beside-the-test": ("tests/test_box.py", "", {"tests/conftest.py": FIXTURE_MODULE}),
+    "conftest-at-the-rootdir": ("tests/test_box.py", "", {"conftest.py": FIXTURE_MODULE}),
+    "conftest-above-the-test": ("tests/sub/test_deep.py", "", {"tests/conftest.py": FIXTURE_MODULE}),
+    "conftest-through-a-helper": (
+        "tests/test_box.py",
+        "",
+        {"tests/conftest.py": "from helpers import *\n", "tests/helpers.py": FIXTURE_MODULE},
+    ),
+    "plugin-of-the-conftest": (
+        "tests/test_box.py",
+        "",
+        {"conftest.py": 'pytest_plugins = ["box_plugin"]\n', "box_plugin.py": FIXTURE_MODULE},
+    ),
+    "plugin-of-the-test": (
+        "tests/test_box.py",
+        'pytest_plugins = ["box_plugin"]\n\n\n',
+        {"box_plugin.py": FIXTURE_MODULE},
+    ),
+}
+
+
+@pytest.mark.system
+@pytest.mark.parametrize(("test_path", "header", "extra"), REACHED_BY_FIXTURES.values(), ids=REACHED_BY_FIXTURES)
+def test_a_test_that_gets_a_class_through_a_fixture_of_a_conftest_re_scores_its_class_body(
+    tmp_path, caplog, test_path, header, extra
+):
+    caplog.set_level(logging.INFO)
+    strong = header + FIXTURE_TEST.format(check="box_cls.SIZE == 3")
+    weak = header + FIXTURE_TEST.format(check="box_cls is not None")
+    src_path = _write_package_project(tmp_path, TEST_UNRELATED, {**extra, test_path: strong})
+    _run_from(tmp_path, src_path)
+    first = _digests(src_path)
+    _write_files(tmp_path, {test_path: weak})
+    caplog.clear()
+
+    rc = _run_from(tmp_path, src_path)
+
+    assert rc == 0
+    assert _rescored_ids(caplog) == {"class/Box"}
+    second = _digests(src_path)
+    assert second["class/Box"] != first["class/Box"]
+    assert second["func/add"] == first["func/add"]
+
+
+@pytest.mark.system
+def test_an_edit_to_a_conftest_that_a_test_gets_a_class_through_re_scores_nothing(tmp_path, caplog):
+    caplog.set_level(logging.INFO)
+    strong = FIXTURE_TEST.format(check="box_cls.SIZE == 3")
+    src_path = _write_package_project(
+        tmp_path, TEST_UNRELATED, {"tests/conftest.py": FIXTURE_MODULE, "tests/test_size.py": strong}
+    )
+    _run_from(tmp_path, src_path)
+    first = _digests(src_path)
+    _write_files(tmp_path, {"tests/conftest.py": FIXTURE_MODULE + "\n\ndef unused():\n    return None\n"})
+    caplog.clear()
+
+    rc = _run_from(tmp_path, src_path)
+
+    assert rc == 0
+    assert _rescored_ids(caplog) == set()
+    assert _digests(src_path) == first
+
+
 BOX_SRC = "class Box:\n    SIZE = 3\n\n    def area(self):\n        return self.SIZE * self.SIZE\n"
 BOX_CHECKS = "from box import Box\n\n\nclass BoxChecks:\n    def test_area(self):\n        assert Box().area() == 9\n"
 BOX_CHECKS_WEAK = BOX_CHECKS.replace(" == 9", "")

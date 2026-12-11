@@ -232,8 +232,13 @@ Measurement builds one import graph of the project modules from their syntax tre
 re-exports, and the relative forms). The `__init__` of every package that an import names counts as imported.
 A test file names a module when that module is in the transitive closure of its project imports, so a test
 that does `from pkg import Box` names `pkg.calc` when `pkg/__init__.py` has `from .calc import Box`. The walk
-stops at a module outside the project. A test that only reads a class constant reaches no line of the
-module, so the Naming tests are what bring it in. Only when both sets are empty does the unit read the
+stops at a module outside the project. A test file also reaches what the `conftest.py` files of its
+directory chain (its directory up to the rootdir) import, and the modules that a `pytest_plugins`
+assignment of string literals names, in those conftests and in the test file. So a test that gets a class
+through a fixture of a conftest (`def test_size(box_cls)`) names the module that the conftest imports. The
+content of a conftest or a plugin is still not an input of the digest: it only widens the reach. A plugin
+loaded by `-p` or by `addopts` is not found. A test that only reads a class constant reaches no line of
+the module, so the Naming tests are what bring it in. Only when both sets are empty does the unit read the
 Importing tests of its module, and every collected test file when the walk cannot name them. A module
 name that the code computes (`importlib.import_module(name)`, `__import__(name)` with a variable) is not
 found; a name given as a string literal is. This sets the digest only: the tests a static Mutant runs are

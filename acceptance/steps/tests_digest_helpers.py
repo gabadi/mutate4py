@@ -98,6 +98,21 @@ REEXPORT_PROJECT_FILES = {
     "tests/test_unrelated.py": "def test_unrelated():\n    assert 1 + 1 == 2\n",
 }
 
+FIXTURE_PROJECT_FILES = {
+    "pyproject.toml": (
+        '[project]\nname = "fixture-project"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'
+        'dependencies = []\n\n[tool.pytest.ini_options]\npythonpath = ["."]\ntestpaths = ["tests"]\n'
+    ),
+    "pkg/__init__.py": "",
+    "pkg/calc.py": "class Box:\n    SIZE = 1\n",
+    "tests/conftest.py": (
+        "import pytest\nfrom pkg.calc import Box\n\n\n@pytest.fixture\ndef box_cls():\n    return Box\n"
+    ),
+    "tests/test_direct.py": "from pkg.calc import Box\n\n\ndef test_direct():\n    assert Box.SIZE == 1\n",
+    "tests/test_fixture.py": "def test_fixture(box_cls):\n    assert box_cls.SIZE == 1\n",
+    "tests/test_unrelated.py": "def test_unrelated():\n    assert 1 + 1 == 2\n",
+}
+
 MIXIN_PROJECT_FILES = {
     "pyproject.toml": (
         '[project]\nname = "mixin-project"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'

@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f694560fd031051427d96e9c2dd0831530c0a1e7d084c08782ea28896953b95e"
+      "tests_digest": "42a51dfc88845592f5e7ef39142c365c8e249f9a66ec2342d20d6a6d44a8cc0c"
     },
     {
       "id": "class/FixtureSetup",
@@ -76,7 +76,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f694560fd031051427d96e9c2dd0831530c0a1e7d084c08782ea28896953b95e"
+      "tests_digest": "42a51dfc88845592f5e7ef39142c365c8e249f9a66ec2342d20d6a6d44a8cc0c"
     },
     {
       "id": "class/ImportEdge",
@@ -91,7 +91,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f694560fd031051427d96e9c2dd0831530c0a1e7d084c08782ea28896953b95e"
+      "tests_digest": "42a51dfc88845592f5e7ef39142c365c8e249f9a66ec2342d20d6a6d44a8cc0c"
     },
     {
       "id": "class/SessionFacts",
@@ -106,7 +106,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f694560fd031051427d96e9c2dd0831530c0a1e7d084c08782ea28896953b95e"
+      "tests_digest": "42a51dfc88845592f5e7ef39142c365c8e249f9a66ec2342d20d6a6d44a8cc0c"
     },
     {
       "id": "class/MeasureRecord",
@@ -121,7 +121,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f694560fd031051427d96e9c2dd0831530c0a1e7d084c08782ea28896953b95e"
+      "tests_digest": "42a51dfc88845592f5e7ef39142c365c8e249f9a66ec2342d20d6a6d44a8cc0c"
     },
     {
       "id": "class/SessionLog",
@@ -271,7 +271,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "59014657fd3e8f864f9ffa8ffc8ea380e1e8d3ad9f7207498c92b3c32f811486"
+      "tests_digest": "c9b4a40c0890a08da2fa7bda5439fd03e6e9b4906091af60037c3d9d2fce55d2"
     },
     {
       "id": "func/_project_paths",

@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f79a49d69c12384fe50a77dc944fb8cb95d56142947bd6e980ad3425e299b2b9"
+      "tests_digest": "42a51dfc88845592f5e7ef39142c365c8e249f9a66ec2342d20d6a6d44a8cc0c"
     },
     {
       "id": "func/MeasureRequest.__post_init__",
@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f79a49d69c12384fe50a77dc944fb8cb95d56142947bd6e980ad3425e299b2b9"
+      "tests_digest": "42a51dfc88845592f5e7ef39142c365c8e249f9a66ec2342d20d6a6d44a8cc0c"
     },
     {
       "id": "class/CoverageCoreRefused",
@@ -136,7 +136,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f79a49d69c12384fe50a77dc944fb8cb95d56142947bd6e980ad3425e299b2b9"
+      "tests_digest": "42a51dfc88845592f5e7ef39142c365c8e249f9a66ec2342d20d6a6d44a8cc0c"
     },
     {
       "id": "func/Measurement.core",
