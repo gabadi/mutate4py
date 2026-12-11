@@ -7,13 +7,11 @@ import os
 from contextlib import redirect_stdout
 
 import pytest
-from coverage import CoverageData
 
-from ._measurement_helpers import measurement_for, record_for
+from ._measurement_helpers import measurement_for
 from ._pytest_project_helpers import write_always_failing_pytest_project
 from mutate4py._dispatch import _run_files_and_exit
 from mutate4py._executor import ExecutorDescription
-from mutate4py._measurement import measurement_from
 from mutate4py._runner import RunMutationsRequest, run_mutations
 from mutate4py._test_dispatch import NO_TESTS_HINT
 
@@ -157,28 +155,6 @@ def test_a_suite_that_collects_no_tests_fails_with_the_no_tests_hint(tmp_path, c
     assert rc == 1
     assert executor.calls == []
     assert NO_TESTS_HINT in caplog.text
-
-
-@pytest.mark.system
-def test_a_sysmon_measurement_is_refused_with_exit_2_and_names_the_fix(tmp_path, caplog, monkeypatch):
-    caplog.set_level(logging.INFO)
-    src_path = _write_source(tmp_path)
-
-    def sysmon_measure(**kwargs):
-        data = CoverageData(no_disk=True)
-        try:
-            return measurement_from(data, record_for(core="sysmon"), wall=1.0)
-        finally:
-            data.close(force=True)
-
-    monkeypatch.setattr("mutate4py._runner.measure_in_scratch", sysmon_measure)
-    executor = _FakeExecutor()
-
-    rc, _ = _run_without_coverage_flags(tmp_path, src_path, None, executor)
-
-    assert rc == 2
-    assert executor.calls == []
-    assert "COVERAGE_CORE" in caplog.text
 
 
 @pytest.mark.system

@@ -113,8 +113,9 @@ _Avoid_: component test, integration test (both markers are retired)
 
 **Measurement**:
 The one pytest session a scored run takes before any Mutant runs: the run's unit tests
-in the Project environment, under coverage.py's `ctrace` core, each test in its own
-context. Its data gives the Baseline, the Coverage gate and the Test map (ADR 0027).
+in the Project environment, under coverage.py's `sysmon` core on Python 3.14 and later
+and its `ctrace` core before, each test in its own context. Its data gives the Baseline,
+the Coverage gate and the Test map (ADR 0027).
 _Avoid_: coverage run, pre-run
 
 **Baseline**:

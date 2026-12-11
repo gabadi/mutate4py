@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "module_hash": "d3d285bce9eda18ca71f53f1d9baa2edc6bd0f41d68b7b5aaa3607c962167d96",
+  "source_sha256": "a4e2f405c45a4fc57e349889b77dd99ce1534f1e0dad38f759b0ea89fbb1f0e5",
+  "functions": [
+    {
+      "id": "func/measurement_core",
+      "name": "measurement_core",
+      "line": 16,
+      "end_line": 18,
+      "hash": "11638f72606cfafe9d297d566eb5badca4fc5397d6aa9b27c6cb9cab6331d9a5",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "749472f77ceb4d70d652565a980d5767582f877d25f6ded8e6691290983dcce1"
+    },
+    {
+      "id": "func/session_for",
+      "name": "session_for",
+      "line": 21,
+      "end_line": 23,
+      "hash": "be8e59dfd8fd8ff5bde816c4ca089b8a60d7e95a49179d3b14a4976d0ee4f6a4",
+      "score": {
+        "killed": 2,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "223f75141a724af56dc87bf9a9b74e75cdc735cd1af9e9cd0a952db8f163982c"
+    },
+    {
+      "id": "func/_claim_tool",
+      "name": "_claim_tool",
+      "line": 26,
+      "end_line": 31,
+      "hash": "24704c155d3d4073b0cf29da908bf900e85157016e391fe85690f7c69e2afcf1",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "0caa79db2f8ff49a4fe14ad8f8c41f82d2e475d72960f7288826aade398ce833"
+    },
+    {
+      "id": "func/_real_path",
+      "name": "_real_path",
+      "line": 35,
+      "end_line": 36,
+      "hash": "22dbe7720dce03a7d294f04e032d45ffc28f86addbf1c2a85948f867d7e7efe2",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "ca4278974b44ca6f1318d5727cac67ae5e72443024002e72575e9aed89abbe9e"
+    },
+    {
+      "id": "class/SysmonSession",
+      "name": "SysmonSession",
+      "line": 39,
+      "end_line": 75,
+      "hash": "3e59e8d47470b3354a9bd8df5d02b9eb6b837d995ff1babaf45155d950001a6f",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "ca4278974b44ca6f1318d5727cac67ae5e72443024002e72575e9aed89abbe9e"
+    },
+    {
+      "id": "func/SysmonSession.__init__",
+      "name": "__init__",
+      "line": 42,
+      "end_line": 51,
+      "hash": "adf13e1e2bfbb130c1dcddde4478bb02303c1ae8c82228f9705cbf5bf1b0a85c",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "ca4278974b44ca6f1318d5727cac67ae5e72443024002e72575e9aed89abbe9e"
+    },
+    {
+      "id": "func/SysmonSession.context_switched",
+      "name": "context_switched",
+      "line": 53,
+      "end_line": 56,
+      "hash": "d0300a39fa91c05ef90c701e078f57ffd663612f7c5bbaa0fab7b6668b5749fc",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "ca4278974b44ca6f1318d5727cac67ae5e72443024002e72575e9aed89abbe9e"
+    },
+    {
+      "id": "func/SysmonSession.finish",
+      "name": "finish",
+      "line": 58,
+      "end_line": 65,
+      "hash": "c0bc842430af5a09026e70613671f76f0c88471aa2026dee55bdf810f18ca840",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "0caa79db2f8ff49a4fe14ad8f8c41f82d2e475d72960f7288826aade398ce833"
+    },
+    {
+      "id": "func/SysmonSession._function_started",
+      "name": "_function_started",
+      "line": 67,
+      "end_line": 70,
+      "hash": "27aad4050cad250a767c93bf4e5edfc2b1b7475db2ea97d5c475e37cb891c53e",
+      "score": {
+        "killed": 3,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "223f75141a724af56dc87bf9a9b74e75cdc735cd1af9e9cd0a952db8f163982c"
+    },
+    {
+      "id": "func/SysmonSession._line_ran",
+      "name": "_line_ran",
+      "line": 72,
+      "end_line": 75,
+      "hash": "a551efb180527efa895528f060c0bafe91ddd078b04951d36c60274adb0659ba",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "ca4278974b44ca6f1318d5727cac67ae5e72443024002e72575e9aed89abbe9e"
+    }
+  ]
+}

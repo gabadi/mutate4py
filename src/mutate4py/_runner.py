@@ -27,7 +27,7 @@ from mutate4py._execution import (
 from mutate4py._fresh_digests import fresh_digests
 from mutate4py._manifest import recorded_survivors
 from mutate4py._manifest_modes import check_manifest, update_manifest
-from mutate4py._measurement import ALL, CoverageCoreRefused, Measurement, MeasurementFailed, measure_in_scratch
+from mutate4py._measurement import ALL, Measurement, MeasurementFailed, measure_in_scratch
 from mutate4py._plugin_neutralisation import neutralising_args
 from mutate4py._report import (
     _closing_block_lines,
@@ -158,7 +158,7 @@ def _select_and_prepare(request: RunMutationsRequest, setup: RunSetup, max_worke
     abs_source = os.path.abspath(request.path)
     try:
         measurement = _run_measurement(request, abs_source)
-    except (MeasurementFailed, CoverageCoreRefused) as exc:
+    except MeasurementFailed as exc:
         code, message = measurement_failure(exc)
         _logger.info(message)
         return SelectionOutcome(error_code=code)

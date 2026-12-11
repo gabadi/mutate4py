@@ -6,7 +6,6 @@ from coverage import CoverageData
 from mutate4py._measure_record import FixtureSetup, ImportEdge, MeasureRecord, Timing
 from mutate4py._measurement import (
     ALL,
-    CoverageCoreRefused,
     MeasurementFailed,
     MeasureRequest,
     Narrowed,
@@ -377,12 +376,11 @@ def test_the_session_facts_are_carried_on_the_measurement():
 
 
 @pytest.mark.unit
-def test_a_sysmon_core_is_refused_with_a_hint():
-    with pytest.raises(CoverageCoreRefused) as refused:
-        measurement_from(_data({}), _record(core="sysmon"), wall=1.0)
+def test_a_sysmon_core_proceeds_without_a_note():
+    m = measurement_from(_data({}), _record(core="sysmon"), wall=1.0)
 
-    assert refused.value.core == "sysmon"
-    assert "COVERAGE_CORE" in refused.value.hint
+    assert m.core == "sysmon"
+    assert m.note is None
 
 
 @pytest.mark.unit

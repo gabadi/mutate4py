@@ -20,10 +20,11 @@ __all__ = ["MeasurePlugin"]
 
 
 class MeasurePlugin:
-    def __init__(self, cov, record_path: str, imports) -> None:
+    def __init__(self, cov, record_path: str, imports, sysmon=None) -> None:
         self._cov = cov
         self._record_path = record_path
         self._imports = imports
+        self._sysmon = sysmon
         self._log = SessionLog()
         self._items: list = []
         self._deselected: set[str] = set()
@@ -31,11 +32,20 @@ class MeasurePlugin:
     @pytest.hookimpl(wrapper=True)
     def pytest_runtest_protocol(self, item, nextitem):
         self._log.test_started(item.nodeid, item.fixturenames)
-        self._cov.switch_context(item.nodeid)
+        self._switch_context(item.nodeid)
         try:
             return (yield)
         finally:
-            self._cov.switch_context(EMPTY_CONTEXT)
+            self._switch_context(EMPTY_CONTEXT)
+
+    def _switch_context(self, context: str) -> None:
+        self._cov.switch_context(context)
+        if self._sysmon is not None:
+            self._sysmon.context_switched(context)
+
+    def _finish_sysmon(self) -> None:
+        if self._sysmon is not None:
+            self._sysmon.finish(self._cov.get_data())
 
     @pytest.hookimpl(wrapper=True)
     def pytest_fixture_setup(self, fixturedef, request):
@@ -59,6 +69,7 @@ class MeasurePlugin:
         self._items = list(session.items)
 
     def pytest_sessionfinish(self, session) -> None:
+        self._finish_sysmon()
         config = session.config
         facts = SessionFacts(
             core=core_from_sys_info(self._cov.sys_info()),

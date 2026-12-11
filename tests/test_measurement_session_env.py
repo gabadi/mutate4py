@@ -7,16 +7,17 @@ from mutate4py._measurement import _payable, _session_env
 
 
 @pytest.mark.unit
-def test_the_session_env_drops_coverage_hooks_keeps_the_rest_and_forces_ctrace(monkeypatch):
+@pytest.mark.parametrize(("asked", "core"), [("sysmon", "ctrace"), ("ctrace", "sysmon"), ("pytrace", "sysmon")])
+def test_the_session_env_drops_coverage_hooks_keeps_the_rest_and_forces_the_measurement_core(monkeypatch, asked, core):
     for name in ("COVERAGE_PROCESS_START", "COVERAGE_RCFILE", "COV_CORE_SOURCE", "COV_CORE_DATAFILE"):
         monkeypatch.setenv(name, "x")
     monkeypatch.setenv("KEEP_ME", "yes")
-    monkeypatch.setenv("COVERAGE_CORE", "sysmon")
+    monkeypatch.setenv("COVERAGE_CORE", asked)
 
-    env = _session_env()
+    env = _session_env(core)
 
     assert env["KEEP_ME"] == "yes"
-    assert env["COVERAGE_CORE"] == "ctrace"
+    assert env["COVERAGE_CORE"] == core
     assert not {"COVERAGE_PROCESS_START", "COVERAGE_RCFILE", "COV_CORE_SOURCE", "COV_CORE_DATAFILE"} & set(env)
 
 

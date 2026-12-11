@@ -176,8 +176,8 @@ empty reason exits 2 before the Measurement runs.
 ## Test selection and the Measurement
 
 Each scored run takes its Measurement (ADR 0027) before any Mutant runs. It is one
-pytest session of the run's unit tests under coverage.py's `ctrace` core, with each test
-in its own context. That one session gives:
+pytest session of the run's unit tests under coverage.py's `sysmon` core on Python 3.14 and
+later (its `ctrace` core before), with each test in its own context. That one session gives:
 
 - the **Baseline**: the unmutated suite must pass, or no Mutant runs;
 - the **coverage gate**: a Site counts as covered when any test reached its line;

@@ -294,7 +294,8 @@ depends_on = []
 
 # The record is the pure format both sides of the Measurement share, so it
 # has no deps. The plugin runs inside the user's pytest and may import only
-# coverage, pytest and the record: a sibling in `primitives`, listed here.
+# coverage, pytest and the record: a sibling in `primitives`, listed here. The sysmon session has
+# no deps either: the bootstrap starts it before it imports any other mutate4py module.
 [[modules]]
 path = "mutate4py._measure_record"
 layer = "primitives"
@@ -302,6 +303,11 @@ depends_on = []
 
 [[modules]]
 path = "mutate4py._git_tracked"
+layer = "primitives"
+depends_on = []
+
+[[modules]]
+path = "mutate4py._sysmon_session"
 layer = "primitives"
 depends_on = []
 

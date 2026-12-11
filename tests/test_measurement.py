@@ -1,6 +1,7 @@
 """`measure()` driven for real on the `measure_plain` fixture project."""
 
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ from mutate4py._measurement import (
 FIXTURE = Path(__file__).parent / "fixtures" / "measure_plain"
 
 SCALE_LINE, ADD_DEF, ADD_BODY, SUB_BODY, UNUSED_BODY = 3, 6, 7, 11, 15
+CORE_OF_THIS_PYTHON = "sysmon" if sys.version_info >= (3, 14) else "ctrace"
 
 
 @pytest.fixture
@@ -52,7 +54,7 @@ def test_named_tests_narrow_import_time_lines_are_static_and_unreached_lines_unc
     assert m.outcome(calc, ADD_DEF) == Static(frozenset({"tests/test_calc.py"}))
     assert m.outcome(calc, UNUSED_BODY) == Uncovered()
     assert m.covered_lines(calc) == {line for line in range(1, 16) if m.outcome(calc, line) != Uncovered()}
-    assert (m.core, m.tests, m.positional_args) == ("ctrace", 5, ())
+    assert (m.core, m.tests, m.positional_args) == (CORE_OF_THIS_PYTHON, 5, ())
 
 
 @pytest.mark.system

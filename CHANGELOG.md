@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- On Python 3.14 and later the Measurement runs under coverage.py's `sysmon` core, not `ctrace`. Its Test map is the same: it equals the `ctrace` one line for line, with the same contexts. The Measurement is faster and takes less CPU. Before Python 3.14 it still runs under `ctrace`. The session re-arms the line events at each test, and it records the annotation-only lines that Python 3.14 runs in `__annotate__` functions, which coverage.py's `sysmon` core skips. `scripts/compare_cores.py` measures a project under both cores and prints how their Test maps differ.
+
+### Removed
+
+- The exit 2 for a Measurement that ran under the `sysmon` core. The Measurement now chooses its core and sets `COVERAGE_CORE` itself, whatever the caller's environment asks for.
+
 ## 0.4.2
 
 ### Changed
