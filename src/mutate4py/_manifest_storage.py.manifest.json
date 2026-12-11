@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "module_hash": "976f1f7cf01c0b71727049ea2a2c311803b772dc4af715c2680c471e18690c60",
+  "module_hash": "dcccf3217ca391af32e2e1cc5d3cbf17ee4161c671f73436d07fc8fbe5db9330",
   "source_sha256": "74aada509eea463f88f93f4e18c9e8f7a78b4f09759668eacd10b5b5895803fa",
   "functions": [
     {
@@ -8,7 +8,7 @@
       "name": "ManifestLocation",
       "line": 16,
       "end_line": 20,
-      "hash": "de392d112bc0fded9fbc56f94b9e87bd7657260fc6e7e892f50cd74bab726431",
+      "hash": "12ae223ffcaa980a0ba0d47171c16046323821c6b52dfb6cdccc5803f898d93f",
       "score": {
         "killed": 2,
         "survived": 0,
@@ -16,14 +16,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b8d9b7b883ecbb378388ad18d404a558d915830176c467848bf279b9768c8efa"
+      "tests_digest": "a6870b051620c75c0ad4294ddcf654322607beb793ad1eb290333989605b015e"
     },
     {
       "id": "func/_sidecar_path",
       "name": "_sidecar_path",
       "line": 23,
       "end_line": 25,
-      "hash": "37150c1557f09d1c7bbcf1ec83947749bfcf6207b2a2bac90b869910f57c44de",
+      "hash": "4e5a4e93b9cfeaec10d646114b43a1e5ffda955a45097ba91f6c1d6977aa667b",
       "score": {
         "killed": 1,
         "survived": 0,
@@ -31,14 +31,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "355dbfba6502de88e59720ec4dabe41934a78b3c06ee56de676130513e1fe678"
+      "tests_digest": "19cea6ec92b8f3ab2fefc23ed685bebfad1509319a654b5104d262e63760d4f0"
     },
     {
       "id": "func/read_sidecar_manifest",
       "name": "read_sidecar_manifest",
       "line": 28,
       "end_line": 30,
-      "hash": "3c18b02777e5bcf3f64841dd6e019697d514af358481eb9ab1050dabc2971bb9",
+      "hash": "b0ebea7608075c66d22660ff86cc9dab34ed03be24004fc11a51288333866a75",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -46,14 +46,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/write_sidecar_manifest",
       "name": "write_sidecar_manifest",
       "line": 33,
       "end_line": 35,
-      "hash": "62c4f82677c754a4967d95e9918283bf4e12cee0011d1fcd14da909dd1891d7b",
+      "hash": "ba9675fa303e76566ee462e056f5e46680899cfc9500cb6c97940e07f83fcd28",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -61,14 +61,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/_read_existing_manifest",
       "name": "_read_existing_manifest",
       "line": 38,
       "end_line": 42,
-      "hash": "a4d1e82820ca86a218477a519c3a08faddae46fca135115787cbff5c3654754b",
+      "hash": "6d23412b592a92e1900725869dc50fa5482f6872bf49ea3de0c3df8d895b765e",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -76,14 +76,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/_write_manifest_output",
       "name": "_write_manifest_output",
       "line": 45,
       "end_line": 62,
-      "hash": "5057a57e1bc170ecb91050e7307bdd3b081bff1195ffd174ddef279876eef007",
+      "hash": "55fb65a457454b9c0aebec47a42f647e1335339a7a8ea5ba365f273926a4414e",
       "score": {
         "killed": 3,
         "survived": 0,
@@ -91,7 +91,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b8d9b7b883ecbb378388ad18d404a558d915830176c467848bf279b9768c8efa"
+      "tests_digest": "a6870b051620c75c0ad4294ddcf654322607beb793ad1eb290333989605b015e"
     }
   ]
 }

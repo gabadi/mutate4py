@@ -170,7 +170,7 @@ depends_on = ["mutate4py._manifest"]
 [[modules]]
 path = "mutate4py._tests_fingerprint"
 layer = "domain"
-depends_on = ["mutate4py._manifest", "mutate4py._git_tracked", "mutate4py._digest_inputs"]
+depends_on = ["mutate4py._manifest", "mutate4py._git_tracked"]
 
 [[modules]]
 path = "mutate4py._scoring"
@@ -187,22 +187,19 @@ path = "mutate4py._importing_tests"
 layer = "domain"
 depends_on = []
 
+# The digest and the plain DigestInputs it reads (#105): the reach, the collected test files, the Importing
+# tests and the Naming tests, built from the record by `DigestInputs.from_record`.
 [[modules]]
 path = "mutate4py._tests_digest"
 layer = "domain"
-depends_on = ["mutate4py._importing_tests"]
+depends_on = ["mutate4py._importing_tests", "mutate4py._naming_tests"]
 
-# Builds the plain DigestInputs from the record (#105). Lists the data files from git (tracked or
-# not ignored), or walks the test folders outside git.
+# The Naming tests of a module: the collected test files whose import statements name it. Reads the
+# test files' syntax trees, so the digest of a static Site stays narrow when the Importing tests are ALL.
 [[modules]]
-path = "mutate4py._digest_inputs"
+path = "mutate4py._naming_tests"
 layer = "domain"
-depends_on = [
-    "mutate4py._tests_digest",
-    "mutate4py._sidecar_io",
-    "mutate4py._importing_tests",
-    "mutate4py._git_tracked",
-]
+depends_on = []
 
 # The fresh digest of each function in a measured file (#105): reads the Measurement's
 # reach, so it sits beside it in `baseline`.
@@ -293,14 +290,16 @@ layer = "baseline"
 depends_on = []
 
 # The record is the pure format both sides of the Measurement share. It takes
-# the Empty context from the sysmon session and nothing else. The plugin runs
+# the Empty context from the sysmon session and the folders a walk prunes from
+# `_py_tree` (which tells a project's own code file from a venv's), and nothing
+# else. The plugin runs
 # inside the user's pytest and may import only coverage, pytest and the record:
 # a sibling in `primitives`, listed here. The sysmon session has no deps: the
 # bootstrap starts it before it imports any other mutate4py module.
 [[modules]]
 path = "mutate4py._measure_record"
 layer = "primitives"
-depends_on = ["mutate4py._sysmon_session"]
+depends_on = ["mutate4py._sysmon_session", "mutate4py._py_tree"]
 
 [[modules]]
 path = "mutate4py._git_tracked"

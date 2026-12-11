@@ -8,10 +8,10 @@ import sys
 
 import pytest
 
-from mutate4py._digest_inputs import digest_inputs_from
 from mutate4py._manifest import embed_manifest
-from mutate4py._tests_fingerprint import TargetFacts, can_skip_measurement, fingerprint_inputs
+from mutate4py._tests_fingerprint import TargetFacts, _is_data, can_skip_measurement, fingerprint_inputs
 from mutate4py._pytest_inifile import last_option_value, option_values
+from mutate4py._tests_digest import DigestInputs
 from mutate4py._tests_fingerprint import tests_fingerprint as fingerprint_of
 
 FRESH = "fresh-fingerprint"
@@ -513,14 +513,44 @@ def test_editing_only_a_manifest_footer_does_not_change_it(tmp_path):
 
 
 @pytest.mark.unit
-def test_every_test_conftest_and_support_file_is_a_fingerprint_input(digest_project):
-    inputs = digest_inputs_from(digest_project.record, reach={})
-    named = {*inputs.all_test_files, *inputs.support_files}
-    named |= {conftest for conftests in inputs.conftests_for.values() for conftest in conftests}
+def test_every_test_file_a_digest_reads_is_a_fingerprint_input(digest_project):
+    inputs = DigestInputs.from_record(digest_project.record, {}, {})
 
     listed = fingerprint_inputs(str(digest_project.root), "tests")
 
-    assert sorted(named - set(listed)) == []
+    assert sorted(inputs.all_test_files - set(listed)) == []
+
+
+@pytest.mark.unit
+def test_a_conftest_a_helper_under_the_tests_and_the_pytest_config_are_fingerprint_inputs(digest_project):
+    listed = fingerprint_inputs(str(digest_project.root), "tests")
+
+    assert {"tests/conftest.py", "tests/factories.py", "tests/helpers/factories.py", "pyproject.toml"} <= set(listed)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("rel", "is_data"),
+    [
+        ("tests/data/rates.json", True),
+        ("src/rate.txt", True),
+        ("tests/helper.py", False),
+        ("tests/data/helper.pyc", False),
+        ("src/app.py.manifest.json", False),
+        ("uv.lock", False),
+        ("poetry.lock", False),
+        ("pdm.lock", False),
+        ("Pipfile.lock", False),
+        ("tests/__pycache__/rates.json", False),
+        ("tests/venv/rates.json", False),
+        ("tests/node_modules/rates.json", False),
+        ("tests/.pytest_cache/rates.json", False),
+        ("tests/.mutate4py/rates.json", False),
+        ("tests/.venv/rates.json", False),
+    ],
+)
+def test_a_data_file_is_a_file_that_is_no_python_sidecar_lockfile_or_tool_state(rel, is_data):
+    assert _is_data(rel) is is_data
 
 
 def _checkout(parent, name: str) -> str:

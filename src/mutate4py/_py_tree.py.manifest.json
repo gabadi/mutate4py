@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "module_hash": "2983b1e81fcb74c2d8d2f522f5e67a589a0653140a731f8935e5e0fbd02d6075",
+  "module_hash": "c32150a328310d9a4855a9d29f288176f095e9d1b53012918e6c529eaa3f09a5",
   "source_sha256": "596231ba7186759f311651e5398dc963c2fbd6953d4d087a8b694c0521dc77ff",
   "functions": [
     {
@@ -8,7 +8,7 @@
       "name": "walkable_dirs",
       "line": 8,
       "end_line": 10,
-      "hash": "5444f215a5f2552e12fa77f0067c68c6f6f24f6e6dd4c1bb9dd7e44917972a74",
+      "hash": "f7e2a3b8f50f20d5ca2e5345a7acf23f4328ceb1f5b87d7eeab4c65d77bb2da0",
       "score": {
         "killed": 3,
         "survived": 0,
@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "13997a4958e432cdd9b71d5983565b434c85ad86114ca78fd58f1f3eb892836c"
+      "tests_digest": "52d1feabecca3d807ffd76399ffd59147209e9022e0139f5e471c016fa45bb4a"
     }
   ]
 }

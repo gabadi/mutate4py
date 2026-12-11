@@ -8,10 +8,24 @@ __all__ = ["ast_sha256", "extract_units"]
 
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _DEFINITIONS = (*_FUNCTIONS, ast.ClassDef)
+_DOCUMENTED = (ast.Module, *_DEFINITIONS)
+
+
+def _sha256(node: ast.AST) -> str:
+    return hashlib.sha256(ast.unparse(node).encode()).hexdigest()
+
+
+def _without_docstrings(node: ast.AST) -> ast.AST:
+    """A copy of node with the docstring of node and of every definition inside it removed."""
+    clone = copy.deepcopy(node)
+    for owner in [n for n in ast.walk(clone) if isinstance(n, _DOCUMENTED)]:
+        if ast.get_docstring(owner, clean=False) is not None:
+            del owner.body[0]
+    return clone
 
 
 def ast_sha256(node: ast.AST) -> str:
-    return hashlib.sha256(ast.unparse(node).encode()).hexdigest()
+    return _sha256(_without_docstrings(node))
 
 
 def _class_body(node: ast.ClassDef) -> ast.ClassDef:
@@ -30,7 +44,7 @@ def _own_unit(node: ast.AST, parent: ast.AST | None, *, inside_fn: bool, class_n
     if isinstance(node, _FUNCTIONS):
         return _unit(function_unit_id(node, parent, class_names), node, ast_sha256(node))
     if isinstance(node, ast.ClassDef):
-        return _unit(class_unit_id((*class_names, node.name)), node, ast_sha256(_class_body(node)))
+        return _unit(class_unit_id((*class_names, node.name)), node, _sha256(_class_body(_without_docstrings(node))))
     return None
 
 

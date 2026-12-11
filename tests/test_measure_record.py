@@ -24,9 +24,7 @@ def _session(**overrides) -> SessionFacts:
         "collected": 1,
         "args": ("tests",),
         "rootdir": "/proj",
-        "inipath": "/proj/pytest.ini",
         "plugin_files": (),
-        "module_files": (),
         "test_files": ("/proj/tests/test_a.py",),
     }
     facts.update(overrides)
@@ -95,54 +93,12 @@ def test_conftests_are_the_registered_plugins_named_conftest():
 
 
 @pytest.mark.unit
-def test_support_modules_are_loaded_files_under_a_test_root_other_than_tests_and_conftests():
-    facts = _session(
-        test_files=("/proj/tests/unit/test_a.py",),
-        plugin_files=("/proj/tests/conftest.py",),
-        module_files=(
-            "/proj/tests/unit/test_a.py",
-            "/proj/tests/conftest.py",
-            "/proj/tests/unit/factories.py",
-            "/proj/tests/helpers/builders.py",
-            "/proj/acceptance/coverage_helpers.py",
-            "/proj/src/pkg/mod.py",
-            "/proj/setup_helpers.py",
-            "/venv/lib/site.py",
-        ),
-    )
-
-    assert SessionLog().finish(facts).support_modules == (
-        "/proj/tests/helpers/builders.py",
-        "/proj/tests/unit/factories.py",
-    )
-
-
-@pytest.mark.unit
-def test_a_test_file_whose_tests_were_all_deselected_is_not_a_support_module():
-    """A module of deselected tests is a test file, not a helper, so it stays out of every digest."""
-    facts = _session(
-        test_files=("/proj/tests/test_a.py",),
-        deselected_files=("/proj/tests/test_slow.py", "/proj/tests/test_a.py"),
-        module_files=(
-            "/proj/tests/test_a.py",
-            "/proj/tests/test_slow.py",
-            "/proj/tests/factories.py",
-        ),
-    )
-
-    record = SessionLog().finish(facts)
-
-    assert record.support_modules == ("/proj/tests/factories.py",)
-    assert record.test_files == ("/proj/tests/test_a.py",)
-
-
-@pytest.mark.unit
 def test_a_record_survives_its_json_round_trip():
     log = SessionLog()
     log.test_started("tests/test_a.py::test_x", ("db",))
     log.test_phase("tests/test_a.py::test_x", "call", 0.5, failed=True)
     log.fixture_set_up("db", "module", 0.75)
-    record = log.finish(_session(plugin_files=("/proj/tests/conftest.py",), module_files=("/proj/tests/factories.py",)))
+    record = log.finish(_session(plugin_files=("/proj/tests/conftest.py",)))
 
     assert load_record(dump_record(record)) == record
 
@@ -177,10 +133,8 @@ def test_every_file_path_in_the_record_is_stored_resolved_through_a_symlink(tmp_
     helper = os.path.join(link, "tests", "helpers.py")
     facts = _session(
         rootdir=str(link),
-        inipath=os.path.join(link, "pytest.ini"),
         test_files=(os.path.join(link, "tests", "test_a.py"),),
         plugin_files=(os.path.join(link, "tests", "conftest.py"),),
-        module_files=(helper,),
         module_paths={"helpers": helper},
         imports=(
             ImportEdge(
@@ -197,10 +151,8 @@ def test_every_file_path_in_the_record_is_stored_resolved_through_a_symlink(tmp_
     record = SessionLog().finish(facts)
 
     assert record.rootdir == canonical
-    assert record.inipath == os.path.join(canonical, "pytest.ini")
     assert record.test_files == (os.path.join(canonical, "tests", "test_a.py"),)
     assert record.conftests == (os.path.join(canonical, "tests", "conftest.py"),)
-    assert record.support_modules == (os.path.join(canonical, "tests", "helpers.py"),)
     assert record.module_paths == {"helpers": os.path.join(canonical, "tests", "helpers.py")}
     assert record.imports[0].importer == os.path.join(canonical, "tests", "test_a.py")
 
@@ -214,3 +166,83 @@ def test_module_paths_of_keeps_only_the_modules_with_a_file_path():
     }
 
     assert module_paths_of(modules) == {"pkg": "/proj/pkg/__init__.py"}
+
+
+def _code_files_of(files_by_test: dict[str, tuple[str, ...]], **overrides) -> dict[str, tuple[str, ...]]:
+    log = SessionLog()
+    for nodeid, files in files_by_test.items():
+        log.test_started(nodeid, (), files)
+    return log.finish(_session(**overrides)).test_code_files
+
+
+@pytest.mark.unit
+def test_each_tests_code_files_are_kept_in_order_without_repeats():
+    files = ("/proj/tests/test_a.py", "/proj/tests/box_checks.py", "/proj/box_base.py", "/proj/tests/test_a.py")
+
+    assert _code_files_of({"tests/test_a.py::test_x": files}) == {
+        "tests/test_a.py::test_x": ("/proj/tests/test_a.py", "/proj/tests/box_checks.py", "/proj/box_base.py")
+    }
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "outside",
+    [
+        "/other/lib.py",
+        "/projx/lib.py",
+        "/proj/.venv/lib/python3.13/site-packages/django/test/testcases.py",
+        "/proj/venv/lib/x.py",
+        "/proj/node_modules/x.py",
+        "/proj/tests/__pycache__/x.py",
+        "/proj/env/lib/python3.13/site-packages/x.py",
+        "/proj/.tox/py313/x.py",
+        "/proj/pkg/.hidden/x.py",
+        "/proj/pkg/sub/site-packages/x.py",
+    ],
+)
+def test_a_code_file_outside_the_project_or_inside_its_environment_folders_is_not_kept(outside):
+    kept = "/proj/tests/box_checks.py"
+
+    assert _code_files_of({"tests/test_a.py::test_x": (outside, kept)}) == {"tests/test_a.py::test_x": (kept,)}
+
+
+@pytest.mark.unit
+def test_a_test_with_no_code_file_of_the_project_is_left_out():
+    assert _code_files_of(
+        {
+            "tests/test_a.py::test_none": ("/other/lib.py",),
+            "tests/test_a.py::test_empty": (),
+            "tests/test_a.py::test_some": ("/proj/tests/box_checks.py",),
+        }
+    ) == {"tests/test_a.py::test_some": ("/proj/tests/box_checks.py",)}
+
+
+@pytest.mark.unit
+def test_a_test_started_without_code_files_records_none():
+    log = SessionLog()
+    log.test_started("tests/test_a.py::test_x", ("db",))
+
+    assert log.finish(_session()).test_code_files == {}
+
+
+@pytest.mark.unit
+def test_a_code_file_is_stored_resolved_through_a_symlink_and_judged_against_the_resolved_rootdir(tmp_path):
+    real = tmp_path / "real"
+    (real / "tests").mkdir(parents=True)
+    link = tmp_path / "link"
+    link.symlink_to(real, target_is_directory=True)
+    through_link = os.path.join(link, "tests", "box_checks.py")
+
+    kept = _code_files_of({"tests/test_a.py::test_x": (through_link,)}, rootdir=str(link))
+
+    assert kept == {"tests/test_a.py::test_x": (os.path.join(os.path.realpath(real), "tests", "box_checks.py"),)}
+
+
+@pytest.mark.unit
+def test_the_code_files_survive_the_round_trip():
+    log = SessionLog()
+    log.test_started("tests/test_a.py::test_x", (), ("/proj/tests/box_checks.py",))
+    record = log.finish(_session())
+
+    assert record.test_code_files == {"tests/test_a.py::test_x": ("/proj/tests/box_checks.py",)}
+    assert load_record(dump_record(record)) == record

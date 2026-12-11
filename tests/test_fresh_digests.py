@@ -40,9 +40,12 @@ def test_digest_changes_when_a_test_reaching_the_function_changes(digest_project
 
 
 @pytest.mark.unit
-def test_import_time_line_digests_every_collected_test_file(digest_project):
+def test_import_time_line_digests_the_test_files_that_reach_a_line_of_its_module(digest_project):
     measurement, src = _measured(digest_project, {"": [2], "tests/sub/test_more.py::test_g": [6]})
     before = fresh_digests(measurement, src, _CLEAN_CALC)
+
+    (digest_project.root / "tests" / "test_calc.py").write_text("def test_f():\n    assert 2 == 2\n")
+    assert fresh_digests(measurement, src, _CLEAN_CALC) == before
 
     (digest_project.root / "tests" / "sub" / "test_more.py").write_text("def test_g():\n    assert 2 == 2\n")
     after = fresh_digests(measurement, src, _CLEAN_CALC)
@@ -51,17 +54,33 @@ def test_import_time_line_digests_every_collected_test_file(digest_project):
 
 
 @pytest.mark.unit
-def test_support_helper_under_test_root_changes_every_function_digest(digest_project):
+def test_import_time_line_of_a_module_no_test_reached_digests_every_collected_test_file(digest_project):
+    measurement, src = _measured(digest_project, {"": [2, 6]})
+    before = fresh_digests(measurement, src, _CLEAN_CALC)
+
+    (digest_project.root / "tests" / "test_calc.py").write_text("def test_f():\n    assert 2 == 2\n")
+    after = fresh_digests(measurement, src, _CLEAN_CALC)
+
+    assert after["func/f"] != before["func/f"]
+    assert after["func/g"] != before["func/g"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "rel",
+    ["tests/factories.py", "tests/helpers/factories.py", "tests/conftest.py", "pyproject.toml", "uv.lock"],
+)
+def test_a_helper_a_conftest_or_a_config_change_leaves_every_function_digest_unchanged(digest_project, rel):
     measurement, src = _measured(
         digest_project, {"tests/test_calc.py::test_f": [2], "tests/sub/test_more.py::test_g": [6]}
     )
     before = fresh_digests(measurement, src, _CLEAN_CALC)
 
-    (digest_project.root / "tests" / "factories.py").write_text("def build():\n    return 5\n")
+    path = digest_project.root / rel
+    path.write_text(path.read_text() + "\n# edited\n")
     after = fresh_digests(measurement, src, _CLEAN_CALC)
 
-    assert after["func/f"] != before["func/f"]
-    assert after["func/g"] != before["func/g"]
+    assert after == before
 
 
 @pytest.mark.unit
@@ -81,7 +100,7 @@ _RATES = "tests/data/rates.json"
 
 
 @pytest.mark.unit
-def test_a_test_edit_re_scores_its_unit_and_a_data_file_edit_re_scores_every_unit(digest_project):
+def test_a_test_edit_re_scores_its_unit_and_a_data_file_edit_re_scores_none(digest_project):
     rates = digest_project.root / _RATES
     rates.parent.mkdir(parents=True, exist_ok=True)
     rates.write_text("{}")
@@ -96,17 +115,4 @@ def test_a_test_edit_re_scores_its_unit_and_a_data_file_edit_re_scores_every_uni
     after_data_edit = fresh_digests(measurement, src, _CLEAN_CALC)
 
     assert {unit for unit in base if base[unit] != after_test_edit[unit]} == {"func/f"}
-    assert {unit for unit in after_test_edit if after_test_edit[unit] != after_data_edit[unit]} == {"func/f", "func/g"}
-
-
-@pytest.mark.unit
-def test_a_lockfile_edit_re_scores_no_unit(digest_project):
-    measurement, src = _measured(
-        digest_project, {"tests/test_calc.py::test_f": [2], "tests/sub/test_more.py::test_g": [6]}
-    )
-    base = fresh_digests(measurement, src, _CLEAN_CALC)
-
-    (digest_project.root / "uv.lock").write_text("version = 2\n")
-    after = fresh_digests(measurement, src, _CLEAN_CALC)
-
-    assert after == base
+    assert after_data_edit == after_test_edit

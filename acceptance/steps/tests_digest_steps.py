@@ -14,9 +14,19 @@ from acceptance.steps.nested_pytest_helpers import nested_pytest_env
 from acceptance.steps.step_lib import make_registry
 from acceptance.steps.tests_digest_helpers import (
     DIGEST_PROJECT_FILES,
+    DOCSTRING_AFTER,
+    DOCSTRING_BEFORE,
+    GROW_AFTER,
+    GROW_BEFORE,
+    FIXTURE_PROJECT_FILES,
+    INHERITED_PROJECT_FILES,
+    MIXED_PROJECT_FILES,
+    MIXIN_PROJECT_FILES,
     OTHER_AFTER,
     OTHER_BEFORE,
+    PYTEST_OPTIONS_EDIT,
     RECORDED_HEADER,
+    REEXPORT_PROJECT_FILES,
     STATIC_PROJECT_FILES,
     SURVIVOR_PROJECT_FILES,
     edited,
@@ -36,7 +46,6 @@ class Context:
         self.root: str | None = None
         self.target: str = "src"
         self.cli_result: subprocess.CompletedProcess | None = None
-        self.scored: list[str] = []
 
 
 ctx = Context()
@@ -111,8 +120,7 @@ def _score_project() -> None:
 @step(r"a project of five modules, each with its own tests, scored once")
 def given_digest_project(m, params):
     _write_project("digest", DIGEST_PROJECT_FILES, "src")
-    ctx.scored = sorted(rescored_function_ids(ctx.cli_result.stdout))
-    assert len(ctx.scored) == 6, _shown()
+    assert len(rescored_function_ids(ctx.cli_result.stdout)) == 6, _shown()
     assert ctx.cli_result.returncode == 0, _shown()
 
 
@@ -120,6 +128,41 @@ def given_digest_project(m, params):
 def given_static_project(m, params):
     _write_project("static", STATIC_PROJECT_FILES, "sta.py")
     assert rescored_function_ids(ctx.cli_result.stdout) == ["func/double"], _shown()
+    assert ctx.cli_result.returncode == 0, _shown()
+
+
+@step(r"a module with a class body and a function, scored once")
+def given_mixed_project(m, params):
+    _write_project("mixed", MIXED_PROJECT_FILES, "mixed.py")
+    assert rescored_function_ids(ctx.cli_result.stdout) == ["class/Box", "func/grow"], _shown()
+    assert ctx.cli_result.returncode == 0, _shown()
+
+
+@step(r"a module whose tests inherit their bodies from a helper module, scored once")
+def given_inherited_project(m, params):
+    _write_project("inherited", INHERITED_PROJECT_FILES, "helped.py")
+    assert rescored_function_ids(ctx.cli_result.stdout) == ["func/grow"], _shown()
+    assert ctx.cli_result.returncode == 0, _shown()
+
+
+@step(r"a package whose class body is re-exported by its __init__ and read through the package, scored once")
+def given_reexport_project(m, params):
+    _write_project("reexport", REEXPORT_PROJECT_FILES, "pkg/calc.py")
+    assert rescored_function_ids(ctx.cli_result.stdout) == ["class/Box"], _shown()
+    assert ctx.cli_result.returncode == 0, _shown()
+
+
+@step(r"a package whose class body reaches a test through a fixture of a conftest, scored once")
+def given_fixture_project(m, params):
+    _write_project("fixture", FIXTURE_PROJECT_FILES, "pkg/calc.py")
+    assert rescored_function_ids(ctx.cli_result.stdout) == ["class/Box"], _shown()
+    assert ctx.cli_result.returncode == 0, _shown()
+
+
+@step(r"a module whose tests inherit their bodies from a helper module outside the test folder, scored once")
+def given_mixin_project(m, params):
+    _write_project("mixin", MIXIN_PROJECT_FILES, "box.py")
+    assert rescored_function_ids(ctx.cli_result.stdout) == ["func/grow"], _shown()
     assert ctx.cli_result.returncode == 0, _shown()
 
 
@@ -141,11 +184,32 @@ def when_file_edited(m, params):
     _write(rel, edited(_read(rel)))
 
 
+@step(r'the pytest options in "([^"]*)" are changed')
+def when_pytest_options_changed(m, params):
+    rel = m.group(1)
+    _write(rel, _read(rel) + PYTEST_OPTIONS_EDIT)
+
+
+def _replace(rel: str, before: str, after: str) -> None:
+    """Write `rel` again with its one `before` text turned into `after`."""
+    text = _read(rel)
+    assert before in text, f"{before!r} is not in {rel}"
+    _write(rel, text.replace(before, after))
+
+
+@step(r'the docstrings of "([^"]*)" are changed')
+def when_docstrings_changed(m, params):
+    _replace(m.group(1), DOCSTRING_BEFORE, DOCSTRING_AFTER)
+
+
+@step(r'the body of "grow" in "([^"]*)" is changed')
+def when_grow_changed(m, params):
+    _replace(m.group(1), GROW_BEFORE, GROW_AFTER)
+
+
 @step(r'the body of "other" in "sur\.py" is changed')
 def when_other_changed(m, params):
-    text = _read("sur.py")
-    assert OTHER_BEFORE in text
-    _write("sur.py", text.replace(OTHER_BEFORE, OTHER_AFTER))
+    _replace("sur.py", OTHER_BEFORE, OTHER_AFTER)
 
 
 @step(r"mutate4py is run again")
@@ -185,12 +249,6 @@ def then_rescored(m, params):
     wanted = [name.strip().strip('"') for name in m.group(1).split(",")]
     got = sorted(rescored_function_ids(ctx.cli_result.stdout))
     assert got == sorted(wanted), f"re-scored {got}, wanted {sorted(wanted)}\n{_shown()}"
-
-
-@step(r"every function is re-scored")
-def then_everything_rescored(m, params):
-    got = sorted(rescored_function_ids(ctx.cli_result.stdout))
-    assert got == ctx.scored, f"re-scored {got}, wanted every scored function {ctx.scored}\n{_shown()}"
 
 
 @step(r"no function is re-scored")

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "module_hash": "e90d50c2657755712370926feaa21a936b522d485d6a5fda3944f192127877ac",
+  "module_hash": "f03f3edcec023bdd15d992d6853d05eefd82e694b6069f3222882747810cce9b",
   "source_sha256": "54dfd1d87f101db48bbd5e88c872172ed25f7924703a011ac29e3dd353eff734",
   "functions": [
     {
@@ -8,7 +8,7 @@
       "name": "_rank",
       "line": 11,
       "end_line": 15,
-      "hash": "5a54daab7ec08603e4d55440b0322990488a5a7f00da766383cc25fdb70e5b21",
+      "hash": "23a2683e5c7f3b67dd80f369f96b7e95701bc07ea616e40cd0e510756fccc3f5",
       "score": {
         "killed": 3,
         "survived": 0,
@@ -16,14 +16,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "e64fd7380f32b34615d0bef04c4d3682ae97206ad283ff112e5f1b0a86f22f86"
+      "tests_digest": "77675a54b00aa7d10e9e7a859e1bb32f252241d4ab68d5d1f5ba0513232c8e66"
     },
     {
       "id": "func/worse_exit_code",
       "name": "worse_exit_code",
       "line": 18,
       "end_line": 20,
-      "hash": "699efa5f51b57447c128ebf19156422141a0ae597c040bd02afd000611756273",
+      "hash": "839baccbb618309298c17f4d592a5cf2f6b76d486e2291d7e3347fe9d0630c8d",
       "score": {
         "killed": 1,
         "survived": 0,
@@ -31,14 +31,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "e64fd7380f32b34615d0bef04c4d3682ae97206ad283ff112e5f1b0a86f22f86"
+      "tests_digest": "77675a54b00aa7d10e9e7a859e1bb32f252241d4ab68d5d1f5ba0513232c8e66"
     },
     {
       "id": "func/scored_run_exit_code",
       "name": "scored_run_exit_code",
       "line": 23,
       "end_line": 27,
-      "hash": "c2bdc2bcc5f2a06cb166895ae814510cfd23f57866799ee1c34f57996a200816",
+      "hash": "352e7a3e02ca27af531b97995a32a300ce93ceb331a87c751c494301094539af",
       "score": {
         "killed": 4,
         "survived": 0,
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "7b691100f4cfaf21da5b80fe7611478ce3a6fb8b162f9483d223fc6f642302e3"
+      "tests_digest": "3d8e129e6eabfd0f05df5505463a95d4d7e3be6fa92fe648d890a43c9ad92fe5"
     }
   ]
 }

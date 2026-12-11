@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "module_hash": "d74fd490c2cef0a80ce4fca40dc4404e69be8c8a9100f9cfb047af2e25a9c79d",
+  "module_hash": "258e911963e9fe463e5ab8e6beaf15acb593d16b828f559ae93730e45109c4d8",
   "source_sha256": "42d02181ed822f97ec47d4e9f7829aa5a67a7223fe4a9f38ab6f56260ca67cab",
   "functions": [
     {
@@ -8,7 +8,7 @@
       "name": "_stored_digests",
       "line": 6,
       "end_line": 11,
-      "hash": "35cdb97a4fd3341c6c0816893d3645186ede5209a6e550dd2d824dd2e83fa696",
+      "hash": "b2696b8f300326e835822f72ceb11a59337260a641ff5ff26766a0f66cc45e24",
       "score": {
         "killed": 3,
         "survived": 0,
@@ -16,14 +16,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "63a57fec306baed6330fcb15ae67f2ac3e47b29b59cba6fbead6b70378817785"
+      "tests_digest": "0525fbc1e1cc76c0091b1eb09fbf27b656810697b397a644bae58879e600806c"
     },
     {
       "id": "func/functions_with_changed_digest",
       "name": "functions_with_changed_digest",
       "line": 14,
       "end_line": 16,
-      "hash": "7d816569a4c49717bc85fae9c740fe7a3530f5a53818f39f637c808b619cbea3",
+      "hash": "b1a1f7465f75ac818a09247614cfb792216ff56c4df5feef5128b3ae767b6182",
       "score": {
         "killed": 1,
         "survived": 0,
@@ -31,7 +31,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "63a57fec306baed6330fcb15ae67f2ac3e47b29b59cba6fbead6b70378817785"
+      "tests_digest": "0525fbc1e1cc76c0091b1eb09fbf27b656810697b397a644bae58879e600806c"
     }
   ]
 }

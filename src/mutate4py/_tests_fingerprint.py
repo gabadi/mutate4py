@@ -9,12 +9,11 @@ import shlex
 import sys
 import tomllib
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
-from mutate4py._digest_inputs import is_data
 from mutate4py._git_tracked import tracked_files
 from mutate4py._manifest import strip_manifest
-from mutate4py._py_tree import walkable_dirs
+from mutate4py._py_tree import PRUNED_DIR_NAMES, walkable_dirs
 from mutate4py._pytest_inifile import (
     CONFIG_FILE_OPTIONS,
     accepted_inifiles,
@@ -25,6 +24,11 @@ from mutate4py._pytest_inifile import (
     up_to,
 )
 from mutate4py._pytest_session import collection_roots, conftest_chain, pytest_start
+from mutate4py._sidecar_io import SIDECAR_SUFFIX
+
+_NOT_DATA_SUFFIXES = (".py", ".pyc", SIDECAR_SUFFIX)
+_NOT_DATA_DIRS = PRUNED_DIR_NAMES | frozenset({".pytest_cache", ".mutate4py", ".venv"})
+_LOCKFILES = frozenset({"uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock"})
 
 
 @dataclasses.dataclass(frozen=True)
@@ -80,11 +84,20 @@ def _file_input(path: str, base: str) -> tuple[str, str]:
     return os.path.relpath(path, base), (_file_sha(path) if os.path.isfile(path) else "absent")
 
 
+def _is_data(rel: str) -> bool:
+    """Whether the cwd-relative path `rel` is a data file: not Python, a sidecar, a lockfile, or tool state."""
+    return (
+        not rel.endswith(_NOT_DATA_SUFFIXES)
+        and os.path.basename(rel) not in _LOCKFILES
+        and _NOT_DATA_DIRS.isdisjoint(rel.split(os.sep))
+    )
+
+
 def _tracked_data_inputs(cwd: str, tracked: frozenset[str] | None) -> list[tuple[str, str]]:
     """(cwd-relative path, sha) of every data file under cwd that git tracks or does not ignore."""
     if tracked is None:
         return []
-    return [_file_input(os.path.join(cwd, rel), cwd) for rel in sorted(tracked) if is_data(rel)]
+    return [_file_input(os.path.join(cwd, rel), cwd) for rel in sorted(tracked) if _is_data(rel)]
 
 
 def _root_inputs(root: str, base: str) -> list[tuple[str, str]]:
@@ -154,6 +167,17 @@ def _run_config_inputs(cwd: str, roots: list[str], tokens: list[str]) -> list[tu
     for directory in _config_dirs(cwd, roots, tokens):
         found.extend(_config_inputs(directory, cwd))
     return found
+
+
+def _covers(root: str, path: str) -> bool:
+    real = os.path.realpath(root)
+    return path == real or path.startswith(real + os.sep)
+
+
+def outside_roots(cwd: str, pytest_args: str, files: Iterable[str]) -> list[str]:
+    """The resolved files that no walk of the collection roots reaches, so that the fingerprint hashes none of them."""
+    roots = collection_roots(cwd, shlex.split(pytest_args))
+    return [path for path in files if not any(_covers(root, path) for root in roots)]
 
 
 def _mutate4py_version() -> str:

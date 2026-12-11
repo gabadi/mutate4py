@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "module_hash": "af0447f63200fea12d66e72d0c9cb44cad18c5cb4d06ab174d2d0cf9f872df87",
+  "module_hash": "64953f53b239274391eb032928c07a2b68b221b6f8007a56e8b3e506d2877a96",
   "source_sha256": "cbe52fb717351e7d90a426d8bcccf79a76a3277d4acf63562576fb7e9fe9d879",
   "functions": [
     {
@@ -8,7 +8,7 @@
       "name": "invalidate_bytecode_cache",
       "line": 9,
       "end_line": 18,
-      "hash": "e39a6e06fd8deb32cf1c30262704fa17362ef1363589ede6f664e6f1819dc213",
+      "hash": "e30a11bc31e74488d909c261995d53d528fdc75079358a4db0522163888ebceb",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -16,8 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "652068619de74ce5c046c1c811ec3062dee741ed08ac712a55dbb76bcf220263"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     }
-  ],
-  "tests_fingerprint": "cbf5e43b095b8d37a686182df6e665c038f959cfad322098fafde582c58f5ead"
+  ]
 }

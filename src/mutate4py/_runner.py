@@ -3,6 +3,7 @@
 import dataclasses
 import logging
 import os
+import shlex
 from collections.abc import Sequence
 
 __all__ = [
@@ -58,6 +59,7 @@ from mutate4py._source_loading import (
     apply_digest_changes,
 )
 from mutate4py._test_dispatch import TimeoutPolicy, _log_dispatch_abort
+from mutate4py._tests_fingerprint import outside_roots
 
 _logger = logging.getLogger(__name__)
 
@@ -261,6 +263,13 @@ def _mutant_exec_ctx(
     )
 
 
+def _unfingerprinted_code_files(request: RunMutationsRequest, outcome, scored_run: ScoredRun | None) -> list[str]:
+    """The test code files of a scored run that the run fingerprint does not hash, to be recorded with it."""
+    if scored_run is None:
+        return []
+    return outside_roots(request.cwd, shlex.join(request.pytest_args), outcome.measurement.test_code_files)
+
+
 def _close_executor(executor: object) -> None:
     """Close the executor if it holds a process, such as the fork server."""
     close = getattr(executor, "close", None)
@@ -314,6 +323,7 @@ def _run_loop(request: RunMutationsRequest) -> int:
             scored_run=scored_run,
             fresh_digests=outcome.fresh_digests,
             fingerprint=setup.fingerprint,
+            code_files=_unfingerprinted_code_files(request, outcome, scored_run),
             write_manifest=scored_run is not None,
             original_source=setup.loaded.source,
         )

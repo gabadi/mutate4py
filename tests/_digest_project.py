@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from mutate4py._measure_record import MeasureRecord, SessionFacts, _support_modules
+from mutate4py._measure_record import MeasureRecord
 
 from ._measurement_helpers import record_for
 
@@ -36,22 +36,9 @@ def digest_project(tmp_path) -> DigestProject:
     for rel, text in _FILES.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text)
-    facts = SessionFacts(
-        core="ctrace",
-        collected=2,
-        args=("tests",),
-        rootdir=str(root),
-        inipath=str(root / "pyproject.toml"),
-        plugin_files=(),
-        module_files=tuple(str(root / rel) for rel in _FILES if rel.endswith(".py")),
-        test_files=tuple(str(root / rel) for rel in _TEST_FILES),
-    )
-    conftests = tuple(str(root / rel) for rel in _CONFTESTS)
     record = record_for(
         rootdir=str(root),
-        inipath=str(root / "pyproject.toml"),
         test_files=tuple(str(root / rel) for rel in _TEST_FILES),
-        conftests=conftests,
-        support_modules=_support_modules(facts, conftests),
+        conftests=tuple(str(root / rel) for rel in _CONFTESTS),
     )
     return DigestProject(root=root, record=record)

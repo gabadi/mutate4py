@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "module_hash": "4eb196cb8aa6864bd5d44039eaa3a7760d3c82dff25a245234e84b2719fa3c1a",
+  "module_hash": "5fbdd6f9a5729e7f1e251c5efdee3d868434e3af60c43b1da5c59341ee0f4934",
   "source_sha256": "0a693be4e8b5e2b54615b2b4703117e47e1b9762f4c6bedb2c45ff94bf4e7bb1",
   "functions": [
     {
@@ -8,7 +8,7 @@
       "name": "classify_exit_code",
       "line": 14,
       "end_line": 20,
-      "hash": "d75fe2c87880a941001e57a98cb8252c18a98665cff3cafc0fcadbd1d174f570",
+      "hash": "0989c450359fc7fad0e48c3d714ea095273a558bf8dc8a66db34e45cc027530e",
       "score": {
         "killed": 4,
         "survived": 0,
@@ -16,14 +16,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f717c3bdfc1ae58bc759a5885f82794d01dc44935dcea6cfe45393847f905213"
+      "tests_digest": "25c5dcb73a0f3c89d6148dfb7395ef727ee79489e52c1e24a6352454bb424151"
     },
     {
       "id": "func/run_argv",
       "name": "run_argv",
       "line": 23,
       "end_line": 31,
-      "hash": "9ec44deea57cf4022b4f0245c1c9a74f1c04304acb356cf023d9a878cbc956ad",
+      "hash": "0523e38c643aa31f47a7f12939ffa11ee71fdc980d86608a6c65013aef1b9952",
       "score": {
         "killed": 1,
         "survived": 0,
@@ -31,7 +31,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "91314eb896948f29f6e911079c010d23ec561b907705fd53266957d15379e69e"
+      "tests_digest": "0eb2ba99c4db92415a3be434eeae5c37fb52f806e7e4b04cd65c5b95d40af18d"
     }
   ]
 }

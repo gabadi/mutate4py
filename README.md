@@ -204,40 +204,61 @@ not confirmed. The `Time:` line shows the cost as
 ## Tests digest and the rerun skip rule
 
 A scored run re-scores only the **changed** functions. A function is changed when any of
-these hold: its Unit hash differs (formatting and comment edits do not count, and
+these hold: its Unit hash differs (formatting, comment and docstring edits do not count, and
 behaviour-affecting edits do); its **Tests digest** differs; it is Unscored; an accepted
 equivalent lost its marker; or it records Survivors and has no digest yet, so a 0.2.x
 entry with Survivors is retried once.
 
-The Tests digest is a SHA-256 over the test inputs that can reach the function's covered
-Site lines: the test files the Measurement shows reaching them, their conftests, the
-run's support files, the data files of the test roots (below), the pytest table of `pyproject.toml`
-and the pytest inifile that pytest reads (the first of `pytest.toml`, `.pytest.toml`,
-`pytest.ini`, `.pytest.ini`, `pyproject.toml` with a `[tool.pytest]` table, `tox.ini` with
-`[pytest]`, and `setup.cfg` with `[tool:pytest]` that pytest accepts). `uv.lock` is not an input
-to the Tests digest or the run fingerprint: the test gates cover dependency changes. So an edit to
-a test that reaches a function re-scores that function even though the function itself did not
-change.
+The Tests digest is a SHA-256 over the test files that reach the function's covered Site
+lines, as the Measurement shows them: each file's path and content, and nothing else. A test
+whose body lives in another module (a test class that inherits its tests, or a test function
+imported from a helper module) also credits that module, when it lies inside the pytest rootdir
+and outside every virtual-environment folder (`site-packages`, `.venv`, `venv`, and the like). A score
+goes stale when the tests that kill its Mutants get weaker, and that happens in the test files
+that run the function. So an edit to a test that reaches a function re-scores that function even
+though the function itself did not change, and an edit to a test that does not reach it
+re-scores nothing.
 
-A **data file** is a non-Python file under the outermost `tests` or `test` folder above a collected
-test file. A test file with no such folder above it counts its own folder, and a test file directly
-in rootdir adds no folder. A run on `tests/unit` therefore takes every file under `tests`, so
-`tests/data` beside `tests/unit` is hashed. A subfolder whose test files none of this run collected
-is left out: a run on `tests/unit` does not hash `tests/browser/**` when `tests/browser` holds test
-files that were not collected, so an edit there re-scores nothing. That exclusion does not apply to
-a subfolder that a `norecursedirs` pattern matches, or that an `--ignore` or `collect_ignore` path
-reaches, and a run with an `--ignore-glob` or a collect hook leaves out no subfolder. Every unit's
-Tests digest hashes the same data files, whether or not a test reads them. In a git repository only
-files that git tracks or does not ignore count, so a git-ignored file never re-scores a function and
-a new fixture counts before it is committed. Outside git, the visible files under those folders
-count, with dot-files and dot-directories left out. Sidecars (`*.manifest.json`), lockfiles, and
-files under `__pycache__`, `venv`, `node_modules`, `.pytest_cache`, `.mutate4py` or `.venv` are never
-data files.
+A conftest, a helper module that holds no test's code, a data file, the pytest config
+(`[tool.pytest]` in `pyproject.toml`, `pytest.toml`, `pytest.ini`, `tox.ini`, `setup.cfg`) and
+`uv.lock` are not inputs to the Tests digest: an edit to one re-scores nothing. The trade-off is that a
+weakened fixture or helper is caught when a function that uses it is next edited, not before.
 
-In a git repository the run fingerprint hashes every data file under the working directory that
-git tracks or does not ignore, even outside the collection roots, so a change to one forces a
-Measurement. Outside a git repository the run fingerprint hashes only `*.py` under the
-roots, so a change to a data file alone does not stop a whole-run skip.
+A unit with a **static Site** (a Site whose line runs only at import time: a class body, a module
+constant) reads the test files that reach any line of its module, and the **Naming tests** of its
+module: the collected test files that import it, directly or through other project modules. The
+Measurement builds one import graph of the project modules from their syntax trees (`import pkg.mod`,
+`from pkg.mod import X`, `from pkg import mod`, `from pkg import X` where `X` is a name that the package
+re-exports, and the relative forms). The `__init__` of every package that an import names counts as imported.
+A test file names a module when that module is in the transitive closure of its project imports, so a test
+that does `from pkg import Box` names `pkg.calc` when `pkg/__init__.py` has `from .calc import Box`. The walk
+stops at a module outside the project. A test file also reaches what the `conftest.py` files of its
+directory chain (its directory up to the rootdir) import, and the modules that a `pytest_plugins`
+assignment of string literals names, in those conftests and in the test file. So a test that gets a class
+through a fixture of a conftest (`def test_size(box_cls)`) names the module that the conftest imports. The
+content of a conftest or a plugin is still not an input of the digest: it only widens the reach. A plugin
+loaded by `-p` or by `addopts` is not found. A test that only reads a class constant reaches no line of
+the module, so the Naming tests are what bring it in. Only when both sets are empty does the unit read the
+Importing tests of its module, and every collected test file when the walk cannot name them. A module
+name that the code computes (`importlib.import_module(name)`, `__import__(name)` with a variable) is not
+found; a name given as a string literal is. This sets the digest only: the tests a static Mutant runs are
+still its Importing tests. The closure is wide where every test imports a package that imports everything
+(a Django `urls.py`): the digest then reads more test files, which re-scores more and never less.
+
+The run fingerprint decides whether a run may skip its Measurement, and it is wider than the
+Tests digest. It hashes the `*.py` files under the collection roots, the conftests that pytest
+loads, the pytest config, and, in a git repository, every non-Python file under the working
+directory that git tracks or does not ignore. Sidecars (`*.manifest.json`), lockfiles, and files under
+`__pycache__`, `venv`, `node_modules`, `.pytest_cache`, `.mutate4py` or `.venv` are left out, so `uv.lock`
+is not an input to the run fingerprint either: the test gates cover dependency changes. A change to
+a conftest, a helper, the config or a data file therefore forces one Measurement, and that
+Measurement re-scores a function only when a test file that reaches it changed. A code file of a
+test that lies outside the collection roots (a mixin in a `support` folder on `pythonpath`) is a digest
+input and is not under any root that the fingerprint hashes, so the Fingerprint record keeps its path and
+content hash with the target. A run skips its Measurement only when each of those files still has the
+recorded content: an edit to one forces a Measurement. Outside a git
+repository the run fingerprint hashes only `*.py` under the roots, so a change to a data file alone
+does not stop a whole-run skip.
 
 A function whose Unit hash and digest are both unchanged is **skipped**, even when it
 records Survivors. Its recorded Survivors print under `Recorded survivors (function unchanged, not re-run):`,
@@ -405,7 +426,7 @@ uv run pytest
   each worker gets its own `uv`-provisioned venv instead.
 - **Coverage is measured by the run itself** — there is no coverage flag to pass
   (Python has no universal `-coverprofile` equivalent to hand in).
-- **Manifest hash is structural** (`ast.unparse()`), so reformatting and comment edits
-  don't trigger a re-test, but any behavior-affecting edit does.
+- **Manifest hash is structural** (`ast.unparse()` with docstrings removed), so reformatting,
+  comment and docstring edits don't trigger a re-test, but any behavior-affecting edit does.
 - **Operators are localized** to Python: adds `and`/`or`, `True`/`False`, and the
   identity/membership negation flips `is`/`is not` and `in`/`not in`.

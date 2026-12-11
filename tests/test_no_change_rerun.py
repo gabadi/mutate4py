@@ -136,3 +136,49 @@ def test_a_lockfile_edit_alone_skips_the_run(tmp_path):
     assert rerun.returncode == 0, rerun.stdout + rerun.stderr
     assert SKIPPED_LINE in rerun.stdout
     assert "Mutation Report" not in rerun.stdout
+
+
+_BOX = "class Box:\n    SIZE = 3\n\n    def area(self):\n        return self.SIZE * self.SIZE\n"
+_BOX_CHECKS = "from box import Box\n\n\nclass BoxChecks:\n    def test_area(self):\n        assert Box().area() == 9\n"
+
+
+def _box_project_with_a_mixin_outside_the_collection_roots(root) -> None:
+    """A git repository whose test class inherits its test from a mixin in `support/`, a folder on `pythonpath`."""
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    for relpath, text in {
+        "box.py": _BOX,
+        "pytest.ini": "[pytest]\npythonpath = support\n",
+        "tests/test_box.py": "from box_checks import BoxChecks\n\n\nclass TestBox(BoxChecks):\n    pass\n",
+        "support/box_checks.py": _BOX_CHECKS,
+    }.items():
+        (root / relpath).parent.mkdir(parents=True, exist_ok=True)
+        (root / relpath).write_text(text)
+
+
+def _score_box(root) -> subprocess.CompletedProcess:
+    return _run(str(root), "box.py", "--pytest-args", "-q tests")
+
+
+@pytest.mark.system
+def test_a_rerun_after_an_edit_to_a_test_code_file_outside_the_collection_roots_runs_the_mutants_again(tmp_path):
+    _box_project_with_a_mixin_outside_the_collection_roots(tmp_path)
+    scored = _score_box(tmp_path)
+    assert scored.returncode == 0, scored.stdout + scored.stderr
+    (tmp_path / "support" / "box_checks.py").write_text(_BOX_CHECKS.replace(" == 9", " > 0"))
+
+    rerun = _score_box(tmp_path)
+
+    assert SKIPPED_LINE not in rerun.stdout
+    assert "Mutation Report" in rerun.stdout
+    assert rerun.returncode == 3, rerun.stdout + rerun.stderr
+
+
+@pytest.mark.system
+def test_a_rerun_with_no_edit_to_a_test_code_file_outside_the_collection_roots_skips_the_measurement(tmp_path):
+    _box_project_with_a_mixin_outside_the_collection_roots(tmp_path)
+    assert _score_box(tmp_path).returncode == 0
+
+    rerun = _score_box(tmp_path)
+
+    assert rerun.returncode == 0, rerun.stdout + rerun.stderr
+    assert SKIPPED_LINE in rerun.stdout
