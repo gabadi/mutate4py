@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "82bb7f7b0b402c09d80071284204d420683491c10a5659445bcbd5b4fca8ba4b"
+      "tests_digest": "3bbc858c1c3453b9a4f157ca98a51dbc14d4a7a464db91b4027f0fdcda294350"
     },
     {
       "id": "func/_has_ini_section",
@@ -31,7 +31,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "04cfd7571c5e419d7e47ada3c8250e3de41ea4d3b5858fe80b4cd5a8cce9328a"
+      "tests_digest": "68c2159ac06ec21ea9d920faade27ff48c5be5b33363f31b2f70c6ff4f0b04b9"
     },
     {
       "id": "func/_pyproject_configures_pytest",
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "1c3bce0c5fdd700f8529a1d2db9b8fc586d8fdabdd323e1048becb5e6b2bcfdc"
+      "tests_digest": "d6e1e5bfec0872483bd469562b68ad2e17efd6a7e62c00cf018f0991897c389c"
     },
     {
       "id": "func/_is_inifile",
@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "1c3bce0c5fdd700f8529a1d2db9b8fc586d8fdabdd323e1048becb5e6b2bcfdc"
+      "tests_digest": "d6e1e5bfec0872483bd469562b68ad2e17efd6a7e62c00cf018f0991897c389c"
     },
     {
       "id": "func/_holds_inifile",
@@ -76,7 +76,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "c02b9a75fb907116b1e1a478519dacd04747a7c32b48b7b3e0662ccbbace647a"
+      "tests_digest": "e6a32ba6c2db021f080bbd24921cc3bf61d58cf25ec6de32e4f612368b3968ed"
     },
     {
       "id": "func/accepted_inifiles",
@@ -91,7 +91,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "0fe2d104947e639ca4f97049ad94c50c51c40d8981c44c291252f2b87f6ea35c"
+      "tests_digest": "3b0bc97bf87e4612ed959cb6409ecd340657ba057f4b3226600a21345248aba6"
     },
     {
       "id": "func/inifile_dir",
@@ -106,7 +106,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "c02b9a75fb907116b1e1a478519dacd04747a7c32b48b7b3e0662ccbbace647a"
+      "tests_digest": "e6a32ba6c2db021f080bbd24921cc3bf61d58cf25ec6de32e4f612368b3968ed"
     },
     {
       "id": "func/up_to",
@@ -121,7 +121,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "0fe2d104947e639ca4f97049ad94c50c51c40d8981c44c291252f2b87f6ea35c"
+      "tests_digest": "3b0bc97bf87e4612ed959cb6409ecd340657ba057f4b3226600a21345248aba6"
     },
     {
       "id": "func/_attached_value",
@@ -136,7 +136,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "11754389fe52ed853539dfd87c1824155aeaa65c595c6c1a432e9b149971ef9a"
+      "tests_digest": "e611bfc9974fdc1974fec3e5d71b1c7ee96686ee9f8171157f37f17f30743c40"
     },
     {
       "id": "func/_value_at",
@@ -151,7 +151,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "11754389fe52ed853539dfd87c1824155aeaa65c595c6c1a432e9b149971ef9a"
+      "tests_digest": "e611bfc9974fdc1974fec3e5d71b1c7ee96686ee9f8171157f37f17f30743c40"
     },
     {
       "id": "func/option_values",
@@ -166,7 +166,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "c02b9a75fb907116b1e1a478519dacd04747a7c32b48b7b3e0662ccbbace647a"
+      "tests_digest": "e6a32ba6c2db021f080bbd24921cc3bf61d58cf25ec6de32e4f612368b3968ed"
     },
     {
       "id": "func/last_option_value",
@@ -181,7 +181,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "c02b9a75fb907116b1e1a478519dacd04747a7c32b48b7b3e0662ccbbace647a"
+      "tests_digest": "e6a32ba6c2db021f080bbd24921cc3bf61d58cf25ec6de32e4f612368b3968ed"
     },
     {
       "id": "func/explicit_bound",
@@ -241,7 +241,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "1c3bce0c5fdd700f8529a1d2db9b8fc586d8fdabdd323e1048becb5e6b2bcfdc"
+      "tests_digest": "d6e1e5bfec0872483bd469562b68ad2e17efd6a7e62c00cf018f0991897c389c"
     },
     {
       "id": "func/_addopts_string",
@@ -301,7 +301,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b243b36ed277a2120b642274cadd738a9143bed2587e8404797da95241a015ac"
+      "tests_digest": "324ae447a27cffd92ffed2f48b06414a985378d56e0a6187886527c1428229e3"
     },
     {
       "id": "func/conftest_bounds",
@@ -316,7 +316,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "b243b36ed277a2120b642274cadd738a9143bed2587e8404797da95241a015ac"
+      "tests_digest": "324ae447a27cffd92ffed2f48b06414a985378d56e0a6187886527c1428229e3"
     },
     {
       "id": "func/_accepted_config_files",

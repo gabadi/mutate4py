@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "82a648ae8a8fe71e1d5bd403e55fcd8f78861726d20d1f8af5e184c6adb05a44"
+      "tests_digest": "c6d410f8c91743270da8afd2457d1531da164e655469419d33e7fc414044c7c7"
     },
     {
       "id": "func/_testpath_patterns",
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "95cfbcd71f4759fb92926181c0511228d1c5de83fd4785637cc72085944b29c3"
+      "tests_digest": "32b1d4b6594ffba49595f27670724bbc6a20bc7232ee67596949f2fac98e4433"
     },
     {
       "id": "func/_declared_testpaths",
@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "95cfbcd71f4759fb92926181c0511228d1c5de83fd4785637cc72085944b29c3"
+      "tests_digest": "32b1d4b6594ffba49595f27670724bbc6a20bc7232ee67596949f2fac98e4433"
     },
     {
       "id": "func/configured_testpaths",
@@ -76,7 +76,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "da8e0a17e4e55e4df3fb855d4e757177b20b844fa2e47c524e574bcc187cc6df"
+      "tests_digest": "8c9093a65467df416e98424e449083251816ce68ec82efba826447db526b6083"
     }
   ]
 }

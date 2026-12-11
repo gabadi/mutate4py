@@ -8,10 +8,10 @@ import sys
 
 import pytest
 
-from mutate4py._digest_inputs import digest_inputs_from
 from mutate4py._manifest import embed_manifest
 from mutate4py._tests_fingerprint import TargetFacts, _is_data, can_skip_measurement, fingerprint_inputs
 from mutate4py._pytest_inifile import last_option_value, option_values
+from mutate4py._tests_digest import DigestInputs
 from mutate4py._tests_fingerprint import tests_fingerprint as fingerprint_of
 
 FRESH = "fresh-fingerprint"
@@ -514,7 +514,7 @@ def test_editing_only_a_manifest_footer_does_not_change_it(tmp_path):
 
 @pytest.mark.unit
 def test_every_test_file_a_digest_reads_is_a_fingerprint_input(digest_project):
-    inputs = digest_inputs_from(digest_project.record, reach={})
+    inputs = DigestInputs.from_record(digest_project.record, {}, {})
 
     listed = fingerprint_inputs(str(digest_project.root), "tests")
 

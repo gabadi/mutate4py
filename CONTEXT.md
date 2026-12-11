@@ -58,11 +58,13 @@ leave it alone; behaviour-affecting edits change it (ADR 0005).
 
 **Tests digest**:
 A Function unit's SHA-256 over the path and content of the test files that reach its
-covered Sites, as the Measurement shows them. A static line (import-time code) reads the test files
-that reach any line of a function in its module, then the Importing tests of its module when
-none does. A conftest, a helper module, a data file, the pytest config and `uv.lock` are not
-inputs. Stored beside the Function unit's score. A stored digest that no longer matches the
-fresh one re-scores that unit (ADR 0029).
+covered Sites, as the Measurement shows them, and of the files that hold the code of those
+tests (an inherited test class, a re-imported test function), inside the pytest rootdir. A
+unit with a static Site also reads the test files that reach any line of its module and its
+Naming tests, then the Importing tests of its module when both are empty. A conftest, a helper module
+that holds no test's code, a data file, the pytest config and `uv.lock` are not inputs. Stored
+beside the Function unit's score. A stored digest that no longer matches the fresh one
+re-scores that unit (ADR 0029).
 
 **Differential rerun**:
 Re-testing only the Sites whose Function unit changed since the last Manifest. The
@@ -181,10 +183,16 @@ _Avoid_: result, status, outcome (reserve *outcome* for Selection outcome)
 **Selection outcome**:
 What the Measurement says about a Site's line — **narrowed** (named tests reach it, so
 only those run), **static** (import-time code no single test owns: its Importing tests
-run), or **uncovered** (no test reached the line).
+run), or **uncovered** (no test reached the line). A Site with the outcome static is a
+**static Site**.
 
 **Importing tests**:
 The test files whose recorded import chain reaches a static Site's module; ALL when the Measurement cannot name them.
+_Avoid_: importers, dependents
+
+**Naming tests**:
+The collected test files whose import statements name a module, read from their syntax trees. They
+are an input to the Tests digest of a unit with a static Site. They do not set which tests a Mutant runs.
 _Avoid_: importers, dependents
 
 **Full set**:

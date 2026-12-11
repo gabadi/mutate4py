@@ -92,7 +92,6 @@ def _edit(project: Path, rel: str, text: str = "\n") -> None:
         "tests/unit/ignored.json",
         "tests/browser/data/page.json",
         "tests/unit/test_other.py",
-        "tests/unit/test_zone_import.py",
         "uv.lock",
     ],
 )
@@ -147,9 +146,10 @@ def test_an_edit_to_the_pytest_config_the_run_reads_re_scores_nothing(tmp_path, 
         ("tests/unit/test_more.py", {"func/g"}),
         ("tests/unit/test_cfg.py", CFG_UNITS),
         ("tests/unit/test_zone_call.py", ZONE_UNITS),
+        ("tests/unit/test_zone_import.py", {"class/Zone"}),
     ],
 )
-def test_an_edit_to_a_test_file_re_scores_only_the_units_it_reaches(tmp_path, rel, units):
+def test_an_edit_to_a_test_file_re_scores_only_the_units_it_reaches_or_names(tmp_path, rel, units):
     project = _generated(tmp_path, PROJECT)
     measurement = _measure(project)
     before = _digests(measurement, project)

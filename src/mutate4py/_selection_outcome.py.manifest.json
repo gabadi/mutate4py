@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "c39dfed0e67b91b1019e68f686c5fd18e2eb7e612fb6f0eceafc76bd28a4f5c4"
+      "tests_digest": "74d6c829359369a692fc0f384d012dcadd8f891a5348ceb4777f3ea4f7ee88fd"
     },
     {
       "id": "class/Static",
@@ -31,7 +31,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "c39dfed0e67b91b1019e68f686c5fd18e2eb7e612fb6f0eceafc76bd28a4f5c4"
+      "tests_digest": "74d6c829359369a692fc0f384d012dcadd8f891a5348ceb4777f3ea4f7ee88fd"
     },
     {
       "id": "class/Uncovered",
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "c39dfed0e67b91b1019e68f686c5fd18e2eb7e612fb6f0eceafc76bd28a4f5c4"
+      "tests_digest": "74d6c829359369a692fc0f384d012dcadd8f891a5348ceb4777f3ea4f7ee88fd"
     },
     {
       "id": "class/SelectionSource",

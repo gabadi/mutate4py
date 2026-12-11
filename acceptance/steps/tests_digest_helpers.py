@@ -73,6 +73,17 @@ MIXED_PROJECT_FILES = {
     ),
     "tests/test_mixed_import.py": "from mixed import Box\n\n\ndef test_size():\n    assert Box.SIZE == 1\n",
     "tests/test_mixed_call.py": "from mixed import grow\n\n\ndef test_grow():\n    assert grow(1) == 2\n",
+    "tests/test_unrelated.py": "def test_unrelated():\n    assert 1 + 1 == 2\n",
+}
+
+INHERITED_PROJECT_FILES = {
+    "pyproject.toml": (
+        '[project]\nname = "inherited-project"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'
+        'dependencies = []\n\n[tool.pytest.ini_options]\npythonpath = ["."]\ntestpaths = ["tests"]\n'
+    ),
+    "helped.py": "def grow(a):\n    return a + 1\n",
+    "tests/checks.py": "from helped import grow\n\n\nclass GrowChecks:\n    def test_grow(self):\n        assert grow(1) == 2\n",
+    "tests/test_helped.py": "from checks import GrowChecks\n\n\nclass TestGrow(GrowChecks):\n    pass\n",
 }
 
 PYTEST_OPTIONS_EDIT = 'addopts = "-q"\n'

@@ -2,12 +2,15 @@
 
 import hashlib
 import json
+import os
 from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from mutate4py._importing_tests import ALL, AllTests
+from mutate4py._measure_record import EMPTY_CONTEXT, MeasureRecord, file_of_test
+from mutate4py._naming_tests import naming_tests
 
 __all__ = ["DigestInputs", "FunctionUnit", "function_digest"]
 
@@ -18,6 +21,47 @@ class DigestInputs:
     reach: Mapping[str, Mapping[int, frozenset[str]]]
     all_test_files: frozenset[str]
     importing: Mapping[str, "frozenset[str] | AllTests"] = field(default_factory=dict)
+    naming: Mapping[str, frozenset[str]] = field(default_factory=dict)
+
+    @classmethod
+    def from_record(
+        cls,
+        record: MeasureRecord,
+        contexts: Mapping[str, Mapping[int, frozenset[str]]],
+        importing: Mapping[str, "frozenset[str] | AllTests"],
+    ) -> "DigestInputs":
+        """The inputs of a session: reaching files per line, the collected test files, and Naming tests per module."""
+        return cls(
+            rootdir=Path(record.rootdir),
+            reach=_reach(contexts, _relative_code_files(record)),
+            all_test_files=frozenset(os.path.relpath(test_file, record.rootdir) for test_file in record.test_files),
+            importing=dict(importing),
+            naming=naming_tests(record, contexts),
+        )
+
+
+def _relative_code_files(record: MeasureRecord) -> dict[str, tuple[str, ...]]:
+    return {
+        nodeid: tuple(os.path.relpath(path, record.rootdir) for path in paths)
+        for nodeid, paths in record.test_code_files.items()
+    }
+
+
+def _reach(
+    contexts: Mapping[str, Mapping[int, frozenset[str]]], code_files: Mapping[str, tuple[str, ...]]
+) -> dict[str, dict[int, frozenset[str]]]:
+    return {
+        path: {
+            line: frozenset().union(*(_files_of(name, code_files) for name in names - {EMPTY_CONTEXT}))
+            for line, names in lines.items()
+        }
+        for path, lines in contexts.items()
+    }
+
+
+def _files_of(context: str, code_files: Mapping[str, tuple[str, ...]]) -> frozenset[str]:
+    """The files that hold one test's code: its node id's file, and the project files of its function and classes."""
+    return frozenset({file_of_test(context), *code_files.get(context, ())})
 
 
 @dataclass(frozen=True)
@@ -38,10 +82,11 @@ def _content_sha(rootdir: Path, relpath: str) -> str:
 
 
 def _module_tests(inputs: DigestInputs, path: str) -> AbstractSet[str]:
-    """The test files that reached any line of the module; its Importing tests when none did."""
+    """The test files that reached any line of the module or name it in an import; its Importing tests when none did."""
     reached = {t for tests in inputs.reach.get(path, {}).values() for t in tests}
-    if reached:
-        return reached
+    named = reached | inputs.naming.get(path, frozenset())
+    if named:
+        return named
     importing = inputs.importing.get(path, ALL)
     return inputs.all_test_files if importing is ALL else importing
 

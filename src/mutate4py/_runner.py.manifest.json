@@ -31,7 +31,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "ffa41e90dfcf612b6ec1ca8322b97978f11462ea7e4f362888cdbc24856b7b75"
+      "tests_digest": "7315fbceaae4c6ef48998af5cfb1cf56e21935e58929803d9ea17a689c02e8e7"
     },
     {
       "id": "class/SelectionOutcome",
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "ffa41e90dfcf612b6ec1ca8322b97978f11462ea7e4f362888cdbc24856b7b75"
+      "tests_digest": "7315fbceaae4c6ef48998af5cfb1cf56e21935e58929803d9ea17a689c02e8e7"
     },
     {
       "id": "class/_BaselinePrep",

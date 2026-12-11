@@ -28,7 +28,7 @@ class MeasurePlugin:
 
     @pytest.hookimpl(wrapper=True)
     def pytest_runtest_protocol(self, item, nextitem):
-        self._log.test_started(item.nodeid, item.fixturenames)
+        self._log.test_started(item.nodeid, item.fixturenames, _code_files(item))
         self._switch_context(item.nodeid)
         try:
             return (yield)
@@ -81,6 +81,14 @@ class MeasurePlugin:
 
 def _files(modules) -> tuple[str, ...]:
     return tuple(path for path in (getattr(module, "__file__", None) for module in modules) if isinstance(path, str))
+
+
+def _code_files(item) -> tuple[str, ...]:
+    """The files that hold a test's code: its function's file, and the file of each class in its class's MRO."""
+    code = getattr(getattr(item, "function", None), "__code__", None)
+    own = (code.co_filename,) if code else ()
+    classes = getattr(getattr(item, "cls", None), "__mro__", ())
+    return (*own, *_files(sys.modules.get(cls.__module__) for cls in classes))
 
 
 def _explicit_positionals(config) -> tuple[str, ...]:

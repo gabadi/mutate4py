@@ -18,6 +18,7 @@ from acceptance.steps.tests_digest_helpers import (
     DOCSTRING_BEFORE,
     GROW_AFTER,
     GROW_BEFORE,
+    INHERITED_PROJECT_FILES,
     MIXED_PROJECT_FILES,
     OTHER_AFTER,
     OTHER_BEFORE,
@@ -134,6 +135,13 @@ def given_mixed_project(m, params):
     assert ctx.cli_result.returncode == 0, _shown()
 
 
+@step(r"a module whose tests inherit their bodies from a helper module, scored once")
+def given_inherited_project(m, params):
+    _write_project("inherited", INHERITED_PROJECT_FILES, "helped.py")
+    assert rescored_function_ids(ctx.cli_result.stdout) == ["func/grow"], _shown()
+    assert ctx.cli_result.returncode == 0, _shown()
+
+
 @step(r"a module whose two functions survive their tests, scored once")
 def given_survivor_project(m, params):
     _write_project("survivor", SURVIVOR_PROJECT_FILES, "sur.py")
@@ -158,27 +166,26 @@ def when_pytest_options_changed(m, params):
     _write(rel, _read(rel) + PYTEST_OPTIONS_EDIT)
 
 
+def _replace(rel: str, before: str, after: str) -> None:
+    """Write `rel` again with its one `before` text turned into `after`."""
+    text = _read(rel)
+    assert before in text, f"{before!r} is not in {rel}"
+    _write(rel, text.replace(before, after))
+
+
 @step(r'the docstrings of "([^"]*)" are changed')
 def when_docstrings_changed(m, params):
-    rel = m.group(1)
-    text = _read(rel)
-    assert DOCSTRING_BEFORE in text
-    _write(rel, text.replace(DOCSTRING_BEFORE, DOCSTRING_AFTER))
+    _replace(m.group(1), DOCSTRING_BEFORE, DOCSTRING_AFTER)
 
 
 @step(r'the body of "grow" in "([^"]*)" is changed')
 def when_grow_changed(m, params):
-    rel = m.group(1)
-    text = _read(rel)
-    assert GROW_BEFORE in text
-    _write(rel, text.replace(GROW_BEFORE, GROW_AFTER))
+    _replace(m.group(1), GROW_BEFORE, GROW_AFTER)
 
 
 @step(r'the body of "other" in "sur\.py" is changed')
 def when_other_changed(m, params):
-    text = _read("sur.py")
-    assert OTHER_BEFORE in text
-    _write("sur.py", text.replace(OTHER_BEFORE, OTHER_AFTER))
+    _replace("sur.py", OTHER_BEFORE, OTHER_AFTER)
 
 
 @step(r"mutate4py is run again")

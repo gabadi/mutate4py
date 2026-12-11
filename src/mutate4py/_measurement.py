@@ -13,7 +13,6 @@ from types import MappingProxyType
 
 from coverage import CoverageData
 
-from mutate4py._digest_inputs import digest_inputs_from
 from mutate4py._importing_tests import ALL, AllTests, importing_tests
 from mutate4py._measure_record import (
     EMPTY_CONTEXT,
@@ -219,13 +218,7 @@ class Measurement:
         return self._memo["inputs"]
 
     def _build_digest_inputs(self) -> DigestInputs:
-        reach = {
-            path: {
-                line: frozenset(file_of_test(name) for name in names - {EMPTY_CONTEXT}) for line, names in lines.items()
-            }
-            for path, lines in self._contexts.items()
-        }
-        return digest_inputs_from(self._record, reach, self._importing)
+        return DigestInputs.from_record(self._record, self._contexts, self._importing)
 
 
 def _largest_setup_by_file(record: MeasureRecord) -> dict[str, float]:

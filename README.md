@@ -210,21 +210,29 @@ equivalent lost its marker; or it records Survivors and has no digest yet, so a 
 entry with Survivors is retried once.
 
 The Tests digest is a SHA-256 over the test files that reach the function's covered Site
-lines, as the Measurement shows them: each file's path and content, and nothing else. A
-score goes stale when the tests that kill its Mutants get weaker, and that happens in the
-test files that run the function. So an edit to a test that reaches a function re-scores that
-function even though the function itself did not change, and an edit to a test that does not
-reach it re-scores nothing.
+lines, as the Measurement shows them: each file's path and content, and nothing else. A test
+whose body lives in another module (a test class that inherits its tests, or a test function
+imported from a helper module) also credits that module, when it lies inside the pytest rootdir
+and outside every virtual-environment folder (`site-packages`, `.venv`, `venv`, and the like). A score
+goes stale when the tests that kill its Mutants get weaker, and that happens in the test files
+that run the function. So an edit to a test that reaches a function re-scores that function even
+though the function itself did not change, and an edit to a test that does not reach it
+re-scores nothing.
 
-A conftest, a helper module under the tests folders, a data file, the pytest config
+A conftest, a helper module that holds no test's code, a data file, the pytest config
 (`[tool.pytest]` in `pyproject.toml`, `pytest.toml`, `pytest.ini`, `tox.ini`, `setup.cfg`) and
 `uv.lock` are not inputs to the Tests digest: an edit to one re-scores nothing. The trade-off is that a
 weakened fixture or helper is caught when a function that uses it is next edited, not before.
 
-A Site line that runs only at import time (a class body, a module constant) reads the test
-files that reach any line of a function in the same module. When no test reaches one, it reads
-the Importing tests of its module, and every collected test file when the walk cannot name them.
-This sets the digest only: the tests a static Mutant runs are still its Importing tests.
+A unit with a **static Site** (a Site whose line runs only at import time: a class body, a module
+constant) reads the test files that reach any line of its module, and the **Naming tests** of its
+module: the collected test files whose import statements name it, read from their syntax trees
+(`import pkg.mod`, `from pkg.mod import X`, `from pkg import mod`, and the relative forms). A test
+that only reads a class constant reaches no line of the module, so the Naming tests are what bring it in.
+Only when both sets are empty does the unit read the Importing tests of its module, and every
+collected test file when the walk cannot name them. A name that the test computes
+(`importlib.import_module`) is not found. This sets the digest only: the tests a static Mutant runs
+are still its Importing tests.
 
 The run fingerprint decides whether a run may skip its Measurement, and it is wider than the
 Tests digest. It hashes the `*.py` files under the collection roots, the conftests that pytest
@@ -233,7 +241,10 @@ directory that git tracks or does not ignore. Sidecars (`*.manifest.json`), lock
 `__pycache__`, `venv`, `node_modules`, `.pytest_cache`, `.mutate4py` or `.venv` are left out, so `uv.lock`
 is not an input to the run fingerprint either: the test gates cover dependency changes. A change to
 a conftest, a helper, the config or a data file therefore forces one Measurement, and that
-Measurement re-scores a function only when a test file that reaches it changed. Outside a git
+Measurement re-scores a function only when a test file that reaches it changed. A code file of a
+test that lies outside the collection roots is a digest input but not a fingerprint input: an edit to
+it alone forces no Measurement, so the run skips as if nothing changed until another input changes.
+Outside a git
 repository the run fingerprint hashes only `*.py` under the roots, so a change to a data file alone
 does not stop a whole-run skip.
 

@@ -76,7 +76,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "c39dfed0e67b91b1019e68f686c5fd18e2eb7e612fb6f0eceafc76bd28a4f5c4"
+      "tests_digest": "77b66b7e9cb3c4d80354d77396508900143f3ce4bb600a7390aeaba7eccbccbc"
     },
     {
       "id": "func/ImportRecorder._record_import_module",
@@ -91,7 +91,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "c39dfed0e67b91b1019e68f686c5fd18e2eb7e612fb6f0eceafc76bd28a4f5c4"
+      "tests_digest": "77b66b7e9cb3c4d80354d77396508900143f3ce4bb600a7390aeaba7eccbccbc"
     },
     {
       "id": "func/_file",

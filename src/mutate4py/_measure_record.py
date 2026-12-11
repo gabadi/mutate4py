@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from typing import Literal
 
+from mutate4py._py_tree import walkable_dirs
 from mutate4py._sysmon_session import EMPTY_CONTEXT
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
 
 _TRACER_CORES = {"CTracer": "ctrace", "PyTracer": "pytrace", "SysMonitor": "sysmon"}
 _CONFTEST = "conftest.py"
+_SITE_PACKAGES = "site-packages"
 SHARED_SCOPES = frozenset({"session", "package"})
 
 
@@ -106,6 +108,7 @@ class MeasureRecord:
     imports: tuple[ImportEdge, ...] = ()
     module_paths: dict[str, str] = field(default_factory=dict)
     session_roots: tuple[str, ...] = ()
+    test_code_files: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass
@@ -116,12 +119,14 @@ class SessionLog:
     _requested: dict[str, tuple[str, ...]] = field(default_factory=dict)
     _fixture_setups: list[FixtureSetup] = field(default_factory=list)
     _failed: list[str] = field(default_factory=list)
+    _code_files: dict[str, tuple[str, ...]] = field(default_factory=dict)
     _current: str = ""
 
-    def test_started(self, nodeid: str, fixturenames: Iterable[str]) -> None:
+    def test_started(self, nodeid: str, fixturenames: Iterable[str], code_files: Iterable[str] = ()) -> None:
         self._current = nodeid
         self._phases.setdefault(nodeid, {})
         self._requested[nodeid] = tuple(fixturenames)
+        self._code_files[nodeid] = tuple(code_files)
 
     def test_phase(self, nodeid: str, when: str, duration: float, *, failed: bool) -> None:
         self._phases.setdefault(nodeid, {})[when] = duration
@@ -160,6 +165,7 @@ class SessionLog:
             imports=resolved.imports,
             module_paths=resolved.module_paths,
             session_roots=session_roots,
+            test_code_files=_project_files(self._code_files, resolved.rootdir),
         )
 
 
@@ -169,6 +175,23 @@ def _resolve(path: str) -> str:
 
 def _resolve_all(paths: Iterable[str]) -> tuple[str, ...]:
     return tuple(_resolve(path) for path in paths)
+
+
+def _in_project(path: str, rootdir: str) -> bool:
+    """Whether a resolved path is inside rootdir and under no dot, venv, node_modules or site-packages folder."""
+    folders = os.path.relpath(path, rootdir).split(os.sep)[:-1]
+    return len(walkable_dirs(folders)) == len(folders) and _SITE_PACKAGES not in folders
+
+
+def _project_paths(files: tuple[str, ...], real: Mapping[str, str], rootdir: str) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(real[path] for path in files if _in_project(real[path], rootdir)))
+
+
+def _project_files(files_by_test: Mapping[str, tuple[str, ...]], rootdir: str) -> dict[str, tuple[str, ...]]:
+    """Each test's code files, resolved and kept when they are the project's own; a test with none is left out."""
+    real = {path: _resolve(path) for files in files_by_test.values() for path in files}
+    kept = {nodeid: _project_paths(files, real, rootdir) for nodeid, files in files_by_test.items()}
+    return {nodeid: files for nodeid, files in kept.items() if files}
 
 
 def _resolved(facts: SessionFacts) -> SessionFacts:
@@ -204,6 +227,7 @@ def load_record(text: str) -> MeasureRecord:
         imports=tuple(_import_edge(edge) for edge in raw["imports"]),
         module_paths=dict(raw["module_paths"]),
         session_roots=tuple(raw["session_roots"]),
+        test_code_files={nodeid: tuple(files) for nodeid, files in raw["test_code_files"].items()},
     )
 
 

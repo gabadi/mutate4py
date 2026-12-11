@@ -19,18 +19,21 @@ Feature: A scored function stays proven while the tests that reach it do not cha
   #     never computes a digest, so a stale digest does not fail it.
   #
   # CONSTRAINTS:
-  #   - A function's digest reads only the test files that reach its covered Site lines.
-  #     A line that only defines the function (def, decorator) is not a Site line.
-  #   - A conftest, a helper module under the tests folders, a data file and the pytest
+  #   - A function's digest reads only the test files that reach its covered Site lines, and
+  #     the files that hold the code of a test that reaches them: the module of an inherited
+  #     test class or of a re-imported test function, when it lies inside the pytest rootdir
+  #     and outside every virtual-environment folder. A line that only defines the function
+  #     (def, decorator) is not a Site line.
+  #   - A conftest, a helper module that holds no test's code, a data file and the pytest
   #     config are not digest inputs: an edit to one re-scores nothing. A score goes stale
   #     when the tests that kill its Mutants get weaker, and that happens in the test files
   #     that run the function. A weakened helper is caught when the function is next edited.
-  #   - A helper outside every test root is not a digest input.
   #   - The Unit hash ignores docstrings: a docstring-only edit does not re-score the unit.
-  #   - A Site line that runs only at import time (a Static Site) reads the test files that
-  #     reached any line of its module. Only when no test reached one does it read the
-  #     Importing tests of its module, and every collected test file when the walk cannot
-  #     name them.
+  #   - A unit with a static Site (a Site whose line runs only at import time) reads the
+  #     files that reached any line of its module, and the Naming tests of its module: the
+  #     collected test files whose import statements name it. Only when both are empty does
+  #     it read the Importing tests of its module, and every collected test file when the
+  #     walk cannot name them.
   #   - An entry without a stored digest and without Survivors adopts the fresh digest
   #     with no re-score.
 
@@ -48,7 +51,7 @@ Feature: A scored function stays proven while the tests that reach it do not cha
     And mutate4py is run again
     Then no function is re-scored
 
-  # ── #88 AC: each narrow-input counter-example invalidates the proofs it affects ─────
+  # ── #88 AC: an edit to an input that is not a reaching test file re-scores nothing ──
 
   Scenario: an edit to a conftest above a covering test re-scores nothing
     Given a project of five modules, each with its own tests, scored once
@@ -80,6 +83,8 @@ Feature: A scored function stays proven while the tests that reach it do not cha
     And mutate4py is run again
     Then no function is re-scored
 
+  # ── a unit with a static Site ───────────────────────────────────────────────────
+
   Scenario: an edit to a test that does not import the module re-scores nothing
     Given a module whose function runs at import time, scored once
     When the file "tests/test_imp_b.py" is edited without changing what it does
@@ -92,17 +97,31 @@ Feature: A scored function stays proven while the tests that reach it do not cha
     And mutate4py is run again
     Then the functions re-scored are func/double
 
-  Scenario: an edit to a test that only imports a module re-scores no class body of it when a function of it is reached
+  Scenario: an edit to a test that names the module and only reads its class body re-scores the class body
     Given a module with a class body and a function, scored once
     When the file "tests/test_mixed_import.py" is edited without changing what it does
     And mutate4py is run again
-    Then no function is re-scored
+    Then the functions re-scored are class/Box
 
   Scenario: an edit to a test that reaches a function of a module re-scores its class body too
     Given a module with a class body and a function, scored once
     When the file "tests/test_mixed_call.py" is edited without changing what it does
     And mutate4py is run again
     Then the functions re-scored are class/Box, func/grow
+
+  Scenario: an edit to a test that does not name the module re-scores no class body of it
+    Given a module with a class body and a function, scored once
+    When the file "tests/test_unrelated.py" is edited without changing what it does
+    And mutate4py is run again
+    Then no function is re-scored
+
+  # ── a test whose code lives in another file ─────────────────────────────────────
+
+  Scenario: an edit to the module that holds a test's inherited body re-scores the function the test reaches
+    Given a module whose tests inherit their bodies from a helper module, scored once
+    When the file "tests/checks.py" is edited without changing what it does
+    And mutate4py is run again
+    Then the functions re-scored are func/grow
 
   # ── what the digest must not read ───────────────────────────────────────────────
 
@@ -119,7 +138,7 @@ Feature: A scored function stays proven while the tests that reach it do not cha
     And mutate4py is run again
     Then the functions re-scored are func/grow
 
-  Scenario: an edit to a helper outside every test root re-scores nothing
+  Scenario: an edit to a helper module outside the tests folders re-scores nothing
     Given a project of five modules, each with its own tests, scored once
     When the file "tools/stamp.py" is edited without changing what it does
     And mutate4py is run again

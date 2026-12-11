@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "module_hash": "5d040ccb349ae7ad422fd55593fb5c20bb70f416172a76128f3a94b1cdbaf774",
+  "source_sha256": "0d3d2ae8e81f9270cff56f5e3b048dfdd0cfa77927c0000636801fdbdfee7178",
+  "functions": [
+    {
+      "id": "func/naming_tests",
+      "name": "naming_tests",
+      "line": 13,
+      "end_line": 24,
+      "hash": "94661a2f78ac5baba7c48101d8c4be88a3e2f0aa4cb3036adfa78aca916cb0cc",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "id": "func/_imported_by",
+      "name": "_imported_by",
+      "line": 27,
+      "end_line": 31,
+      "hash": "7e8faa3d13305c9ee944cd6958b8294bd418cc1250619c31c0decd1f5ff2ac70",
+      "score": {
+        "killed": 2,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "31143b380869d521a0cb12e09ce5e0a216ac1bb36c529f67943a32eceb98cd74"
+    },
+    {
+      "id": "func/_parsed",
+      "name": "_parsed",
+      "line": 34,
+      "end_line": 39,
+      "hash": "ec5b39e054e00162910fdf55fb1e3fb6e6021fb3ace0ec8a2a4623cffd3c91b4",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "id": "func/_imported_names",
+      "name": "_imported_names",
+      "line": 42,
+      "end_line": 49,
+      "hash": "89366dacea01ec90f9b1ad625e7c9c62cf0bf56c7820db49198a5468bc5845f1",
+      "score": {
+        "killed": 0,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "id": "func/_from_names",
+      "name": "_from_names",
+      "line": 52,
+      "end_line": 56,
+      "hash": "037b11c313b373751d48e52670b7f0ab3368080b387d37cb4bea595e31d44888",
+      "score": {
+        "killed": 1,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "c9625080c6a5a2457c1afa034b5b8050fd517bf685bf27df26a4a158c84552bc"
+    },
+    {
+      "id": "func/_absolute",
+      "name": "_absolute",
+      "line": 59,
+      "end_line": 67,
+      "hash": "c742b876ba22fe0c4b68e15bd313a5095896e3f63c06f121d5774d7f6b1efe0a",
+      "score": {
+        "killed": 5,
+        "survived": 0,
+        "uncovered": 0
+      },
+      "survivors": [],
+      "accepted": [],
+      "tests_digest": "c9625080c6a5a2457c1afa034b5b8050fd517bf685bf27df26a4a158c84552bc"
+    }
+  ]
+}
