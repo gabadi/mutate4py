@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The tests digest of a function hashes only the test files that reach its covered Site lines. A conftest, a helper module under the tests folders, a data file and the pytest config (`[tool.pytest]` in `pyproject.toml`, `pytest.toml`, `pytest.ini`, `tox.ini`, `setup.cfg`) are no longer inputs, so an edit to one re-scores nothing. A weakened fixture or helper is caught when a function that uses it is next edited. The run fingerprint is unchanged: such an edit still forces one Measurement, which runs no Mutant when no reaching test file changed.
+- The tests digest of a static unit (a class body or a module constant) hashes the test files that reach any line of a function in its module. Its Importing tests are the fallback when no test reaches one. Before, it always hashed its Importing tests, which are every test file in a project where each test imports each module (a Django `urls.py`), so any test edit re-scored every static unit of a touched file. The tests that a static Mutant runs do not change.
+- The Unit hash and the module hash ignore docstrings. A docstring-only edit of a function, a class or a module re-scores nothing. Annotations, decorators and every other statement stay in the hash.
+- Stored tests digests and Unit hashes from before this release differ once: the first run after upgrading re-scores each unit once, and there is no migration. `--check-manifest` still passes on a file whose source did not change since its last scoring, and reports a file stale when you edit it, until a run scores it again.
+
 ## 0.4.3
 
 ### Changed

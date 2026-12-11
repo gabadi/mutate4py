@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "module_hash": "0d30ed79fc145082e2686b7c2a05dbff87f9750e9c2387742610382faba77468",
+  "module_hash": "668977dde47e01f44a3d1aebe88e7f5b4e5259e28eb79fb46915621682f7ea2a",
   "source_sha256": "1f8b120bf234f61633d325e2afe4258d7873e1316e880f4abd1a44bc8704d3d3",
   "functions": [
     {
@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     }
   ]
 }

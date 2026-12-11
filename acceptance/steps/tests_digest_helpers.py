@@ -36,6 +36,7 @@ DIGEST_PROJECT_FILES = {
     "tools/stamp.py": "def expected():\n    return 2\n",
     "tests/test_eps.py": "from eps import shift\nfrom tools.stamp import expected\n\n\ndef test_shift():\n    assert shift(1) == expected()\n",
     "tests/test_other.py": "def test_unrelated():\n    assert 1 + 1 == 2\n",
+    "tests/data/rates.json": '{"rate": 1}\n',
 }
 
 SURVIVOR_PROJECT_FILES = {
@@ -60,6 +61,25 @@ STATIC_PROJECT_FILES = {
     "tests/test_imp_a.py": "import sta\n\n\ndef test_doubled():\n    assert sta.DOUBLED == 6\n",
     "tests/test_imp_b.py": "import other\n\n\ndef test_unrelated():\n    assert other.ONE == 1\n",
 }
+
+MIXED_PROJECT_FILES = {
+    "pyproject.toml": (
+        '[project]\nname = "mixed-project"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'
+        'dependencies = []\n\n[tool.pytest.ini_options]\npythonpath = ["."]\ntestpaths = ["tests"]\n'
+    ),
+    "mixed.py": (
+        '"""Documented."""\n\n\nclass Box:\n    """Documented."""\n\n    SIZE = 1\n\n\n'
+        'def grow(a):\n    """Documented."""\n    return a + 1\n'
+    ),
+    "tests/test_mixed_import.py": "from mixed import Box\n\n\ndef test_size():\n    assert Box.SIZE == 1\n",
+    "tests/test_mixed_call.py": "from mixed import grow\n\n\ndef test_grow():\n    assert grow(1) == 2\n",
+}
+
+PYTEST_OPTIONS_EDIT = 'addopts = "-q"\n'
+DOCSTRING_BEFORE = "Documented."
+DOCSTRING_AFTER = "Reworded, and a good deal longer."
+GROW_BEFORE = "return a + 1\n"
+GROW_AFTER = "return a + 1 + 0\n"
 
 OTHER_BEFORE = "def other(a, b):\n    return a > b"
 OTHER_AFTER = "def other(a, b):\n    return a > b + 0"

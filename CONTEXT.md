@@ -53,27 +53,16 @@ source footer by default, or a sidecar JSON file.
 _Avoid_: cache, state file, lockfile
 
 **Unit hash**:
-A Function unit's structural fingerprint. Reformatting and comment edits leave it
-alone; behaviour-affecting edits change it.
+A Function unit's structural fingerprint. Reformatting, comment edits and docstring edits
+leave it alone; behaviour-affecting edits change it (ADR 0005).
 
 **Tests digest**:
-A Function unit's SHA-256 over the test inputs that can reach its covered Sites: the
-test files the Measurement shows reaching its lines (the Importing tests for a static line),
-their conftests, the Support files, the Data files, the pytest table of
-`pyproject.toml`, and the pytest inifile that pytest reads. Stored beside the Function
-unit's score. A stored digest that no longer matches the fresh one re-scores that unit
-(ADR 0029). `uv.lock` is not an input.
-
-**Data file**:
-A non-Python file under the outermost `tests` or `test` folder above a collected test file
-that git tracks or does not ignore (the visible files outside git). A subfolder whose test
-files none of this run collected is left out, unless pytest does not walk into it or an
-ignore option names it. Every Function unit's Tests digest hashes the same Data
-files, read or not.
-
-**Support file**:
-A file that every Function unit's Tests digest reads: an imported helper module, or the
-pytest inifile.
+A Function unit's SHA-256 over the path and content of the test files that reach its
+covered Sites, as the Measurement shows them. A static line (import-time code) reads the test files
+that reach any line of a function in its module, then the Importing tests of its module when
+none does. A conftest, a helper module, a data file, the pytest config and `uv.lock` are not
+inputs. Stored beside the Function unit's score. A stored digest that no longer matches the
+fresh one re-scores that unit (ADR 0029).
 
 **Differential rerun**:
 Re-testing only the Sites whose Function unit changed since the last Manifest. The

@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import subprocess
 from contextlib import redirect_stdout
 
 import pytest
@@ -128,7 +129,13 @@ def _write_files(root, files: dict[str, str]) -> None:
         path.write_text(text)
 
 
+def _git_init(root) -> None:
+    """Make root a real git repository: the run fingerprint lists the tracked files from its index."""
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+
+
 def _write_project_with_helpers(tmp_path) -> str:
+    _git_init(tmp_path)
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:
         f.write(SRC)
@@ -168,20 +175,12 @@ def test_an_acceptance_helper_or_a_file_outside_the_test_roots_never_changes_the
 
 
 @pytest.mark.system
-@pytest.mark.parametrize(
-    ("relpath", "text"),
-    [
-        ("tests/calc_support.py", "LABEL = 'second, and longer'\n"),
-        ("tests/test_calc.py", TEST_CALC_WITH_HELPERS.replace("f(2, 1)", "f(3, 1)")),
-    ],
-    ids=["support-module-under-the-tests", "reaching-test"],
-)
-def test_a_digestless_entry_adopts_a_test_root_change_as_its_digest_without_rescoring(tmp_path, relpath, text):
+def test_a_digestless_entry_adopts_a_reaching_test_change_as_its_digest_without_rescoring(tmp_path):
     src_path = _write_project_with_helpers(tmp_path)
     _run(src_path, FakeExecutor("killed"), manifest_file=False)
     (first,) = _manifest_of(src_path, manifest_file=False)["functions"]
     _forget_digests(src_path, manifest_file=False)
-    _write_files(tmp_path, {relpath: text})
+    _write_files(tmp_path, {"tests/test_calc.py": TEST_CALC_WITH_HELPERS.replace("f(2, 1)", "f(3, 1)")})
     executor = FakeExecutor("killed")
 
     rc = _run(src_path, executor, manifest_file=False)
@@ -201,6 +200,7 @@ _PROGRESS_FID = re.compile(r"^\[\d+/\d+\] \S+ line \d+ .*: (\S+)$")
 
 
 def _write_two_function_project(tmp_path) -> str:
+    _git_init(tmp_path)
     src_path = str(tmp_path / "calc.py")
     with open(src_path, "w") as f:
         f.write(TWO_FUNCTIONS)
@@ -240,19 +240,45 @@ def test_an_edit_to_a_test_that_reaches_a_function_re_scores_only_that_function(
 @pytest.mark.parametrize(
     ("relpath", "text"),
     [
-        ("tests/test_calc.py", TEST_CALC_WITH_HELPERS.replace("f(2, 1)", "f(3, 1)")),
         ("tests/calc_support.py", "LABEL = 'second, and longer'\n"),
         ("tests/conftest.py", "CONF = 'second'\n"),
+        ("pytest.ini", "[pytest]\naddopts = --capture=sys\n"),
+        ("tests/data/rates.json", '{"rate": 2}\n'),
     ],
-    ids=["reaching-test", "factories-helper-under-the-tests", "conftest"],
+    ids=["helper-under-the-tests", "conftest", "pytest-config", "data-file"],
 )
-def test_an_edit_under_the_test_roots_re_scores_the_function_it_reaches(tmp_path, caplog, relpath, text):
+def test_an_edit_to_a_helper_a_conftest_the_pytest_config_or_a_data_file_re_scores_nothing(
+    tmp_path, caplog, relpath, text
+):
     caplog.set_level(logging.INFO)
     src_path = _write_project_with_helpers(tmp_path)
-    _write_files(tmp_path, {"tests/conftest.py": "CONF = 'first'\n"})
+    _write_files(
+        tmp_path,
+        {
+            "tests/conftest.py": "CONF = 'first'\n",
+            "pytest.ini": "[pytest]\naddopts = --capture=fd\n",
+            "tests/data/rates.json": '{"rate": 1}\n',
+        },
+    )
     _run(src_path, FakeExecutor("killed"), manifest_file=False)
     first = _digests(src_path)
     _write_files(tmp_path, {relpath: text})
+    caplog.clear()
+
+    rc = _run(src_path, FakeExecutor("killed"), manifest_file=False)
+
+    assert rc == 0
+    assert _rescored_ids(caplog) == set()
+    assert _digests(src_path) == first
+
+
+@pytest.mark.system
+def test_an_edit_to_the_test_that_reaches_a_function_re_scores_it_in_a_project_with_helpers(tmp_path, caplog):
+    caplog.set_level(logging.INFO)
+    src_path = _write_project_with_helpers(tmp_path)
+    _run(src_path, FakeExecutor("killed"), manifest_file=False)
+    first = _digests(src_path)
+    _write_files(tmp_path, {"tests/test_calc.py": TEST_CALC_WITH_HELPERS.replace("f(2, 1)", "f(3, 1)")})
     caplog.clear()
 
     rc = _run(src_path, FakeExecutor("killed"), manifest_file=False)
@@ -282,24 +308,6 @@ def test_a_file_outside_the_test_roots_re_scores_nothing_once_a_digest_is_stored
     assert rc == 0
     assert _rescored_ids(caplog) == set()
     assert _digests(src_path) == first
-
-
-@pytest.mark.system
-def test_an_edit_to_a_non_python_file_under_a_collected_test_folder_re_scores_every_unit(tmp_path, caplog):
-    caplog.set_level(logging.INFO)
-    src_path = _write_two_function_project(tmp_path)
-    _write_files(tmp_path, {"tests/data/rates.json": '{"rate": 1}\n'})
-    _run(src_path, FakeExecutor("killed"), manifest_file=False)
-    first = _digests(src_path)
-    _write_files(tmp_path, {"tests/data/rates.json": '{"rate": 2}\n'})
-    caplog.clear()
-
-    rc = _run(src_path, FakeExecutor("killed"), manifest_file=False)
-
-    assert rc == 0
-    assert _rescored_ids(caplog) == {"func/f", "func/g"}
-    assert _digests(src_path)["func/f"] != first["func/f"]
-    assert _digests(src_path)["func/g"] != first["func/g"]
 
 
 @pytest.mark.system
@@ -388,6 +396,77 @@ def test_a_definition_line_only_reach_change_re_scores_nothing(tmp_path, caplog)
     assert rc == 0
     assert _rescored_ids(caplog) == set()
     assert _digests(src_path) == first
+
+
+DOCUMENTED = (
+    '"""Module doc."""\n\n\n'
+    "class Box:\n"
+    '    """Class doc."""\n\n'
+    "    SIZE = 1 + 1\n\n\n"
+    "def f(a, b):\n"
+    '    """Function doc."""\n'
+    "    return a > b\n"
+)
+TEST_DOCUMENTED = "from calc import Box, f\n\n\ndef test_all():\n    assert f(2, 1) is True\n    assert Box.SIZE == 2\n"
+
+
+def _write_documented_project(tmp_path) -> str:
+    _git_init(tmp_path)
+    src_path = str(tmp_path / "calc.py")
+    with open(src_path, "w") as f:
+        f.write(DOCUMENTED)
+    _write_files(tmp_path, {"tests/test_all.py": TEST_DOCUMENTED})
+    return src_path
+
+
+def _edit_source(src_path: str, old: str, new: str) -> None:
+    with open(src_path) as f:
+        text = f.read()
+    assert old in text
+    with open(src_path, "w") as f:
+        f.write(text.replace(old, new))
+
+
+def _unit_hashes(src_path: str) -> dict[str, str]:
+    return {fn["id"]: fn["hash"] for fn in _manifest_of(src_path, manifest_file=False)["functions"]}
+
+
+@pytest.mark.system
+@pytest.mark.parametrize(
+    "old",
+    ["Module doc.", "Class doc.", "Function doc."],
+    ids=["module", "class", "function"],
+)
+def test_a_docstring_only_edit_re_scores_nothing(tmp_path, caplog, old):
+    caplog.set_level(logging.INFO)
+    src_path = _write_documented_project(tmp_path)
+    assert _run(src_path, FakeExecutor("killed"), manifest_file=False) == 0
+    assert _rescored_ids(caplog) == {"class/Box", "func/f"}
+    first, first_hashes = _digests(src_path), _unit_hashes(src_path)
+    _edit_source(src_path, old, "A new text, and a much longer one.")
+    caplog.clear()
+
+    rc = _run(src_path, FakeExecutor("killed"), manifest_file=False)
+
+    assert rc == 0
+    assert _rescored_ids(caplog) == set()
+    assert _digests(src_path) == first
+    assert _unit_hashes(src_path) == first_hashes
+
+
+@pytest.mark.system
+def test_a_code_edit_re_scores_its_function_even_with_a_docstring_edit_beside_it(tmp_path, caplog):
+    caplog.set_level(logging.INFO)
+    src_path = _write_documented_project(tmp_path)
+    _run(src_path, FakeExecutor("killed"), manifest_file=False)
+    _edit_source(src_path, "Function doc.", "A new text.")
+    _edit_source(src_path, "return a > b", "return a >= b")
+    caplog.clear()
+
+    rc = _run(src_path, FakeExecutor("killed"), manifest_file=False)
+
+    assert rc == 0
+    assert _rescored_ids(caplog) == {"func/f"}
 
 
 @pytest.mark.system

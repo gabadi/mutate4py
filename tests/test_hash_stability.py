@@ -58,7 +58,7 @@ STABLE_3_11_TO_3_15_CORPUS: dict[str, tuple[str, str]] = {
     ),
     "docstring_quotes": (
         'def f():\n    """Doc with \'single\' and "double" quotes."""\n    return 1\n',
-        "645121d083a426346fc3d9e12f64dc7aa081da723b86d08630f4bcda8e7b61bb",
+        "8795b1c438f59538c9f384a0cd430eecc44422596db895a1d5c17f27da4ccf1c",
     ),
     "empty_containers_and_tuple": (
         "def f():\n    return ((), (1,), [], {}, set(), {1})\n",
@@ -143,6 +143,10 @@ STABLE_3_11_TO_3_15_CORPUS: dict[str, tuple[str, str]] = {
     "starred_unpacking": (
         "def f(a, b):\n    return ([*a, *b], {**a, **b}, g(*a, **b))\n",
         "a26fdfa945988c09a20c6e4117e6de46d2d0f2da9324e79a40e006cda2f50ef7",
+    ),
+    "string_quotes": (
+        "def f():\n    return 'Doc with \\'single\\' and \"double\" quotes.'\n",
+        "18d93084d3c6312cf5c85f57e5101536b94624c04571b7a6929c3f46a2b78421",
     ),
     "try_star_groups": (
         "def f():\n    try:\n        g()\n    except* ValueError as e:\n        return e\n    finally:\n        h()\n",

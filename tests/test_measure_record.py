@@ -24,9 +24,7 @@ def _session(**overrides) -> SessionFacts:
         "collected": 1,
         "args": ("tests",),
         "rootdir": "/proj",
-        "inipath": "/proj/pytest.ini",
         "plugin_files": (),
-        "module_files": (),
         "test_files": ("/proj/tests/test_a.py",),
     }
     facts.update(overrides)
@@ -95,54 +93,12 @@ def test_conftests_are_the_registered_plugins_named_conftest():
 
 
 @pytest.mark.unit
-def test_support_modules_are_loaded_files_under_a_test_root_other_than_tests_and_conftests():
-    facts = _session(
-        test_files=("/proj/tests/unit/test_a.py",),
-        plugin_files=("/proj/tests/conftest.py",),
-        module_files=(
-            "/proj/tests/unit/test_a.py",
-            "/proj/tests/conftest.py",
-            "/proj/tests/unit/factories.py",
-            "/proj/tests/helpers/builders.py",
-            "/proj/acceptance/coverage_helpers.py",
-            "/proj/src/pkg/mod.py",
-            "/proj/setup_helpers.py",
-            "/venv/lib/site.py",
-        ),
-    )
-
-    assert SessionLog().finish(facts).support_modules == (
-        "/proj/tests/helpers/builders.py",
-        "/proj/tests/unit/factories.py",
-    )
-
-
-@pytest.mark.unit
-def test_a_test_file_whose_tests_were_all_deselected_is_not_a_support_module():
-    """A module of deselected tests is a test file, not a helper, so it stays out of every digest."""
-    facts = _session(
-        test_files=("/proj/tests/test_a.py",),
-        deselected_files=("/proj/tests/test_slow.py", "/proj/tests/test_a.py"),
-        module_files=(
-            "/proj/tests/test_a.py",
-            "/proj/tests/test_slow.py",
-            "/proj/tests/factories.py",
-        ),
-    )
-
-    record = SessionLog().finish(facts)
-
-    assert record.support_modules == ("/proj/tests/factories.py",)
-    assert record.test_files == ("/proj/tests/test_a.py",)
-
-
-@pytest.mark.unit
 def test_a_record_survives_its_json_round_trip():
     log = SessionLog()
     log.test_started("tests/test_a.py::test_x", ("db",))
     log.test_phase("tests/test_a.py::test_x", "call", 0.5, failed=True)
     log.fixture_set_up("db", "module", 0.75)
-    record = log.finish(_session(plugin_files=("/proj/tests/conftest.py",), module_files=("/proj/tests/factories.py",)))
+    record = log.finish(_session(plugin_files=("/proj/tests/conftest.py",)))
 
     assert load_record(dump_record(record)) == record
 
@@ -177,10 +133,8 @@ def test_every_file_path_in_the_record_is_stored_resolved_through_a_symlink(tmp_
     helper = os.path.join(link, "tests", "helpers.py")
     facts = _session(
         rootdir=str(link),
-        inipath=os.path.join(link, "pytest.ini"),
         test_files=(os.path.join(link, "tests", "test_a.py"),),
         plugin_files=(os.path.join(link, "tests", "conftest.py"),),
-        module_files=(helper,),
         module_paths={"helpers": helper},
         imports=(
             ImportEdge(
@@ -197,10 +151,8 @@ def test_every_file_path_in_the_record_is_stored_resolved_through_a_symlink(tmp_
     record = SessionLog().finish(facts)
 
     assert record.rootdir == canonical
-    assert record.inipath == os.path.join(canonical, "pytest.ini")
     assert record.test_files == (os.path.join(canonical, "tests", "test_a.py"),)
     assert record.conftests == (os.path.join(canonical, "tests", "conftest.py"),)
-    assert record.support_modules == (os.path.join(canonical, "tests", "helpers.py"),)
     assert record.module_paths == {"helpers": os.path.join(canonical, "tests", "helpers.py")}
     assert record.imports[0].importer == os.path.join(canonical, "tests", "test_a.py")
 

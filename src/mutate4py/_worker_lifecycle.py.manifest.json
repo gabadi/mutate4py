@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "module_hash": "249e9244b6d9f09b7077e7863b44336f67fa97a6e62313ab19512a285055b275",
+  "module_hash": "cfe53a3eba279d33545f5f7467f5cd62c0dbf9ca759ed8914268720111fb08de",
   "source_sha256": "89ba15728923deaf0f7c25bf94e3a153ed20671c07b3f57cae6bd3cef24a7852",
   "functions": [
     {
@@ -16,7 +16,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "class/WorkerFailureError",
@@ -31,14 +31,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/_prime_worker_executor",
       "name": "_prime_worker_executor",
       "line": 20,
       "end_line": 25,
-      "hash": "dbea53cc5dfd29a2dce724a2dd78398eed0d0a98a5da8e300b15507a3012889e",
+      "hash": "187be254bd5d9a45c9cf757059779c83a1cbaf15ad5cee486329190eff62fb77",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -46,14 +46,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/_describe_worker_executor",
       "name": "_describe_worker_executor",
       "line": 28,
       "end_line": 33,
-      "hash": "62b6f07783f5aee401dfd4e1f68dcdd38c073bb8dabc0e4b6e5e44e155c9766f",
+      "hash": "7e79243ec4ba40d28cf39192b3676e3434f92f0248d573034b496fe62bfaca3d",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     }
   ]
 }

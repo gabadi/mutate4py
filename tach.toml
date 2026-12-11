@@ -170,7 +170,7 @@ depends_on = ["mutate4py._manifest"]
 [[modules]]
 path = "mutate4py._tests_fingerprint"
 layer = "domain"
-depends_on = ["mutate4py._manifest", "mutate4py._git_tracked", "mutate4py._digest_inputs"]
+depends_on = ["mutate4py._manifest", "mutate4py._git_tracked"]
 
 [[modules]]
 path = "mutate4py._scoring"
@@ -192,17 +192,11 @@ path = "mutate4py._tests_digest"
 layer = "domain"
 depends_on = ["mutate4py._importing_tests"]
 
-# Builds the plain DigestInputs from the record (#105). Lists the data files from git (tracked or
-# not ignored), or walks the test folders outside git.
+# Builds the plain DigestInputs from the record (#105): the reach, the collected test files and the Importing tests.
 [[modules]]
 path = "mutate4py._digest_inputs"
 layer = "domain"
-depends_on = [
-    "mutate4py._tests_digest",
-    "mutate4py._sidecar_io",
-    "mutate4py._importing_tests",
-    "mutate4py._git_tracked",
-]
+depends_on = ["mutate4py._tests_digest", "mutate4py._importing_tests"]
 
 # The fresh digest of each function in a measured file (#105): reads the Measurement's
 # reach, so it sits beside it in `baseline`.

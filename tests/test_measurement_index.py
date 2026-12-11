@@ -43,14 +43,12 @@ def _record(**overrides) -> MeasureRecord:
         "collected": 2,
         "args": ("tests",),
         "rootdir": "/proj",
-        "inipath": None,
         "tests": {},
         "requested": {},
         "fixture_setups": (),
         "failed": (),
         "test_files": (),
         "conftests": (),
-        "support_modules": (),
     }
     fields.update(overrides)
     return MeasureRecord(**fields)

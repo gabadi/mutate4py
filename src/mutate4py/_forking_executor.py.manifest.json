@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "module_hash": "dc552616f9cb6434b4bee156769d7d12e3476367ca8acf3d2645e9716cd5432f",
+  "module_hash": "4e9e5dea27e471bfe836232604bb7a9f494fa2b1f31b5a1e59a93606708f18f9",
   "source_sha256": "25fedbb75950c54f59c68ecfa2b1461180306dc4caa3d367b632f2febdc4f7b7",
   "functions": [
     {
@@ -8,7 +8,7 @@
       "name": "ForkingExecutorUnavailable",
       "line": 37,
       "end_line": 43,
-      "hash": "f9db39dc3c271c53068c7535d4532665d840f5adb48e708071cdb82f38657111",
+      "hash": "aa0d5fd82a8d3c2cac2ecd77618db4881b334c6526d5dfcbcd60c0430953f0b4",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -16,14 +16,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/ForkingExecutorUnavailable.reason",
       "name": "reason",
       "line": 41,
       "end_line": 43,
-      "hash": "c5a26c75ef509e53a399a3c529b81936c82f29918addaac5e1dffe49097dd1d8",
+      "hash": "c7f3b27659885d41861daea6cffa214a4e3f3146a5aa69e822e114b3ef53d552",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -31,14 +31,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "class/ForkUnsafePlugin",
       "name": "ForkUnsafePlugin",
       "line": 46,
       "end_line": 54,
-      "hash": "ab06db944892d41f9e4d7cb0338b73f71b2a7dcf82e1826b5097ec685cc141e7",
+      "hash": "2dc371ae8013f1041ee441ab60cbdba8e639176a036162a9e0eb5678455d7529",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/ForkUnsafePlugin.__init__",
@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/ForkUnsafePlugin.reason",
@@ -76,14 +76,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/refuse_fork_unsafe_plugins",
       "name": "refuse_fork_unsafe_plugins",
       "line": 57,
       "end_line": 61,
-      "hash": "e9f29bd2b0ffe7190b3e21f9629675ed7ef25c166e2ec6725a8bcd9fbfb8e7d1",
+      "hash": "ab4499f5a2b15a20088143fb6a060d5084bd51294425537f5992d38705fdccfd",
       "score": {
         "killed": 1,
         "survived": 0,
@@ -91,14 +91,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "366829884299391db349cf94d66073b7720a414868c693c65968dafad5b2839d"
+      "tests_digest": "7d1a581ada825c168ab064e0b985572a92cf6794c05da607bbbb3d83e1aeabd1"
     },
     {
       "id": "func/is_available",
       "name": "is_available",
       "line": 64,
       "end_line": 66,
-      "hash": "5de088524027f935fa5a9c9c536d318f189bcc175a56f57f0bb575ae0cf0a1d2",
+      "hash": "5d35e312acc75e47573f4e114e8cb5f2db3c8ebb0db17c94c22df330beedb693",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -106,14 +106,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/loaded_files",
       "name": "loaded_files",
       "line": 69,
       "end_line": 72,
-      "hash": "9a58f50b6539e1c820976a32339a57d108d6b0c66f532c10d6ba406d27741ebb",
+      "hash": "da3a6a1bf1a957ea7986a854c5ad47b68d1bd5cda2012d615f558ac4f7bf463c",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -121,14 +121,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/file_mode",
       "name": "file_mode",
       "line": 75,
       "end_line": 82,
-      "hash": "33b683d054cb5ae1b391529cd842f59cb8225d617cdc180fb93451caac91bfb0",
+      "hash": "5476acffc3e776fb3d74b62b6e1ccb57ae90e7fc28e4b342bb6ad5dc244b308f",
       "score": {
         "killed": 2,
         "survived": 0,
@@ -136,7 +136,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "366829884299391db349cf94d66073b7720a414868c693c65968dafad5b2839d"
+      "tests_digest": "7d1a581ada825c168ab064e0b985572a92cf6794c05da607bbbb3d83e1aeabd1"
     },
     {
       "id": "func/_forkserver_scratch_under_cwd",
@@ -151,14 +151,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "class/_PluginRecorder",
       "name": "_PluginRecorder",
       "line": 96,
       "end_line": 103,
-      "hash": "f24bb96783b0df2222af2422f593293af3fc96a7e941147c6b4df7c894fef44e",
+      "hash": "d2f0966c475e4e89395561955b5c75863eaa9738e514479388e3be08cd4a623a",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -166,7 +166,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/_PluginRecorder.__init__",
@@ -181,7 +181,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/_PluginRecorder.pytest_configure",
@@ -196,14 +196,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "class/ForkingExecutor",
       "name": "ForkingExecutor",
       "line": 106,
       "end_line": 217,
-      "hash": "ddae929e86f6b282a8eb40983abe93e589cdc02e1faa72473dcd81c952cc5370",
+      "hash": "bafb89457bccd2fe4ac838f897ca23c3f572a0051036166b3cafe243531e2efc",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -211,7 +211,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/ForkingExecutor.__init__",
@@ -226,7 +226,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "ee28f7624ac2beff60e30c879761111e83e28da08188257c4b63bebb8d24b00f"
+      "tests_digest": "2627f6ba34551cd62bd861058e1e1bb8d3e4e063762638ce3aab191349185257"
     },
     {
       "id": "func/ForkingExecutor.describe",
@@ -241,7 +241,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "366829884299391db349cf94d66073b7720a414868c693c65968dafad5b2839d"
+      "tests_digest": "7d1a581ada825c168ab064e0b985572a92cf6794c05da607bbbb3d83e1aeabd1"
     },
     {
       "id": "func/ForkingExecutor.fresh_interpreter",
@@ -256,7 +256,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/ForkingExecutor.close",
@@ -271,7 +271,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/ForkingExecutor.prime",
@@ -286,14 +286,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "9434243258431d74cddbd89dede2c33fd07f3d708ced173c3de7aa841aa51b07"
+      "tests_digest": "8109beef2897ed3c5a4b1a0507b1a04bf1d64c9f7773c53dbb60f3cde9fe0514"
     },
     {
       "id": "func/ForkingExecutor._fork_and_wait",
       "name": "_fork_and_wait",
       "line": 166,
       "end_line": 172,
-      "hash": "3eea0b10660fd63d8d3465c69904d7c1177a1cf06186880014fd974a3dc53281",
+      "hash": "39c4a77d509fa662e4f9fd27703beed07f057529def1a552ba450bd2b54b8106",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -301,14 +301,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/ForkingExecutor.run",
       "name": "run",
       "line": 174,
       "end_line": 186,
-      "hash": "49905bccfbb7638c41125dbb6d58cc5b4233c1fae514b40dc83a80925a49b0a6",
+      "hash": "d5651d9b9bcb6cec32c009e457ad809b57cd7d5c43eb3065c3b6786269e575a7",
       "score": {
         "killed": 3,
         "survived": 0,
@@ -316,14 +316,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "366829884299391db349cf94d66073b7720a414868c693c65968dafad5b2839d"
+      "tests_digest": "7d1a581ada825c168ab064e0b985572a92cf6794c05da607bbbb3d83e1aeabd1"
     },
     {
       "id": "func/ForkingExecutor._child",
       "name": "_child",
       "line": 188,
       "end_line": 196,
-      "hash": "5972c26f5d1951cb6ad69f57c4fd08e5a52eb78502402268915f83acc5fb9475",
+      "hash": "1fd11789491625175fa44974de48c9d8b77437050c596b69a3059f29197bed75",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -331,14 +331,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/ForkingExecutor._exec_fresh_interpreter",
       "name": "_exec_fresh_interpreter",
       "line": 198,
       "end_line": 206,
-      "hash": "5e77eaaa9c6a55c0f4cf08d4f1e8ce251fc7f75b198eb8146df03cd278c4132d",
+      "hash": "75c8e734df42c7d83cb6753096e782a3295d6880ec96af46d54729d6feff323b",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -346,7 +346,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/ForkingExecutor._run_child",
@@ -361,14 +361,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/fresh_interpreter_argv",
       "name": "fresh_interpreter_argv",
       "line": 220,
       "end_line": 222,
-      "hash": "436aa496f34c49e6345a28c7a978c23cd9dab8715bfe27ea20e7ef0689facbde",
+      "hash": "b68ec02f7d22691c339af1a536b158cc7509d0c9bfc1cac1ee7fbdb35640f1dc",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -376,14 +376,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/fresh_interpreter_env",
       "name": "fresh_interpreter_env",
       "line": 225,
       "end_line": 227,
-      "hash": "a41be74f12c9abbc4c9f46a60421ec22929cef0af28329251e85d69f5ab1f226",
+      "hash": "54708de2369eb643adfa50c844770bd5bd47e6dfc0815531c112ce42a5da3db0",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -391,14 +391,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/_silence_std_fds",
       "name": "_silence_std_fds",
       "line": 230,
       "end_line": 234,
-      "hash": "69b259cd429763a235c16cc6970f2a0ef3a19791cf9be290e94f303c0d2b331e",
+      "hash": "486a3d8ef5603fd9412a5c87d51a1b2d62ca848bd29f51d1c387c699f78fa7a2",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -406,14 +406,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "id": "func/_run_pytest_output_suppressed",
       "name": "_run_pytest_output_suppressed",
       "line": 237,
       "end_line": 263,
-      "hash": "97174398ffc026ac2f749e40d8d57acd7ea56125b011d6a6ce691176764e022d",
+      "hash": "6be84e36706d324c1f4588ebbe29f47ba777cf4f6b59ac2e07c01ea06e105dcf",
       "score": {
         "killed": 6,
         "survived": 0,
@@ -421,7 +421,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "366829884299391db349cf94d66073b7720a414868c693c65968dafad5b2839d"
+      "tests_digest": "7d1a581ada825c168ab064e0b985572a92cf6794c05da607bbbb3d83e1aeabd1"
     },
     {
       "id": "func/_wait_for_child",
@@ -436,7 +436,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "366829884299391db349cf94d66073b7720a414868c693c65968dafad5b2839d"
+      "tests_digest": "7d1a581ada825c168ab064e0b985572a92cf6794c05da607bbbb3d83e1aeabd1"
     }
   ]
 }

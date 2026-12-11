@@ -2,8 +2,8 @@
 
 import hashlib
 import json
-import tomllib
 from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -17,10 +17,7 @@ class DigestInputs:
     rootdir: Path
     reach: Mapping[str, Mapping[int, frozenset[str]]]
     all_test_files: frozenset[str]
-    conftests_for: Mapping[str, tuple[str, ...]]
-    support_files: frozenset[str]
     importing: Mapping[str, "frozenset[str] | AllTests"] = field(default_factory=dict)
-    data_files: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -35,14 +32,18 @@ _MISSING = "missing"
 
 
 def _content_sha(rootdir: Path, relpath: str) -> str:
-    """SHA-256 of a file's bytes; of its [tool.pytest] table for pyproject.toml; a missing file is a sentinel."""
+    """SHA-256 of a file's bytes; a missing file is a sentinel."""
     path = rootdir / relpath
-    if not path.is_file():
-        return _MISSING
-    if path.name != "pyproject.toml":
-        return hashlib.sha256(path.read_bytes()).hexdigest()
-    pytest_table = tomllib.loads(path.read_text(encoding="utf-8")).get("tool", {}).get("pytest")
-    return hashlib.sha256(json.dumps(pytest_table, sort_keys=True, default=str).encode()).hexdigest()
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else _MISSING
+
+
+def _module_tests(inputs: DigestInputs, path: str) -> AbstractSet[str]:
+    """The test files that reached any line of the module; its Importing tests when none did."""
+    reached = {t for tests in inputs.reach.get(path, {}).values() for t in tests}
+    if reached:
+        return reached
+    importing = inputs.importing.get(path, ALL)
+    return inputs.all_test_files if importing is ALL else importing
 
 
 def _reaching_tests(
@@ -54,8 +55,7 @@ def _reaching_tests(
     by_line = inputs.reach.get(unit.path, {})
     tests = {t for line in site_lines for t in by_line.get(line, frozenset())}
     if static_lines:
-        importing = inputs.importing.get(unit.path, ALL)
-        tests |= inputs.all_test_files if importing is ALL else importing
+        tests |= _module_tests(inputs, unit.path)
     return tests
 
 
@@ -65,9 +65,7 @@ def function_digest(
     site_lines: frozenset[int],
     static_lines: frozenset[int],
 ) -> str:
-    """SHA-256 over sorted (relpath, content SHA-256) pairs for one function."""
+    """SHA-256 over sorted (relpath, content SHA-256) pairs of the test files that reach one function."""
     tests = _reaching_tests(inputs, unit, site_lines, static_lines)
-    conftests = {c for t in tests for c in inputs.conftests_for[t]}
-    relpaths = tests | conftests | inputs.support_files | inputs.data_files
-    pairs = sorted((rel, _content_sha(inputs.rootdir, rel)) for rel in relpaths)
+    pairs = sorted((rel, _content_sha(inputs.rootdir, rel)) for rel in tests)
     return hashlib.sha256(json.dumps(pairs, separators=(",", ":")).encode()).hexdigest()

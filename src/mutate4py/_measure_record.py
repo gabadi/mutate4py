@@ -20,7 +20,6 @@ __all__ = [
     "load_record",
     "file_of_test",
     "module_paths_of",
-    "test_roots",
     "EMPTY_CONTEXT",
     "SHARED_SCOPES",
 ]
@@ -28,8 +27,6 @@ __all__ = [
 _TRACER_CORES = {"CTracer": "ctrace", "PyTracer": "pytrace", "SysMonitor": "sysmon"}
 _CONFTEST = "conftest.py"
 SHARED_SCOPES = frozenset({"session", "package"})
-PYTEST_NORECURSEDIRS = ("*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}")
-PYTEST_PYTHON_FILES = ("test_*.py", "*_test.py")
 
 
 def core_from_sys_info(sys_info: Iterable[tuple[str, object]]) -> str:
@@ -88,18 +85,10 @@ class SessionFacts:
     collected: int
     args: tuple[str, ...]
     rootdir: str
-    inipath: str | None
     plugin_files: tuple[str, ...]
-    module_files: tuple[str, ...]
     test_files: tuple[str, ...]
-    deselected_files: tuple[str, ...] = ()
     imports: tuple[ImportEdge, ...] = ()
     module_paths: dict[str, str] = field(default_factory=dict)
-    ignored_paths: tuple[str, ...] = ()
-    ignored_globs: tuple[str, ...] = ()
-    norecursedirs: tuple[str, ...] = PYTEST_NORECURSEDIRS
-    python_files: tuple[str, ...] = PYTEST_PYTHON_FILES
-    custom_collect_hooks: bool = False
 
 
 @dataclass(frozen=True)
@@ -108,43 +97,15 @@ class MeasureRecord:
     collected: int
     args: tuple[str, ...]
     rootdir: str
-    inipath: str | None
     tests: dict[str, Timing]
     requested: dict[str, tuple[str, ...]]
     fixture_setups: tuple[FixtureSetup, ...]
     failed: tuple[str, ...]
     test_files: tuple[str, ...]
     conftests: tuple[str, ...]
-    support_modules: tuple[str, ...]
     imports: tuple[ImportEdge, ...] = ()
     module_paths: dict[str, str] = field(default_factory=dict)
     session_roots: tuple[str, ...] = ()
-    ignored_paths: tuple[str, ...] = ()
-    ignored_globs: tuple[str, ...] = ()
-    norecursedirs: tuple[str, ...] = PYTEST_NORECURSEDIRS
-    python_files: tuple[str, ...] = PYTEST_PYTHON_FILES
-    custom_collect_hooks: bool = False
-
-
-def test_roots(test_files: Iterable[str], rootdir: str) -> set[str]:
-    """The directory of each test file and its ancestors, stopping below rootdir."""
-    roots = set()
-    for test_file in test_files:
-        directory = os.path.dirname(test_file)
-        while directory.startswith(rootdir + os.sep):
-            roots.add(directory)
-            directory = os.path.dirname(directory)
-    return roots
-
-
-def _support_modules(facts: SessionFacts, conftests: tuple[str, ...]) -> tuple[str, ...]:
-    roots = test_roots(facts.test_files, facts.rootdir)
-    excluded = set(facts.test_files) | set(facts.deselected_files) | set(conftests)
-    return tuple(
-        sorted(
-            path for path in set(facts.module_files) - excluded if any(path.startswith(root + os.sep) for root in roots)
-        )
-    )
 
 
 @dataclass
@@ -190,22 +151,15 @@ class SessionLog:
             collected=resolved.collected,
             args=resolved.args,
             rootdir=resolved.rootdir,
-            inipath=resolved.inipath,
             tests=tests,
             requested=dict(self._requested),
             fixture_setups=tuple(self._fixture_setups),
             failed=tuple(self._failed),
             test_files=resolved.test_files,
             conftests=conftests,
-            support_modules=_support_modules(resolved, conftests),
             imports=resolved.imports,
             module_paths=resolved.module_paths,
             session_roots=session_roots,
-            ignored_paths=resolved.ignored_paths,
-            ignored_globs=resolved.ignored_globs,
-            norecursedirs=resolved.norecursedirs,
-            python_files=resolved.python_files,
-            custom_collect_hooks=resolved.custom_collect_hooks,
         )
 
 
@@ -221,11 +175,7 @@ def _resolved(facts: SessionFacts) -> SessionFacts:
     return replace(
         facts,
         rootdir=_resolve(facts.rootdir),
-        inipath=_resolve(facts.inipath) if facts.inipath is not None else None,
-        module_files=_resolve_all(facts.module_files),
-        ignored_paths=_resolve_all(facts.ignored_paths),
         test_files=tuple(sorted(set(_resolve_all(facts.test_files)))),
-        deselected_files=tuple(sorted(set(_resolve_all(facts.deselected_files)))),
         imports=tuple(
             replace(edge, importer=_resolve(edge.importer)) if edge.importer is not None else edge
             for edge in facts.imports
@@ -245,22 +195,15 @@ def load_record(text: str) -> MeasureRecord:
         collected=raw["collected"],
         args=tuple(raw["args"]),
         rootdir=raw["rootdir"],
-        inipath=raw["inipath"],
         tests={nodeid: Timing(**timing) for nodeid, timing in raw["tests"].items()},
         requested={nodeid: tuple(names) for nodeid, names in raw["requested"].items()},
         fixture_setups=tuple(FixtureSetup(**setup) for setup in raw["fixture_setups"]),
         failed=tuple(raw["failed"]),
         test_files=tuple(raw["test_files"]),
         conftests=tuple(raw["conftests"]),
-        support_modules=tuple(raw["support_modules"]),
         imports=tuple(_import_edge(edge) for edge in raw["imports"]),
         module_paths=dict(raw["module_paths"]),
         session_roots=tuple(raw["session_roots"]),
-        ignored_paths=tuple(raw["ignored_paths"]),
-        ignored_globs=tuple(raw["ignored_globs"]),
-        norecursedirs=tuple(raw["norecursedirs"]),
-        python_files=tuple(raw["python_files"]),
-        custom_collect_hooks=raw["custom_collect_hooks"],
     )
 
 

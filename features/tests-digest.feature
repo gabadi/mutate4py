@@ -19,17 +19,18 @@ Feature: A scored function stays proven while the tests that reach it do not cha
   #     never computes a digest, so a stale digest does not fail it.
   #
   # CONSTRAINTS:
-  #   - A function's digest reads the test files that reach its covered Site lines, the
-  #     conftests above them and the support files under a test root. A line that only
-  #     defines the function (def, decorator) is not a Site line.
-  #   - A support file under a test root (a factory, a helper in a sibling directory)
-  #     is a run-level input: it sits in every function's digest, because the digest
-  #     cannot tell which test imports it without guessing from directory shape.
-  #     An edit to one re-scores every scored function.
+  #   - A function's digest reads only the test files that reach its covered Site lines.
+  #     A line that only defines the function (def, decorator) is not a Site line.
+  #   - A conftest, a helper module under the tests folders, a data file and the pytest
+  #     config are not digest inputs: an edit to one re-scores nothing. A score goes stale
+  #     when the tests that kill its Mutants get weaker, and that happens in the test files
+  #     that run the function. A weakened helper is caught when the function is next edited.
   #   - A helper outside every test root is not a digest input.
-  #   - A Site line that runs only at import time (a Static Site) reads the Importing tests of
-  #     its module: the test files that import it. Only when the walk cannot name them does it
-  #     read every collected test file.
+  #   - The Unit hash ignores docstrings: a docstring-only edit does not re-score the unit.
+  #   - A Site line that runs only at import time (a Static Site) reads the test files that
+  #     reached any line of its module. Only when no test reached one does it read the
+  #     Importing tests of its module, and every collected test file when the walk cannot
+  #     name them.
   #   - An entry without a stored digest and without Survivors adopts the fresh digest
   #     with no re-score.
 
@@ -49,23 +50,35 @@ Feature: A scored function stays proven while the tests that reach it do not cha
 
   # ── #88 AC: each narrow-input counter-example invalidates the proofs it affects ─────
 
-  Scenario: an edit to a conftest above a covering test re-scores that test's functions
+  Scenario: an edit to a conftest above a covering test re-scores nothing
     Given a project of five modules, each with its own tests, scored once
     When the file "tests/pkg_a/conftest.py" is edited without changing what it does
     And mutate4py is run again
-    Then the functions re-scored are func/inc, func/dec
+    Then no function is re-scored
 
-  Scenario: an edit to a factory module under the tests directory re-scores every function
+  Scenario: an edit to a factory module under the tests directory re-scores nothing
     Given a project of five modules, each with its own tests, scored once
     When the file "tests/factories.py" is edited without changing what it does
     And mutate4py is run again
-    Then every function is re-scored
+    Then no function is re-scored
 
-  Scenario: an edit to a helper in a sibling directory of the test re-scores every function
+  Scenario: an edit to a helper in a sibling directory of the test re-scores nothing
     Given a project of five modules, each with its own tests, scored once
     When the file "tests/helpers/builders.py" is edited without changing what it does
     And mutate4py is run again
-    Then every function is re-scored
+    Then no function is re-scored
+
+  Scenario: an edit to a data file under the tests directory re-scores nothing
+    Given a project of five modules, each with its own tests, scored once
+    When the file "tests/data/rates.json" is edited without changing what it does
+    And mutate4py is run again
+    Then no function is re-scored
+
+  Scenario: a change to the pytest options re-scores nothing
+    Given a project of five modules, each with its own tests, scored once
+    When the pytest options in "pyproject.toml" are changed
+    And mutate4py is run again
+    Then no function is re-scored
 
   Scenario: an edit to a test that does not import the module re-scores nothing
     Given a module whose function runs at import time, scored once
@@ -79,7 +92,32 @@ Feature: A scored function stays proven while the tests that reach it do not cha
     And mutate4py is run again
     Then the functions re-scored are func/double
 
+  Scenario: an edit to a test that only imports a module re-scores no class body of it when a function of it is reached
+    Given a module with a class body and a function, scored once
+    When the file "tests/test_mixed_import.py" is edited without changing what it does
+    And mutate4py is run again
+    Then no function is re-scored
+
+  Scenario: an edit to a test that reaches a function of a module re-scores its class body too
+    Given a module with a class body and a function, scored once
+    When the file "tests/test_mixed_call.py" is edited without changing what it does
+    And mutate4py is run again
+    Then the functions re-scored are class/Box, func/grow
+
   # ── what the digest must not read ───────────────────────────────────────────────
+
+  Scenario: an edit to the docstrings of a module re-scores nothing
+    Given a module with a class body and a function, scored once
+    When the docstrings of "mixed.py" are changed
+    And mutate4py is run again
+    Then no function is re-scored
+
+  Scenario: a change to the code of a function re-scores only that function beside a docstring edit
+    Given a module with a class body and a function, scored once
+    When the docstrings of "mixed.py" are changed
+    And the body of "grow" in "mixed.py" is changed
+    And mutate4py is run again
+    Then the functions re-scored are func/grow
 
   Scenario: an edit to a helper outside every test root re-scores nothing
     Given a project of five modules, each with its own tests, scored once

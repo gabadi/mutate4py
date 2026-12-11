@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "module_hash": "d4d8c010642f1062b7aa126c0407cbc34f263fcac2e1c52b357d188a079d4478",
+  "module_hash": "712402e6001bac6a754c3022c73ad22b88def506cf4bcc625c600c43a0385d3a",
   "source_sha256": "028a322532db6354011099df7ab979262026e3144f4eaf07798ecbc140510b25",
   "functions": [
     {
@@ -8,7 +8,7 @@
       "name": "serialize_json_sidecar",
       "line": 11,
       "end_line": 13,
-      "hash": "6abd316e5c2380d6e8122edfb37d8a5f1346c5e4aa04787171f368ddac250f38",
+      "hash": "15935d5851127642e12d884b8121cfc926e914c60307e55ec436bfb17ef43c01",
       "score": {
         "killed": 1,
         "survived": 0,
@@ -16,14 +16,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "206907bcd68ab864588557a077179b53ed67c9960f7299246b0941a9ef70aabe"
+      "tests_digest": "a4a58775bbe85f16794db98097affed0cc2567848bf23c0a71b25d1aace03dd8"
     },
     {
       "id": "func/parse_json_text",
       "name": "parse_json_text",
       "line": 16,
       "end_line": 21,
-      "hash": "1a7d9b4db2a4ee840940f80716b165584f7193268a0a55eaa933979b632fc3e3",
+      "hash": "5e7b94aac55b18804c5338008b4a8c6520b46b4fa00dc392e7bdcaca6d9ba5cc",
       "score": {
         "killed": 2,
         "survived": 0,
@@ -31,14 +31,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "38ba69fa6865f3a1221003e631676226813317b0364dab169708036c144d6ca6"
+      "tests_digest": "dd2de1f9cff48327e9536e6f38268c766f25ce8745d2e892da510cbbf4c25d72"
     },
     {
       "id": "func/read_json_sidecar",
       "name": "read_json_sidecar",
       "line": 24,
       "end_line": 31,
-      "hash": "1f3342bffef77388bf380b8d334c5b88e2c5441d2eca6ecc81e989702ddbbeef",
+      "hash": "47f7d23037f71dbad50a86d021fd6012afbba4405860fe3ee98e7977f354a346",
       "score": {
         "killed": 5,
         "survived": 0,
@@ -46,14 +46,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "ecb253d351394833d4394fcaeae18510874f34f76dba8953449b288d3fd634f1"
+      "tests_digest": "705ff7fddbea09bd251cbe43dd24e12d2a232dcd26bb5cf6fb02857b53a568b7"
     },
     {
       "id": "func/write_json_sidecar",
       "name": "write_json_sidecar",
       "line": 34,
       "end_line": 45,
-      "hash": "dd804d0eeeacbd00b4fcef09edc4e38cccb71d2b3cb067129c5d3107c913ba4d",
+      "hash": "1957e46bab452022da039b6dc697dbcf924d3b553b37eca2ba7bb9816d0debd0",
       "score": {
         "killed": 0,
         "survived": 0,
@@ -61,7 +61,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "22a7cb5a4248585d2c003d4024074ea1a634163a3766ce8efa59bee9789154e0"
+      "tests_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     }
   ]
 }

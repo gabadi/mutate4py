@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "module_hash": "a0abd559810d922baa9a148f6f8a6efecc77416c11f59a59da15cc5026332c58",
+  "module_hash": "3eac5b8bc40f1614c48841944aab02bfe2bbb86ab5b2a1575c4bc347589472c1",
   "source_sha256": "f80f3c8eb687b537ebb11f2de3d9ed008a5ee6bd6a58c50389a5a90c85afe3ea",
   "functions": [
     {
@@ -8,7 +8,7 @@
       "name": "token_roles",
       "line": 40,
       "end_line": 55,
-      "hash": "fdef981bc13b828ed6fadb6f8dcae55c88fed22328fc9fe41a5d835b2ab0f0cb",
+      "hash": "aa882ecb772cb5f926c2e85e78ce40651869bafa8aeaccfbb04cc09d57e27e21",
       "score": {
         "killed": 4,
         "survived": 0,
@@ -16,14 +16,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "f3964ea0ef52480ab43cbb64d63a6a42f708e12e49d324f069d6fb7c1a307386"
+      "tests_digest": "2583ffbcf442c8ddef2609db9a547927a3057fa4c672ce87b249b3d86755ee6e"
     },
     {
       "id": "func/flag_tokens",
       "name": "flag_tokens",
       "line": 58,
       "end_line": 60,
-      "hash": "15ee3c5b1bb3a5f52659f00fc93981911edb073003d54a9e8b2bc25d1f713dcf",
+      "hash": "b1b167836f1ccaad5837ab5f87c4cad5c610f5a749e581bf520d5721d936b86b",
       "score": {
         "killed": 1,
         "survived": 0,
@@ -31,14 +31,14 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "083e4692141295c17d5d0954c85b1f070cec2aefac891b33a8bd25632f0e2105"
+      "tests_digest": "a2b8ad9f40e89d0826ac8668415cdeabe323c16c00171a2009ab1531e65bd6e5"
     },
     {
       "id": "func/positional_tokens",
       "name": "positional_tokens",
       "line": 63,
       "end_line": 65,
-      "hash": "ecebeebb220cb423966d97c2be61c26d87f4e9426fbfe85f811994671b71ef18",
+      "hash": "1ba6dd5064379532b6b63ad1a2cb7e21d983f3b32d4bf74f51eaa3289d4b7b5a",
       "score": {
         "killed": 1,
         "survived": 0,
@@ -46,7 +46,7 @@
       },
       "survivors": [],
       "accepted": [],
-      "tests_digest": "083e4692141295c17d5d0954c85b1f070cec2aefac891b33a8bd25632f0e2105"
+      "tests_digest": "873474a46afe894e3808d911d2db3f8ad6a567ed09e179575d3779429c9a0309"
     }
   ]
 }

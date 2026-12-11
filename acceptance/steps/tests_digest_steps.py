@@ -14,8 +14,14 @@ from acceptance.steps.nested_pytest_helpers import nested_pytest_env
 from acceptance.steps.step_lib import make_registry
 from acceptance.steps.tests_digest_helpers import (
     DIGEST_PROJECT_FILES,
+    DOCSTRING_AFTER,
+    DOCSTRING_BEFORE,
+    GROW_AFTER,
+    GROW_BEFORE,
+    MIXED_PROJECT_FILES,
     OTHER_AFTER,
     OTHER_BEFORE,
+    PYTEST_OPTIONS_EDIT,
     RECORDED_HEADER,
     STATIC_PROJECT_FILES,
     SURVIVOR_PROJECT_FILES,
@@ -36,7 +42,6 @@ class Context:
         self.root: str | None = None
         self.target: str = "src"
         self.cli_result: subprocess.CompletedProcess | None = None
-        self.scored: list[str] = []
 
 
 ctx = Context()
@@ -111,8 +116,7 @@ def _score_project() -> None:
 @step(r"a project of five modules, each with its own tests, scored once")
 def given_digest_project(m, params):
     _write_project("digest", DIGEST_PROJECT_FILES, "src")
-    ctx.scored = sorted(rescored_function_ids(ctx.cli_result.stdout))
-    assert len(ctx.scored) == 6, _shown()
+    assert len(rescored_function_ids(ctx.cli_result.stdout)) == 6, _shown()
     assert ctx.cli_result.returncode == 0, _shown()
 
 
@@ -120,6 +124,13 @@ def given_digest_project(m, params):
 def given_static_project(m, params):
     _write_project("static", STATIC_PROJECT_FILES, "sta.py")
     assert rescored_function_ids(ctx.cli_result.stdout) == ["func/double"], _shown()
+    assert ctx.cli_result.returncode == 0, _shown()
+
+
+@step(r"a module with a class body and a function, scored once")
+def given_mixed_project(m, params):
+    _write_project("mixed", MIXED_PROJECT_FILES, "mixed.py")
+    assert rescored_function_ids(ctx.cli_result.stdout) == ["class/Box", "func/grow"], _shown()
     assert ctx.cli_result.returncode == 0, _shown()
 
 
@@ -139,6 +150,28 @@ def given_zero_two_manifest(m, params):
 def when_file_edited(m, params):
     rel = m.group(1)
     _write(rel, edited(_read(rel)))
+
+
+@step(r'the pytest options in "([^"]*)" are changed')
+def when_pytest_options_changed(m, params):
+    rel = m.group(1)
+    _write(rel, _read(rel) + PYTEST_OPTIONS_EDIT)
+
+
+@step(r'the docstrings of "([^"]*)" are changed')
+def when_docstrings_changed(m, params):
+    rel = m.group(1)
+    text = _read(rel)
+    assert DOCSTRING_BEFORE in text
+    _write(rel, text.replace(DOCSTRING_BEFORE, DOCSTRING_AFTER))
+
+
+@step(r'the body of "grow" in "([^"]*)" is changed')
+def when_grow_changed(m, params):
+    rel = m.group(1)
+    text = _read(rel)
+    assert GROW_BEFORE in text
+    _write(rel, text.replace(GROW_BEFORE, GROW_AFTER))
 
 
 @step(r'the body of "other" in "sur\.py" is changed')
@@ -185,12 +218,6 @@ def then_rescored(m, params):
     wanted = [name.strip().strip('"') for name in m.group(1).split(",")]
     got = sorted(rescored_function_ids(ctx.cli_result.stdout))
     assert got == sorted(wanted), f"re-scored {got}, wanted {sorted(wanted)}\n{_shown()}"
-
-
-@step(r"every function is re-scored")
-def then_everything_rescored(m, params):
-    got = sorted(rescored_function_ids(ctx.cli_result.stdout))
-    assert got == ctx.scored, f"re-scored {got}, wanted every scored function {ctx.scored}\n{_shown()}"
 
 
 @step(r"no function is re-scored")
